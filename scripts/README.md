@@ -1,10 +1,4 @@
-# 一键自检（Windows PowerShell）
-
-用法：
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
-```
+# 脚本（Windows PowerShell 5.1）
 
 > 本机只有 Windows PowerShell 5.1（没有 `pwsh` 7），所以入口统一写 `powershell`。
 > 脚本文件必须是 **UTF-8 with BOM**：无 BOM 时 5.1 会按 GBK 解析中文注释并报出
@@ -14,16 +8,67 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 > [System.IO.File]::ReadAllBytes('scripts/check.ps1')[0..2] -join ','
 > # 239,187,191
 > ```
+>
+> 用 `edit`/`write` 工具改完 .ps1 后 BOM 会丢，重新编码一次：
+>
+> ```powershell
+> $p='scripts/check.ps1'
+> $t=[System.IO.File]::ReadAllText($p,[Text.Encoding]::UTF8) -replace "`r`n","`n" -replace "`n","`r`n"
+> [System.IO.File]::WriteAllText($p,$t,(New-Object System.Text.UTF8Encoding($true)))
+> ```
 
-检查项：
+## 一键自检
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
+```
+
+检查项（任何一项失败即以非 0 退出码结束，便于接 CI）：
 
 1. docker compose 配置语法正确
 2. 四个服务容器全部运行且 healthy
 3. **文档一致性**：ADR-015 / ADR-016 文件存在、`MODULES.md` 含 M11 契约、
    `ARCHITECTURE.md` 已登记 ADR-16、架构/模块/接口/README/ROADMAP 中不再有 `M01–M10` 陈旧引用
 4. `/health` 返回 200 且 database / redis 均为 ok
-5. 前端首页返回 200
+5. **前端三语页面**：`/` 必须 307 到默认语言；注册表里每种语言的首页与登录页都要 200、
+   `<html lang>` 正确、且渲染出该国词典里的文案（语言清单从快照读，加语言后自动多测一种）
+6. **语言资源一致性**（调用 `check-i18n.ps1`）
 
-任何一项失败即以非 0 退出码结束，便于接 CI。
+## sync-locales.ps1
 
-后续（Day 2 起）会再加一项 `check-i18n`：三个语言字典的 key 集合必须完全一致且无空值。
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\sync-locales.ps1
+```
+
+从 `GET /api/v1/i18n/locales` 拉语言注册表，生成两样东西：
+
+- `frontend/config/locales.json`：前端构建期快照（middleware 在边缘运行，不能连数据库）；
+- `frontend/i18n/messages.generated.ts`：把「数据库里的语言清单」桥接成打包器能静态看到的
+  `import` 语句（Next 不接受 `import(\`../messages/${locale}.json\`)` 这种动态路径）。
+
+> 用 `WebClient` + 显式 UTF-8 解码，而不是 `Invoke-RestMethod`：后者在响应头不带 charset 时
+> 按 ISO-8859-1 解码，会把「简体中文」「Tiếng Việt」写成乱码，而且乱码会被原样编译进镜像。
+> 后端现在也会显式返回 `charset=utf-8`，两道保险。
+
+## check-i18n.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-i18n.ps1
+```
+
+校验：
+
+1. 快照自身合法：非空、`default_locale` 在列表内、`fallback_code` 指向启用语言、`direction` 合法
+2. 注册表里每种语言都有 `frontend/messages/<code>.json`，且没有多余词典
+3. `messages.generated.ts` 的 `bundledLocales` 与注册表一致
+4. 所有词典 key 集合完全一致（数组长度也算，避免「加了一条文案只翻了一种语言」）
+5. 没有空文案
+6. 快照里的语言名不是乱码（UTF-8 被当 ISO-8859-1 解码的指纹：`Â-õ` + `0x80-0xBF` 组合）
+7. 手写代码（`app/ components/ lib/ i18n/ middleware.ts`）里不出现硬编码语言代码
+
+## 常见坑记录
+
+- `docker compose build ... 2>&1 | Select-Object -Last 3` 在 5.1 下会因 docker 往 stderr 写进度而
+  触发 `NativeCommandError`，甚至让构建被中断却看不出来 —— 用 `*>&1 | Out-Null` 或 `*>&1 | Tee-Object`
+  把全部输出收进日志再读。
+- `docker compose ps` 才是容器状态的唯一依据，退出码不可靠。

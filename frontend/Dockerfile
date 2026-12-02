@@ -1,9 +1,8 @@
 # 前端镜像：多阶段构建，运行阶段只含 standalone 产物
 FROM node:22-alpine AS deps
 WORKDIR /app
-COPY package.json ./
-# 尚未提交 lockfile（Day 2 起改为 npm ci 并提交 package-lock.json）
-RUN npm install --no-audit --no-fund
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
 
 FROM node:22-alpine AS builder
 WORKDIR /app

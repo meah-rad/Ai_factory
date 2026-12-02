@@ -1,0 +1,89 @@
+{
+  "common": {
+    "brand": "AI Software Factory",
+    "tagline": "A requirement-driven software production line",
+    "apiDocs": "API docs",
+    "health": "Health check",
+    "signIn": "Sign in",
+    "language": "Language",
+    "switchLanguage": "Switch language"
+  },
+  "home": {
+    "badge": "Day 2 done · multilingual skeleton in place",
+    "heroLine1": "Turn requirements into",
+    "heroLine2": "deployable software",
+    "heroSubtitle": "Developers no longer write the code by hand: describe what you need, and the platform drafts the PRD, breaks it into tasks, dispatches multiple agents, runs tests, fixes failures, builds an image and ships it as a standalone app. Your team only states needs, sets rules and reviews results.",
+    "pipeline": [
+      "Requirement",
+      "PRD",
+      "Task DAG",
+      "Agent coding",
+      "Test & fix",
+      "Image build",
+      "Release"
+    ],
+    "status": {
+      "title": "System status",
+      "live": "live",
+      "unreachable": "unreachable",
+      "backend": "Backend API",
+      "postgres": "PostgreSQL",
+      "redis": "Redis",
+      "healthy": "healthy",
+      "degraded": "degraded",
+      "unreachableDetail": "Cannot reach the backend. Check that the backend container is healthy with docker compose ps."
+    },
+    "capabilities": {
+      "title": "Delivered so far",
+      "badge": "done",
+      "items": [
+        "Architecture and API contracts frozen: 11 modules (M01–M11), 39 error codes, cursor pagination and SSE rules",
+        "Locale registry plus field mapping: adding a language is one row of data and one dictionary file, no code change",
+        "Four-service Docker stack: PostgreSQL 16 / Redis 7 / FastAPI / Next.js, every service health-checked",
+        "One error envelope with request_id on every response; the frontend resolves messages by error code, the backend never returns localized copy",
+        "Database migrations apply automatically on container start, versioned by Alembic and forward-only",
+        "App usage analytics (M11) designed: traffic, resource consumption and an explainable potential score"
+      ]
+    },
+    "next": {
+      "title": "Day 3 plan: users and teams",
+      "badge": "not started",
+      "items": [
+        "Sign-up and login with JWT access tokens and refresh-token rotation",
+        "Team creation, member invitations and four roles (owner / admin / member / viewer)",
+        "RBAC decisions live in M01 only; other modules call can()",
+        "Team isolation: cross-team access always returns 404, never leaking existence"
+      ]
+    },
+    "footer": {
+      "phase": "30-day plan · Phase 1 (2/5)",
+      "docs": "ARCHITECTURE / MODULES / API_CONVENTIONS"
+    }
+  },
+  "login": {
+    "title": "Sign in",
+    "subtitle": "Sign in to reach your teams and projects.",
+    "email": "Email",
+    "emailPlaceholder": "you@example.com",
+    "password": "Password",
+    "passwordPlaceholder": "At least 8 characters",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "backHome": "Back to home",
+    "servicePending": "The auth endpoint lands on Day 3 — submitting this form currently returns NOT_FOUND.",
+    "success": "Signed in.",
+    "errorTitle": "Sign-in failed"
+  },
+  "errors": {
+    "NOT_FOUND": "The endpoint or resource does not exist",
+    "VALIDATION_FAILED": "Some submitted values are not valid",
+    "UNAUTHENTICATED": "You are not signed in, or your session expired",
+    "FORBIDDEN": "You do not have permission to do that",
+    "CONFLICT": "The operation conflicts with the current state",
+    "INTERNAL_ERROR": "Something went wrong on the server, please retry",
+    "DEPENDENCY_UNAVAILABLE": "A dependency is temporarily unavailable",
+    "LOCALE_UNSUPPORTED": "That language is not enabled yet",
+    "NETWORK_ERROR": "Network error: cannot reach the server",
+    "UNKNOWN": "An unknown error occurred"
+  }
+}

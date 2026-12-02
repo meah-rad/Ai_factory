@@ -41,25 +41,32 @@ Day 24 的「开发过程可视化」**不删除**，与运营看板并列交付
 **验收**：`docker compose up -d --build` 后 frontend / backend / postgres / redis 四服务全部
 `healthy`，`GET /health` 返回 DB 与 Redis 均 `ok`。
 
-### Day 2 — 基础框架 ⬜
+### Day 2 — 基础框架 ✅
 
-- [ ] Next.js + Tailwind + shadcn/ui 初始化，App Router 目录与布局
-- [ ] FastAPI 应用装配：中间件、异常处理器、`/api/v1` 路由挂载
-- [ ] `core/config.py`（pydantic-settings 启动即校验）、`core/db.py`（async SQLAlchemy）、`core/redis.py`
-- [ ] Alembic 初始化 + 首个空迁移
-- [ ] `core/errors.py` 统一错误包 + `core/logging.py`（request_id）
-- [ ] `import-linter` 契约（把 ARCHITECTURE §4.2 的 5 条规则写成 CI 检查）
-- [ ] 前端 `lib/api.ts` 客户端封装 + 健康检查页
-- [ ] **i18n 骨架（ADR-015）**：`m01_locales` 注册表 + 种子（zh-CN/en/vi），装 `next-intl`，
+- [x] Next.js + Tailwind + shadcn/ui 初始化，App Router 目录与布局
+      （**未引 shadcn/ui**：本日只有静态页，手写 Tailwind 组件够用；等 Day 3 出现表单/对话框再引，
+      避免把一天时间花在组件库适配上）
+- [x] FastAPI 应用装配：中间件、异常处理器、`/api/v1` 路由挂载
+- [x] `core/config.py`（pydantic-settings 启动即校验）、`core/db.py`（async SQLAlchemy）、`core/redis.py`
+- [x] Alembic 初始化 + 首个迁移 `0001`（语言注册表），容器启动时自动 `upgrade head`
+- [x] `core/errors.py` 统一错误包 + `core/logging.py`（request_id）
+- [ ] `import-linter` 契约（把 ARCHITECTURE §4.2 的 5 条规则写成 CI 检查）→ 顺延到 Day 3
+- [x] 前端 `lib/api.ts` 客户端封装 + 健康检查页
+- [x] **i18n 骨架（ADR-015）**：`m01_locales` 注册表 + 种子（zh-CN/en/vi），装 `next-intl`，
       建 `messages/{zh-CN,en,vi}.json`，`/[locale]` 路由前缀 + middleware 语言协商 +
       **由注册表渲染的语言切换器**（不硬编码三个按钮）
-- [ ] **字段映射约定**：可翻译字段统一 `*_i18n jsonb`，`translate()` 回退链只在 M01 实现
-- [ ] **i18n 防线**：`scripts/check-i18n.ps1`（词典 key 集合必须完全一致 + 无空值 +
-      注册表里的每个启用语言都有对应词典），接进 `scripts/check.ps1`
+- [x] **字段映射约定**：可翻译字段统一 `*_i18n jsonb`，`translate()` 回退链只在 M01 实现
+- [x] **i18n 防线**：`scripts/check-i18n.ps1`（词典 key 集合必须完全一致 + 无空值 +
+      注册表里的每个启用语言都有对应词典 + 快照不是乱码 + 代码里无硬编码语言码），
+      接进 `scripts/check.ps1`（第 6 步）
+- [x] `scripts/sync-locales.ps1`：从注册表生成 `frontend/config/locales.json` 与
+      `frontend/i18n/messages.generated.ts`（把「数据库里的语言清单」桥接成打包器能静态看到的 import）
+- [x] 响应统一声明 `charset=utf-8`（PS 5.1 的 `Invoke-RestMethod` 会按 ISO-8859-1 解码无 charset 的 JSON，
+      语言名会被写进快照成乱码，靠截图才发现）
 
-**验收**：登录页/首页可访问；`/api/v1/health` 正常；`lint-imports` 通过；错误响应符合约定；
-同一页面在 `/zh`、`/en`、`/vi` 三语下均无缺 key（切换器可切，刷新后保持）；
-`GET /api/v1/i18n/locales` 返回注册表内容。
+**验收**：登录页/首页可访问；`/health` 正常；错误响应符合约定；
+同一页面在 `/zh-CN`、`/en`、`/vi` 三语下均无缺 key（切换器可切，`/` 307 到默认语言）；
+`GET /api/v1/i18n/locales` 返回注册表内容；`scripts/check.ps1` 6 步全绿。
 
 ### Day 3 — 用户与团队管理 ⬜
 

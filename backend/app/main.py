@@ -82,6 +82,12 @@ def create_app() -> FastAPI:
             duration_ms = (time.perf_counter() - started) * 1000
             response.headers["X-Request-Id"] = request_id
             response.headers["X-Response-Time-Ms"] = f"{duration_ms:.1f}"
+            # 显式声明 charset：不少客户端（含 Windows PowerShell 5.1 的
+            # Invoke-RestMethod）在 content-type 未带 charset 时按 ISO-8859-1
+            # 解码 JSON，中文和越南语会被存成乱码。
+            content_type = response.headers.get("content-type", "")
+            if content_type.startswith("application/json") and "charset" not in content_type:
+                response.headers["content-type"] = f"{content_type}; charset=utf-8"
             logger.info(
                 "request",
                 extra={

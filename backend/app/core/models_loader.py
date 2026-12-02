@@ -1,0 +1,16 @@
+"""所有模块 ORM 表的汇总导入点（只给 Alembic 用）。
+
+Alembic 的 autogenerate 依赖 metadata 里「已经 import 过的表」。新增模块的表时，
+在这里加一行 import —— 忘记加的表现是：autogenerate 生成了 drop_table，
+或者新表压根没进迁移。
+
+运行期应用**不要** import 本模块：它为了让 metadata 完整而加载所有模块的 models，
+违反「模块之间不互相 import」的意图。
+"""
+
+from __future__ import annotations
+
+
+def import_all_models() -> None:
+    # noqa 注释：import 本身就是为了副作用
+    from app.modules.m01_users.models import locale  # noqa: F401

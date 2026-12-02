@@ -1,0 +1,89 @@
+{
+  "common": {
+    "brand": "AI Software Factory",
+    "tagline": "需求驱动的软件生产线",
+    "apiDocs": "API 文档",
+    "health": "健康检查",
+    "signIn": "登录",
+    "language": "语言",
+    "switchLanguage": "切换语言"
+  },
+  "home": {
+    "badge": "Day 2 完成 · 三语骨架已接入",
+    "heroLine1": "把需求直接变成",
+    "heroLine2": "可部署的软件",
+    "heroSubtitle": "平台不再让开发者手写代码：输入需求，AI 产出 PRD、拆解任务、调度多 Agent 开发、自动测试修复、构建镜像并发布为独立应用；团队只负责提需求、定规则、验收结果。",
+    "pipeline": [
+      "需求",
+      "PRD",
+      "任务 DAG",
+      "Agent 开发",
+      "测试修复",
+      "镜像构建",
+      "发布上线"
+    ],
+    "status": {
+      "title": "运行状态",
+      "live": "实时",
+      "unreachable": "不可达",
+      "backend": "后端 API",
+      "postgres": "PostgreSQL",
+      "redis": "Redis",
+      "healthy": "正常",
+      "degraded": "降级",
+      "unreachableDetail": "无法连接后端。用 docker compose ps 确认 backend 为 healthy。"
+    },
+    "capabilities": {
+      "title": "已交付能力",
+      "badge": "已完成",
+      "items": [
+        "架构与接口约定冻结：11 个模块（M01–M11）、39 个错误码、双分页与 SSE 规范",
+        "语言注册表 + 字段映射：加一种语言 = 插一行数据 + 一份词典，不改代码",
+        "四服务 Docker 栈：PostgreSQL 16 / Redis 7 / FastAPI / Next.js，全部带健康检查",
+        "统一错误包与 request_id 贯穿：前端按错误码取译文，后端不返回本地化文案",
+        "数据库迁移随容器启动自动应用，Alembic 版本化且只前进",
+        "应用使用分析（M11）设计完成：访问量、资源消耗、可解释的潜力评分"
+      ]
+    },
+    "next": {
+      "title": "Day 3 计划：用户与团队",
+      "badge": "待开始",
+      "items": [
+        "账号注册与登录，JWT 访问令牌 + 刷新令牌轮换",
+        "团队创建、成员邀请与四级角色（owner / admin / member / viewer）",
+        "RBAC 权限判定收口在 M01，其他模块只调用 can()",
+        "团队数据隔离：跨团队访问一律 404，不泄露资源是否存在"
+      ]
+    },
+    "footer": {
+      "phase": "30 天计划 · Phase 1（2/5）",
+      "docs": "ARCHITECTURE / MODULES / API_CONVENTIONS"
+    }
+  },
+  "login": {
+    "title": "登录",
+    "subtitle": "登录后进入你的团队与项目。",
+    "email": "邮箱",
+    "emailPlaceholder": "you@example.com",
+    "password": "密码",
+    "passwordPlaceholder": "至少 8 位",
+    "submit": "登录",
+    "submitting": "登录中…",
+    "backHome": "返回首页",
+    "servicePending": "认证接口将在 Day 3 接入，当前提交会返回接口不存在。",
+    "success": "登录成功。",
+    "errorTitle": "登录失败"
+  },
+  "errors": {
+    "NOT_FOUND": "接口或资源不存在",
+    "VALIDATION_FAILED": "提交的内容不符合要求",
+    "UNAUTHENTICATED": "未登录或登录已过期",
+    "FORBIDDEN": "没有权限执行该操作",
+    "CONFLICT": "操作与当前状态冲突",
+    "INTERNAL_ERROR": "服务器出错了，请稍后重试",
+    "DEPENDENCY_UNAVAILABLE": "依赖服务暂时不可用",
+    "LOCALE_UNSUPPORTED": "该语言尚未启用",
+    "NETWORK_ERROR": "网络异常，无法连接服务器",
+    "UNKNOWN": "发生未知错误"
+  }
+}

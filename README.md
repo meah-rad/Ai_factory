@@ -149,8 +149,32 @@ pip install -r requirements.txt && uvicorn app.main:app --reload
 ```
 
 ---
+ 
+## 7. 多语言（i18n）
 
-## 7. 重要安全提示
+界面支持 简体中文 / English / Tiếng Việt，语言清单由数据库表 `m01_locales` 决定，
+前端不写死任何语言代码。
+
+**URL**：`/zh-CN`、`/en`、`/vi`（`/` 会 307 到默认语言）；切换器会把 `NEXT_LOCALE`
+cookie 记住，下次直接进同一语言。
+
+**加一种语言（零代码、零迁移）**：
+
+1. 在 `m01_locales` 插一行（如 `th`，`native_name='ไทย'`，`fallback_code='en'`）；
+2. 运行同步脚本，生成前端构建期快照：
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\sync-locales.ps1
+   ```
+3. 补齐 `frontend/messages/th.json`（key 集合与 `zh-CN.json` 完全一致）；
+4. 运行 `scripts\check-i18n.ps1`，再重建前端镜像即可。
+
+**约定**：后端只返回错误码（`LOCALE_UNSUPPORTED` 之类），文案由前端词典 `errors.<CODE>`
+解析；可翻译的库内文本用 `*_i18n jsonb` 字段，`translate()` 回退链只在 M01 实现。
+细节见 `docs/architecture/ADR-015-i18n-multilingual.md`。
+
+---
+
+## 8. 重要安全提示
 
 - **`deploy-service` 是唯一持有 `docker.sock` 的组件**；`backend`/`worker` 永不挂载它。
 - Agent 生成的代码只在隔离沙箱容器中执行，宿主目录只读写 `WORKSPACE_ROOT` 子路径。
@@ -160,11 +184,11 @@ pip install -r requirements.txt && uvicorn app.main:app --reload
 
 ---
 
-## 8. 文档与交付物清单（Day 30 目标）
+## 9. 文档与交付物清单（Day 30 目标）
 
 - [x] 可运行平台（Docker Compose）
 - [x] 架构 / 模块 / 接口文档
-- [ ] 数据库迁移文件
+- [ ] 数据库迁移文件（Day 2 已有 `0001`，其余随模块补齐）
 - [ ] API 文档（OpenAPI 导出）
 - [ ] Skill 示例、Agent 示例
 - [ ] 三个软件模板

@@ -1,0 +1,89 @@
+{
+  "common": {
+    "brand": "AI Software Factory",
+    "tagline": "Dây chuyền sản xuất phần mềm theo yêu cầu",
+    "apiDocs": "Tài liệu API",
+    "health": "Kiểm tra tình trạng",
+    "signIn": "Đăng nhập",
+    "language": "Ngôn ngữ",
+    "switchLanguage": "Đổi ngôn ngữ"
+  },
+  "home": {
+    "badge": "Hoàn thành Ngày 2 · đã có khung đa ngôn ngữ",
+    "heroLine1": "Biến yêu cầu thành",
+    "heroLine2": "phần mềm có thể triển khai",
+    "heroSubtitle": "Lập trình viên không còn phải viết mã bằng tay: bạn mô tả nhu cầu, nền tảng soạn PRD, chia nhỏ công việc, điều phối nhiều agent, chạy kiểm thử, tự sửa lỗi, đóng gói image và phát hành thành ứng dụng độc lập. Đội ngũ chỉ cần nêu yêu cầu, đặt quy tắc và nghiệm thu kết quả.",
+    "pipeline": [
+      "Yêu cầu",
+      "PRD",
+      "DAG nhiệm vụ",
+      "Agent lập trình",
+      "Kiểm thử & sửa lỗi",
+      "Đóng gói image",
+      "Phát hành"
+    ],
+    "status": {
+      "title": "Tình trạng hệ thống",
+      "live": "trực tiếp",
+      "unreachable": "không kết nối được",
+      "backend": "API máy chủ",
+      "postgres": "PostgreSQL",
+      "redis": "Redis",
+      "healthy": "bình thường",
+      "degraded": "suy giảm",
+      "unreachableDetail": "Không kết nối được máy chủ. Dùng docker compose ps để kiểm tra container backend có trạng thái healthy."
+    },
+    "capabilities": {
+      "title": "Những gì đã hoàn thành",
+      "badge": "xong",
+      "items": [
+        "Kiến trúc và quy ước API đã chốt: 11 mô-đun (M01–M11), 39 mã lỗi, quy tắc phân trang con trỏ và SSE",
+        "Sổ đăng ký ngôn ngữ kèm ánh xạ trường: thêm một ngôn ngữ chỉ là thêm một dòng dữ liệu và một tệp từ điển, không sửa mã",
+        "Bộ bốn dịch vụ Docker: PostgreSQL 16 / Redis 7 / FastAPI / Next.js, tất cả đều có health check",
+        "Một khuôn lỗi thống nhất kèm request_id trên mọi phản hồi; giao diện lấy bản dịch theo mã lỗi, máy chủ không trả về văn bản đã bản địa hóa",
+        "Migration cơ sở dữ liệu tự động áp dụng khi container khởi động, được quản lý phiên bản bằng Alembic và chỉ tiến về phía trước",
+        "Đã thiết kế phân tích sử dụng ứng dụng (M11): lượng truy cập, mức tiêu thụ tài nguyên và điểm tiềm năng có thể giải thích"
+      ]
+    },
+    "next": {
+      "title": "Kế hoạch Ngày 3: người dùng và đội nhóm",
+      "badge": "chưa bắt đầu",
+      "items": [
+        "Đăng ký và đăng nhập, JWT access token kèm luân chuyển refresh token",
+        "Tạo đội nhóm, mời thành viên và bốn vai trò (owner / admin / member / viewer)",
+        "Quyết định phân quyền RBAC chỉ nằm ở M01; các mô-đun khác gọi can()",
+        "Cô lập dữ liệu đội nhóm: truy cập chéo đội luôn trả 404, không để lộ sự tồn tại"
+      ]
+    },
+    "footer": {
+      "phase": "Kế hoạch 30 ngày · Giai đoạn 1 (2/5)",
+      "docs": "ARCHITECTURE / MODULES / API_CONVENTIONS"
+    }
+  },
+  "login": {
+    "title": "Đăng nhập",
+    "subtitle": "Đăng nhập để vào đội nhóm và dự án của bạn.",
+    "email": "Email",
+    "emailPlaceholder": "you@example.com",
+    "password": "Mật khẩu",
+    "passwordPlaceholder": "Ít nhất 8 ký tự",
+    "submit": "Đăng nhập",
+    "submitting": "Đang đăng nhập…",
+    "backHome": "Về trang chủ",
+    "servicePending": "API xác thực sẽ được nối vào Ngày 3 — gửi biểu mẫu hiện trả về NOT_FOUND.",
+    "success": "Đăng nhập thành công.",
+    "errorTitle": "Đăng nhập thất bại"
+  },
+  "errors": {
+    "NOT_FOUND": "Không tìm thấy endpoint hoặc tài nguyên",
+    "VALIDATION_FAILED": "Một số giá trị gửi lên không hợp lệ",
+    "UNAUTHENTICATED": "Bạn chưa đăng nhập hoặc phiên đã hết hạn",
+    "FORBIDDEN": "Bạn không có quyền thực hiện thao tác này",
+    "CONFLICT": "Thao tác xung đột với trạng thái hiện tại",
+    "INTERNAL_ERROR": "Máy chủ gặp lỗi, vui lòng thử lại sau",
+    "DEPENDENCY_UNAVAILABLE": "Dịch vụ phụ thuộc tạm thời không khả dụng",
+    "LOCALE_UNSUPPORTED": "Ngôn ngữ này chưa được bật",
+    "NETWORK_ERROR": "Lỗi mạng: không kết nối được máy chủ",
+    "UNKNOWN": "Đã xảy ra lỗi không xác định"
+  }
+}

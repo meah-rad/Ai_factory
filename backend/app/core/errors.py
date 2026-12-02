@@ -58,6 +58,17 @@ class ValidationFailed(AppError):
     default_message = "请求参数不合法"
 
 
+class LocaleUnsupported(AppError):
+    """语言不在注册表（m01_locales）中，或已停用（ADR-015）。
+
+    语义是「不支持这种语言」，不是「这个字段格式错」，因此独立于 VALIDATION_FAILED。
+    """
+
+    code = "LOCALE_UNSUPPORTED"
+    status_code = 422
+    default_message = "Unsupported locale: the requested language is not enabled on this platform"
+
+
 class Unauthenticated(AppError):
     code = "UNAUTHENTICATED"
     status_code = 401

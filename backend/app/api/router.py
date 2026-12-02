@@ -11,14 +11,17 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.api import health
+from app.modules.m01_users.api import i18n as m01_i18n
 
 api_router = APIRouter(prefix="/api/v1")
 
 # ---- 系统 ----
 api_router.include_router(health.router)
+# 语言注册表：Day 2 交付，前端路由/切换器/词典校验都依赖它
+api_router.include_router(m01_i18n.router)
 
 # ---- 业务模块（按 Day 顺序逐个接入）----
-# Day 3 : M01 用户与组织
+# Day 3 : M01 用户与组织（/auth、/teams）
 # Day 4 : M02 项目
 # Day 7 : M03 Agent / M04 模型
 # Day 10: M05 Skill
@@ -27,3 +30,4 @@ api_router.include_router(health.router)
 # Day 16: M08 发布
 # Day 17: M09 运行
 # Day 23: M10 模板与市场
+# Day 24: M11 使用分析

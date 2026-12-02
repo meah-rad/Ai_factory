@@ -1,33 +1,11 @@
+import { getTranslations } from "next-intl/server";
+
+import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { getHealth } from "@/lib/api";
+import { Link } from "@/lib/navigation";
 
 // 健康状态实时读取，不在构建期固化
 export const dynamic = "force-dynamic";
-
-const PIPELINE = [
-  "需求",
-  "PRD",
-  "任务 DAG",
-  "Agent 开发",
-  "测试修复",
-  "镜像构建",
-  "发布上线",
-];
-
-const DAY1_DELIVERED = [
-  "Git 仓库与目录骨架（docs / frontend / backend / agents / skills / templates / workers / sandbox / deploy / tests）",
-  "ARCHITECTURE.md：14 条 ADR + 分层依赖规则 + 安全边界",
-  "MODULES.md：M01–M11 拥有表、对外 service 接口、跨模块禁令",
-  "API_CONVENTIONS.md：错误包、状态码矩阵、双分页、SSE、39 个错误码、i18n 约定",
-  "ADR-015 三语方案（zh-CN / en / vi）+ ADR-016 应用使用分析与运营",
-  "docker-compose.yml：PostgreSQL / Redis / Backend / Frontend 四服务带健康检查",
-];
-
-const DAY2_NEXT = [
-  "Next.js 接入 Tailwind + shadcn/ui，建立应用布局与导航",
-  "FastAPI 中间件与统一错误处理收口，Alembic 初始化",
-  "import-linter 契约：把分层规则变成 CI 检查",
-  "前端 lib/api.ts 客户端联调后端",
-];
 
 type CheckState = "ok" | "failed" | "unknown";
 
@@ -65,8 +43,14 @@ function StatusRow({
   );
 }
 
-export default async function Page() {
+export default async function HomePage() {
+  const t = await getTranslations("home");
+  const tCommon = await getTranslations("common");
   const health = await getHealth();
+
+  const pipeline = t.raw("pipeline") as string[];
+  const capabilities = t.raw("capabilities.items") as string[];
+  const nextSteps = t.raw("next.items") as string[];
 
   const dbState: CheckState = !health
     ? "unknown"
@@ -78,7 +62,6 @@ export default async function Page() {
     : health.checks.redis === "ok"
       ? "ok"
       : "failed";
-
   const apiState: CheckState = !health
     ? "failed"
     : health.status === "ok"
@@ -97,21 +80,28 @@ export default async function Page() {
           </div>
           <div>
             <h1 className="text-base font-semibold tracking-tight">
-              AI Software Factory
+              {tCommon("brand")}
             </h1>
             <p className="text-xs text-muted-foreground">
-              需求驱动的软件生产线 · V1.0
+              {tCommon("tagline")} · V1.0
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded-full border border-border px-2.5 py-1 font-mono text-muted-foreground">
             v{health?.version ?? "0.1.0"}
           </span>
           <span className="rounded-full border border-border px-2.5 py-1 font-mono text-muted-foreground">
             {health?.environment ?? "unknown"}
           </span>
+          <Link
+            href="/login"
+            className="rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-primary transition-colors hover:bg-primary/20"
+          >
+            {tCommon("signIn")}
+          </Link>
+          <LocaleSwitcher />
         </div>
       </header>
 
@@ -119,57 +109,55 @@ export default async function Page() {
       <section className="relative mt-16 max-w-3xl">
         <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-border bg-muted/30 px-3 py-1 text-xs text-muted-foreground">
           <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-          Day 1 完成 · 架构已冻结
+          {t("badge")}
         </p>
         <h2 className="text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
-          把需求直接变成
+          {t("heroLine1")}
           <br />
-          <span className="text-primary">可部署的软件</span>
+          <span className="text-primary">{t("heroLine2")}</span>
         </h2>
         <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
-          平台不再让开发者手写代码：输入需求，AI 产出 PRD、拆解任务、调度多
-          Agent 开发、自动测试修复、构建镜像并发布为独立应用；团队只负责提需求、定规则、验收结果。
+          {t("heroSubtitle")}
         </p>
       </section>
 
       {/* 流水线 */}
       <section className="relative mt-10 flex flex-wrap items-center gap-2">
-        {PIPELINE.map((step, index) => (
+        {pipeline.map((step, index) => (
           <div key={step} className="flex items-center gap-2">
             <span className="rounded-md border border-border bg-muted/30 px-2.5 py-1.5 text-xs text-muted-foreground">
               {step}
             </span>
-            {index < PIPELINE.length - 1 && (
+            {index < pipeline.length - 1 && (
               <span className="text-xs text-border">→</span>
             )}
           </div>
         ))}
       </section>
 
-      {/* 状态 + 进度 */}
+      {/* 状态 + 能力 */}
       <section className="relative mt-10 grid gap-5 lg:grid-cols-5">
-        {/* 运行状态 */}
-        <div className="lg:col-span-2 rounded-xl border border-border bg-muted/10 p-5">
+        <div className="rounded-xl border border-border bg-muted/10 p-5 lg:col-span-2">
           <div className="mb-2 flex items-center justify-between">
-            <h3 className="text-sm font-medium">运行状态</h3>
+            <h3 className="text-sm font-medium">{t("status.title")}</h3>
             <span className="text-xs text-muted-foreground">
-              {health ? "实时" : "不可达"}
+              {health ? t("status.live") : t("status.unreachable")}
             </span>
           </div>
 
           <StatusRow
-            label="Backend API"
+            label={t("status.backend")}
             detail={
               health
                 ? health.status === "ok"
-                  ? "healthy"
-                  : "degraded"
-                : "unreachable"
+                  ? t("status.healthy")
+                  : t("status.degraded")
+                : t("status.unreachable")
             }
             state={apiState}
           />
           <StatusRow
-            label="PostgreSQL"
+            label={t("status.postgres")}
             detail={
               health?.latency_ms.database != null
                 ? `${health.latency_ms.database.toFixed(1)} ms`
@@ -178,7 +166,7 @@ export default async function Page() {
             state={dbState}
           />
           <StatusRow
-            label="Redis"
+            label={t("status.redis")}
             detail={
               health?.latency_ms.redis != null
                 ? `${health.latency_ms.redis.toFixed(1)} ms`
@@ -189,14 +177,13 @@ export default async function Page() {
 
           {!health && (
             <p className="mt-3 rounded-md bg-rose-500/10 p-2 text-xs text-rose-300">
-              无法连接后端。检查 <code className="font-mono">docker compose ps</code>{" "}
-              中 backend 是否 healthy。
+              {t("status.unreachableDetail")}
             </p>
           )}
 
           <div className="mt-4 space-y-1 border-t border-border/60 pt-3 text-xs text-muted-foreground">
             <p>
-              API 文档{" "}
+              {tCommon("apiDocs")}{" "}
               <a
                 className="text-primary underline-offset-4 hover:underline"
                 href="/api/v1/docs"
@@ -205,7 +192,7 @@ export default async function Page() {
               </a>
             </p>
             <p>
-              健康检查{" "}
+              {tCommon("health")}{" "}
               <a
                 className="text-primary underline-offset-4 hover:underline"
                 href="/health"
@@ -216,16 +203,15 @@ export default async function Page() {
           </div>
         </div>
 
-        {/* Day 1 交付 */}
-        <div className="lg:col-span-3 rounded-xl border border-border bg-muted/10 p-5">
+        <div className="rounded-xl border border-border bg-muted/10 p-5 lg:col-span-3">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-medium">Day 1 交付物</h3>
+            <h3 className="text-sm font-medium">{t("capabilities.title")}</h3>
             <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-xs text-emerald-300">
-              已完成
+              {t("capabilities.badge")}
             </span>
           </div>
           <ul className="space-y-2">
-            {DAY1_DELIVERED.map((item) => (
+            {capabilities.map((item) => (
               <li key={item} className="flex gap-2 text-xs leading-relaxed">
                 <span className="mt-0.5 text-emerald-400">✓</span>
                 <span className="text-muted-foreground">{item}</span>
@@ -238,13 +224,13 @@ export default async function Page() {
       {/* 下一步 */}
       <section className="relative mt-5 rounded-xl border border-border bg-muted/10 p-5">
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-medium">Day 2 计划：基础框架</h3>
+          <h3 className="text-sm font-medium">{t("next.title")}</h3>
           <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
-            待开始
+            {t("next.badge")}
           </span>
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
-          {DAY2_NEXT.map((item) => (
+          {nextSteps.map((item) => (
             <div
               key={item}
               className="flex gap-2 rounded-md border border-border/60 bg-background/40 p-2.5 text-xs leading-relaxed text-muted-foreground"
@@ -258,8 +244,10 @@ export default async function Page() {
 
       <footer className="relative mt-auto pt-10 text-xs text-muted-foreground">
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4">
-          <span>AI Software Factory · 30 天计划 · Phase 1（1/5）</span>
-          <span className="font-mono">ARCHITECTURE / MODULES / API_CONVENTIONS</span>
+          <span>
+            {tCommon("brand")} · {t("footer.phase")}
+          </span>
+          <span className="font-mono">{t("footer.docs")}</span>
         </div>
       </footer>
     </main>

@@ -1,11 +1,12 @@
 ﻿#requires -Version 5.1
 <#
-    一键自检：验证 Day 1 验收标准
+    一键自检：验证 Day 1–2 验收标准
       1) docker compose 配置语法
       2) 四个服务容器全部 running（且 healthy）
       3) 文档一致性（ADR 文件存在、MODULES 含 M11、无陈旧 M01–M10 引用）
       4) 后端 /health 返回 200，database / redis 均 ok
-      5) 前端首页返回 200
+      5) 前端 / 307 到默认语言；注册表里每种语言的首页与登录页都 200 且渲染本国词典
+      6) 语言资源一致性（注册表 ↔ 词典 ↔ 静态桥接文件 ↔ key 集合）
 
     用法： powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
            （本机只有 Windows PowerShell 5.1，没有 pwsh 7）
@@ -13,6 +14,8 @@
 #>
 
 $ErrorActionPreference = 'Stop'
+# PowerShell 5.1 控制台默认按 GBK 输出，UTF-8 的语言名会显示成乱码
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 
@@ -80,10 +83,31 @@ try {
         Write-Host "    version=$($body.version) db=$($body.latency_ms.database)ms redis=$($body.latency_ms.redis)ms"
     }
 
-    Test-Step '前端首页' {
-        $resp = Invoke-WebRequest -Uri 'http://localhost:3000/' -UseBasicParsing -TimeoutSec 15
-        if ($resp.StatusCode -ne 200) { throw "HTTP $($resp.StatusCode)" }
-        if ($resp.Content -notmatch 'AI Software Factory') { throw '首页内容不含标题，可能渲染失败' }
+    Test-Step '前端三语页面' {
+        # 语言清单从注册表快照读取：新增语言后这里自动多测一种，不用改脚本
+        $snapshot = Get-Content 'frontend/config/locales.json' -Raw -Encoding UTF8 | ConvertFrom-Json
+        $defaultCode = [string]$snapshot.default_locale
+
+        $rootCode = (curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:3000/')
+        if ($rootCode -ne '307') { throw "/ 应 307 到默认语言，实际 $rootCode" }
+
+        foreach ($item in @($snapshot.items)) {
+            $code = [string]$item.code
+            $messages = Get-Content "frontend/messages/$code.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+            $resp = Invoke-WebRequest -Uri "http://localhost:3000/$code" -UseBasicParsing -TimeoutSec 20
+            if ($resp.StatusCode -ne 200) { throw "/$code HTTP $($resp.StatusCode)" }
+            if ($resp.Content -notmatch "lang=`"$([regex]::Escape($code))`"") { throw "/$code 的 <html lang> 不正确" }
+            if (-not $resp.Content.Contains([string]$messages.home.badge)) { throw "/$code 未渲染该语言词典内容" }
+            $login = Invoke-WebRequest -Uri "http://localhost:3000/$code/login" -UseBasicParsing -TimeoutSec 20
+            if ($login.StatusCode -ne 200) { throw "/$code/login HTTP $($login.StatusCode)" }
+            Write-Host "    /$code 与 /$code/login OK（$($item.english_name)）"
+        }
+        if (-not $defaultCode) { throw '快照缺少 default_locale' }
+    }
+
+    Test-Step '语言资源一致性' {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-i18n.ps1')
+        if ($LASTEXITCODE -ne 0) { throw "check-i18n.ps1 退出码 $LASTEXITCODE" }
     }
 }
 finally {

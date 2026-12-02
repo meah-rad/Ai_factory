@@ -40,6 +40,37 @@
   **Day 24 保留「开发过程可视化」并**与运营看板**并列交付**（需求方明确：两个都要，不砍需求）；
   Day 27/28 加定时任务补算与分区清理；验收指标与风险登记各加 3 行。
 
+### Added — Day 2（基础框架 + 三语骨架）
+
+- **后端 i18n 注册表**：`m01_locales`（BCP-47 主键、`native_name`、`direction`、`fallback_code`、
+  `is_active`、`sort_order`）与 `m01_platform_settings`（`default_locale`），迁移
+  `0001_create_m01_locale_registry` 一次性建表 + 种子（`zh-CN` 默认、`en` fallback→`zh-CN`、
+  `vi` fallback→`en`）。
+- `m01_users` 语言服务：`list_locales / default_locale / assert_locale / resolve_locale /
+  build_fallback_chain / translate`，带 60 秒进程内快照缓存与 `assert_locale` 的
+  `LOCALE_UNSUPPORTED`(422)。
+- `GET /api/v1/i18n/locales`：返回注册表、默认语言与分页字段（`items/default_locale/next_cursor/has_more`）。
+- **Alembic 接管建表**：`backend/alembic/`（异步 env、`file_template`、不存连接串）、
+  `docker-entrypoint.sh` 在容器启动时先 `alembic upgrade head` 再起 uvicorn；`requirements.txt` 加 `alembic~=1.14.0`。
+- **前端三语**：`next-intl@3.26.5`、`app/[locale]/` 路由（`/` 307 → 默认语言）、
+  `middleware.ts` 协商（cookie `NEXT_LOCALE` → `Accept-Language`，放过 `/api` 与 `/health`）、
+  `<html lang dir>` 跟随语言、`messages/{zh-CN,en,vi}.json`（65 个 key）、
+  **由注册表快照渲染的 `LocaleSwitcher`**、`/login` 登录页（错误码经 `errors.<CODE>` 本地化）。
+- `frontend/lib/api.ts` 增加浏览器侧 `ApiError.code`（后端只给码，前端给文案）。
+- `scripts/sync-locales.ps1`（注册表 → `config/locales.json` + `i18n/messages.generated.ts`）、
+  `scripts/check-i18n.ps1`（注册表 ↔ 词典 ↔ 桥接文件 ↔ key 集合 ↔ 乱码指纹 ↔ 硬编码语言码），
+  接入 `scripts/check.ps1` 第 6 步。
+- `docs/screenshots/day2-{zh-CN,en}-home.png`、`day2-vi-login.png`。
+
+### Fixed — Day 2
+
+- JSON 响应现在显式声明 `charset=utf-8`（此前 `application/json` 不带 charset，
+  Windows PowerShell 5.1 的 `Invoke-RestMethod` 按 ISO-8859-1 解码，`sync-locales.ps1`
+  把「简体中文」「Tiếng Việt」写成乱码并编译进前端镜像）。`sync-locales.ps1` 改用
+  `WebClient` + 显式 UTF-8 解码，`check-i18n.ps1` 增加乱码指纹校验
+  （`[\u00C2-\u00F4][\u0080-\u00BF]`），避免同类问题再次静默通过。
+- `frontend/Dockerfile` 改用 `npm ci` + 已提交的 `package-lock.json`（依赖可复现）。
+
 ## [0.1.0] - 2026-12-02 — Day 1：项目初始化与架构冻结
 
 ### Added
