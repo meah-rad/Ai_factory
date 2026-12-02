@@ -1,0 +1,313 @@
+# MODULES — 10 个模块的边界契约
+
+> 上游：`ARCHITECTURE.md` §4（分层与依赖规则）。本文档定义**每个模块拥有什么、能对外提供什么、
+> 允许依赖谁**。任何跨模块调用都必须能在这里找到依据；找不到依据 = 越界调用。
+
+## 0. 总览
+
+| ID | 模块 | 阶段 | 拥有表（前缀） | 对外提供 | 依赖 |
+|---|---|---|---|---|---|
+| M01 | 用户与组织管理 | Phase 1 | `m01_*` | 身份、团队、成员、角色、权限判定 | — |
+| M02 | 项目管理中心 | Phase 1 | `m02_*` | 项目 CRUD、项目配置、需求版本 | M01 |
+| M03 | Agent 引擎 | Phase 2 | `m03_*` | Agent 定义/运行、任务 DAG、调度、状态机 | M01 M02 M04 M05 |
+| M04 | 模型管理中心 | Phase 2 | `m04_*` | Provider/模型配置、路由、用量记账 | M01 |
+| M05 | Skill 中心 | Phase 2 | `m05_*` | Skill 导入/版本/绑定/解析 | M01 |
+| M06 | 开发工作区 | Phase 2–3 | `m06_*` | 工作区、文件读写、Git 操作、沙箱会话 | M01 M02 |
+| M07 | 自动化测试中心 | Phase 3 | `m07_*` | 测试执行、结果、失败归因、修复任务 | M02 M03 M06 |
+| M08 | 应用发布中心 | Phase 3 | `m08_*` | 镜像、部署、发布、回滚 | M02 M06 M07 |
+| M09 | 运行管理中心 | Phase 3 | `m09_*` | 容器状态、日志、资源指标、异常检测 | M08 |
+| M10 | 模板与应用市场 | Phase 4 | `m10_*` | 模板、应用展示、克隆、共享 | M01 M02 M05 M08 |
+
+**依赖方向铁律**：只允许「右边的依赖左边已存在的」。M03 可以调 M02，M02 不能调 M03。
+反向需求用领域事件解决（如 M03 完成后发 `task.succeeded` 事件，而不是 M02 去调 M03）。
+
+---
+
+## M01 用户与组织管理
+
+**职责**：回答「你是谁、你属于哪个团队、你能做什么」。
+
+**拥有的表**
+
+| 表 | 关键列 | 说明 |
+|---|---|---|
+| `m01_users` | `id, email(uniq), password_hash, display_name, is_active, last_login_at` | 账号 |
+| `m01_teams` | `id, name, slug(uniq), owner_id, plan` | 团队 = 租户边界 |
+| `m01_team_members` | `team_id, user_id, role, invited_by, joined_at` | 成员与角色（PK: team_id+user_id） |
+| `m01_refresh_tokens` | `id, user_id, token_hash, expires_at, revoked_at, user_agent` | 刷新令牌轮换 |
+
+**角色**：`owner` > `admin` > `member` > `viewer`（V1.0 固定四级，不开放自定义角色）。
+
+**对外 service 接口**（其他模块唯一可用入口）
+
+```python
+# 鉴权
+async def authenticate(email: str, password: str) -> AuthResult
+async def issue_tokens(user_id: UUID) -> TokenPair
+async def resolve_principal(access_token: str) -> Principal   # 含 user_id, team_ids, roles
+
+# 租户校验（其他模块进 service 前必须调用）
+async def assert_member(team_id: UUID, user_id: UUID, need: Role) -> None
+async def list_team_ids(user_id: UUID) -> list[UUID]
+```
+
+**权限字符串**：`<resource>:<action>`，例：`project:read`、`project:write`、`deploy:execute`、
+`model:admin`、`skill:write`。判定函数只在 M01，其他模块调用 `can(principal, "project:write")`。
+
+**验收**：两个团队的数据互不可见（跨团队访问返回 404 而非 403，避免泄露存在性）。
+
+---
+
+## M02 项目管理中心
+
+**职责**：项目是**一切资源的归属容器**（任务、Skill 绑定、工作区、部署都挂在 project 下）。
+
+**拥有的表**
+
+| 表 | 关键列 | 说明 |
+|---|---|---|
+| `m02_projects` | `id, team_id, name, slug, description, status, tech_stack(jsonb), git_url, created_by, deleted_at` | 项目主表 |
+| `m02_project_requirements` | `id, project_id, version, raw_text, prd(jsonb), source, created_by` | 需求与 PRD，**只追加不改写**（迭代靠新版本） |
+| `m02_project_configs` | `id, project_id, key, value(jsonb)` | 项目级配置（模型、Skill、构建参数） |
+
+**状态**：`draft → active → archived`（`archived` 只读）。
+
+**对外接口**
+
+```python
+async def get_project(project_id: UUID, team_id: UUID) -> Project
+async def assert_project_in_team(project_id: UUID, team_id: UUID) -> None
+async def latest_requirement(project_id: UUID) -> Requirement | None
+async def append_requirement(project_id: UUID, raw_text: str, prd: dict | None) -> Requirement
+```
+
+**关键规则**：`slug` 在团队内唯一；项目删除是软删除，且只有 `owner/admin` 可删。
+
+---
+
+## M03 Agent 引擎（系统心脏）
+
+**职责**：把「一个需求」变成「一串按依赖执行、可恢复、可审计的 Agent 运行」。
+
+**拥有的表**
+
+| 表 | 关键列 | 说明 |
+|---|---|---|
+| `m03_agents` | `id, team_id, name, role, model_id, system_prompt, skills(jsonb), tools(jsonb), is_builtin` | Agent 定义 |
+| `m03_tasks` | `id, project_id, team_id, parent_id, title, goal, status, priority, depends_on_count, budget(jsonb)` | 任务 |
+| `m03_task_edges` | `parent_id, child_id` | DAG 边 |
+| `m03_task_events` | `id(bigserial), task_id, from_status, to_status, reason, actor, created_at` | 状态机审计（只追加） |
+| `m03_agent_runs` | `id, task_id, agent_id, status, started_at, finished_at, tokens_in, tokens_out, cost_usd, error_code` | 一次执行 |
+| `m03_agent_run_steps` | `id(bigserial), run_id, seq, kind(tool/llm/observation), payload(jsonb), duration_ms` | 执行细节，前端可视化数据源 |
+
+**内置四类 Agent**
+
+| Role | 输入 | 输出 |
+|---|---|---|
+| `planner` | 原始需求 | PRD（功能点、角色、数据实体、验收标准） |
+| `architect` | PRD | 技术方案（技术栈、目录结构、数据模型、接口清单） |
+| `coder` | 子任务 + 技术方案 + Skill | 代码变更（文件级 patch） |
+| `tester` | 代码 + 测试命令 | 测试结果 + 失败归因 + 修复建议 |
+
+**对外接口**
+
+```python
+async def create_task_graph(project_id: UUID, tasks: list[TaskSpec]) -> list[UUID]
+async def start_task(task_id: UUID) -> None                    # 入队 q_agent
+async def transition(task_id: UUID, to: TaskStatus, reason: str) -> None   # 唯一状态变更入口
+async def get_task_snapshot(task_id: UUID) -> TaskSnapshot
+```
+
+**状态机**：见 `ARCHITECTURE.md` §5.2。**所有状态变更必须走 `transition()`**，禁止直接 UPDATE。
+
+**预算护栏**：`max_steps=30 / max_tokens=200k / timeout=900s`，超限 → `AGENT_BUDGET_EXCEEDED`。
+
+---
+
+## M04 模型管理中心
+
+**职责**：屏蔽供应商差异，统一计量。
+
+**拥有的表**
+
+| 表 | 关键列 | 说明 |
+|---|---|---|
+| `m04_providers` | `id, team_id, kind(openai/claude/deepseek/azure…), base_url, api_key_cipher, is_active` | 供应商 + 加密密钥 |
+| `m04_models` | `id, provider_id, name, context_window, input_price, output_price, capabilities(jsonb)` | 模型清单 |
+| `m04_usage_records` | `id, team_id, project_id, task_id, model_id, tokens_in, tokens_out, cost_usd, status, created_at` | 用量流水（只追加） |
+
+**对外接口**
+
+```python
+async def chat(model_id: UUID, messages: list[Message], *, tools=None, budget: Budget) -> ChatResult
+async def embed(model_id: UUID, texts: list[str]) -> list[list[float]]
+async def test_connection(provider_id: UUID) -> ProbeResult
+```
+
+**关键规则**
+- API Key 出参永远脱敏（`sk-****abcd`），任何日志不得打印明文。
+- 调用失败按 `5xx → 同 Provider 重试 2 次 → 换备用模型`；全失败返回 `MODEL_UPSTREAM_FAILED`。
+- 每次调用**必写** `m04_usage_records`，即使失败（`status=failed`，token 记 0）。
+
+---
+
+## M05 Skill 中心
+
+**职责**：可移植的能力包（`SKILL.md` + 资源），让 Agent 懂特定领域规范。
+
+**拥有的表**
+
+| 表 | 关键列 | 说明 |
+|---|---|---|
+| `m05_skills` | `id, team_id, key(uniq/team), name, category, description, is_enabled, deleted_at` | Skill 主体 |
+| `m05_skill_versions` | `id, skill_id, version(semver), manifest(jsonb), content(text), checksum, created_by` | 不可变版本快照 |
+| `m05_project_skills` | `project_id, skill_id, version_id, enabled` | 项目级绑定（绑定到具体版本，可回退） |
+
+**对外接口**
+
+```python
+async def resolve_for_project(project_id: UUID) -> list[ResolvedSkill]   # 给 Agent 拼上下文
+async def import_from_path(path: str, team_id: UUID) -> Skill
+async def bump_version(skill_id: UUID, content: str) -> SkillVersion
+```
+
+**规则**：版本内容不可变（编辑 = 新版本）；项目绑定的是**版本 ID**而非 skill_id，保证可复现。
+
+---
+
+## M06 开发工作区
+
+**职责**：AI 真正动手改代码的地方 —— 文件系统 + Git + 沙箱。
+
+**拥有的表**
+
+| 表 | 关键列 | 说明 |
+|---|---|---|
+| `m06_workspaces` | `id, project_id, branch, path, status, base_commit, created_at` | 工作区（= 一个 Git worktree） |
+| `m06_file_changes` | `id, workspace_id, run_id, path, change_type, patch, created_at` | 变更记录（供 diff 展示/回滚） |
+| `m06_sandbox_sessions` | `id, workspace_id, container_id, status, resource_limits(jsonb), started_at, ended_at` | 沙箱容器生命周期 |
+
+**对外接口**
+
+```python
+async def ensure_workspace(project_id: UUID, branch: str) -> Workspace
+async def read_file(workspace_id: UUID, path: str) -> str
+async def write_file(workspace_id: UUID, path: str, content: str) -> None
+async def list_files(workspace_id: UUID, prefix: str = "") -> list[FileNode]
+async def exec_in_sandbox(workspace_id: UUID, argv: list[str], timeout: int) -> ExecResult
+async def git_commit(workspace_id: UUID, message: str) -> str
+async def diff(workspace_id: UUID, base: str, head: str) -> str
+```
+
+**规则**：所有 path 经 `resolve()` 后必须仍在 `WORKSPACE_ROOT/<project>` 内，否则 `WORKSPACE_PATH_ESCAPE`。
+命令执行走白名单（`ARCHITECTURE.md` §7.1-5）。
+
+---
+
+## M07 自动化测试中心
+
+**职责**：让「测试失败」自动变成「修复任务」，而不是停在报错。
+
+**拥有的表**
+
+| 表 | 关键列 | 说明 |
+|---|---|---|
+| `m07_test_runs` | `id, project_id, workspace_id, commit_sha, kind(unit/build/lint/e2e), status, started_at, finished_at` | 一次测试 |
+| `m07_test_cases` | `id, run_id, name, status, duration_ms, message, stack` | 单用例结果 |
+| `m07_fix_attempts` | `id, run_id, task_id, attempt_no, strategy, result, created_at` | 修复尝试（≤3 次） |
+
+**对外接口**
+
+```python
+async def run_tests(project_id: UUID, kind: TestKind, commit_sha: str) -> TestRun
+async def summarize_failures(run_id: UUID) -> FailureSummary     # 给 coder 的修复输入
+async def trigger_fix(run_id: UUID) -> UUID                     # 返回新建的修复任务 ID
+```
+
+**规则**：同一 commit 同一 kind 24h 内复用结果（幂等）；修复尝试 > 3 次 → 升为 `needs_human`。
+
+---
+
+## M08 应用发布中心
+
+**职责**：代码 → 镜像 → 容器 → 可访问 URL。
+
+**拥有的表**
+
+| 表 | 关键列 | 说明 |
+|---|---|---|
+| `m08_images` | `id, project_id, tag, commit_sha, size_bytes, build_log_path, status` | 镜像 |
+| `m08_releases` | `id, project_id, image_id, version, changelog, is_current, created_at` | 发布版本（语义化） |
+| `m08_deployments` | `id, release_id, project_id, environment, container_id, url, status, port, env_vars(jsonb), deleted_at` | 部署实例 |
+
+**对外接口**
+
+```python
+async def build_image(project_id: UUID, commit_sha: str) -> Image
+async def deploy(release_id: UUID) -> Deployment
+async def stop(deployment_id: UUID) -> None
+async def rollback(project_id: UUID, to_version: str) -> Deployment
+```
+
+**规则**：**所有容器操作转调 `deploy-service`**，本模块不含任何 `docker` SDK 调用（可 grep 校验：
+`backend/app/modules/m08_*` 下不得出现 `docker.from_env`）。
+
+---
+
+## M09 运行管理中心
+
+**职责**：已部署应用的「现在怎么样」。
+
+**拥有的表**
+
+| 表 | 关键列 | 说明 |
+|---|---|---|
+| `m09_container_stats` | `id(bigserial), deployment_id, cpu_pct, mem_mb, net_rx, net_tx, sampled_at` | 采样（按天分区可后续加） |
+| `m09_log_entries` | `id(bigserial), deployment_id, ts, stream(stdout/stderr), message` | 结构化日志 |
+
+**对外接口**
+
+```python
+async def tail_logs(deployment_id: UUID, since: datetime, limit: int) -> list[LogEntry]
+async def stream_logs(deployment_id: UUID) -> AsyncIterator[LogEntry]   # SSE 数据源
+async def health_snapshot(deployment_id: UUID) -> HealthSnapshot
+```
+
+**规则**：日志入库前做长度截断（单行 ≤ 8KB），保留期 14 天（Day 28 加清理任务）。
+
+---
+
+## M10 模板与应用市场
+
+**职责**：让团队不用每次从零开始，并让做好的东西被发现。
+
+**拥有的表**
+
+| 表 | 关键列 | 说明 |
+|---|---|---|
+| `m10_templates` | `id, team_id(null=内置), key, name, category, tech_stack(jsonb), repo_ref, skills(jsonb), is_builtin` | 模板 |
+| `m10_market_apps` | `id, team_id, project_id, deployment_id, title, summary, cover_path, visibility(team/private), published_by` | 市场条目 |
+
+**对外接口**
+
+```python
+async def list_templates(team_id: UUID, category: str | None) -> list[Template]
+async def instantiate(template_key: str, team_id: UUID, name: str) -> UUID   # 返回新 project_id
+async def publish_to_market(project_id: UUID, meta: MarketMeta) -> MarketApp
+async def clone_from_market(app_id: UUID, team_id: UUID) -> UUID
+```
+
+**内置三模板**（Day 22）：`crud-admin`（CRUD 管理系统）、`data-insight`（数据分析）、`internal-tool`（内部工具）。
+
+---
+
+## 附：跨模块禁令清单（代码审查用）
+
+| 禁止 | 后果 |
+|---|---|
+| 从 `m0X.repo` 或 `m0X.models` 跨模块 import | CI 失败 |
+| 在 api 层写业务 if / 直接查库 | 审查打回 |
+| 直接在 PG 里 UPDATE `m03_tasks.status` | 状态机失序，审计断链 |
+| 在 M08 里 import docker SDK | 安全红线 |
+| 模块间共享表（A 模块读 B 模块的表） | 隐式耦合，禁止 |
+| 日志打印 API Key 明文 / 用户密码 | 安全事件 |

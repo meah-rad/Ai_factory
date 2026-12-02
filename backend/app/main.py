@@ -1,0 +1,133 @@
+"""应用装配入口：中间件、异常处理、路由注册、启动自检。
+
+启动顺序（ARCHITECTURE §3.2）：配置校验 → 日志 → 中间件 → 路由。
+配置不合法时进程直接退出，不允许「带病启动」。
+"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app import __version__
+from app.api import health as health_api
+from app.api.router import api_router
+from app.core.config import get_settings
+from app.core.db import dispose_engine
+from app.core.errors import register_exception_handlers
+from app.core.logging import get_logger, new_request_id, request_id_ctx, setup_logging
+from app.core.redis import close_redis
+
+logger = get_logger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+
+    if settings.is_production and settings.debug:
+        # 生产环境开 debug 会把堆栈直接吐给客户端
+        raise RuntimeError("生产环境禁止 DEBUG=true")
+
+    logger.info("app_starting", extra={"config": settings.safe_summary()})
+    yield
+    logger.info("app_stopping")
+
+    await dispose_engine()
+    await close_redis()
+    logger.info("app_stopped")
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    setup_logging(settings.log_level)
+
+    app = FastAPI(
+        title=settings.app_name,
+        version=__version__,
+        description=(
+            "AI Software Factory V1.0 —— 需求 → PRD → 任务 DAG → 多 Agent 开发 → "
+            "测试 → 构建 → 发布。接口规范见仓库 API_CONVENTIONS.md。"
+        ),
+        docs_url="/api/v1/docs",
+        redoc_url=None,
+        openapi_url="/api/v1/openapi.json",
+        lifespan=lifespan,
+    )
+
+    # ---------------- 中间件：request_id 贯穿 + 访问日志 ----------------
+    @app.middleware("http")
+    async def _request_context(request: Request, call_next):  # type: ignore[no-untyped-def]
+        request_id = request.headers.get("X-Request-Id") or new_request_id()
+        token = request_id_ctx.set(request_id)
+        started = time.perf_counter()
+        try:
+            response = await call_next(request)
+        except Exception:
+            logger.exception(
+                "request_failed",
+                extra={
+                    "method": request.method,
+                    "path": request.url.path,
+                    "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+                },
+            )
+            raise
+        else:
+            duration_ms = (time.perf_counter() - started) * 1000
+            response.headers["X-Request-Id"] = request_id
+            response.headers["X-Response-Time-Ms"] = f"{duration_ms:.1f}"
+            logger.info(
+                "request",
+                extra={
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status": response.status_code,
+                    "duration_ms": round(duration_ms, 1),
+                },
+            )
+            return response
+        finally:
+            request_id_ctx.reset(token)
+
+    # ---------------- CORS ----------------
+    # 生产走同源反向代理（Next rewrite / Traefik），因此这里只服务本地开发。
+    if not settings.is_production:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.allowed_origins,
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+            expose_headers=["X-Request-Id", "X-Response-Time-Ms"],
+        )
+
+    # ---------------- 异常处理 ----------------
+    register_exception_handlers(app)
+
+    # ---------------- 路由 ----------------
+    # 根级 /health 给 Docker healthcheck 与负载均衡用；/api/v1/health 给前端用
+    app.include_router(health_api.router)
+    app.include_router(api_router)
+
+    @app.get("/", include_in_schema=False)
+    async def root() -> JSONResponse:
+        return JSONResponse(
+            {
+                "name": settings.app_name,
+                "version": __version__,
+                "environment": settings.environment,
+                "docs": "/api/v1/docs",
+                "health": "/health",
+            }
+        )
+
+    return app
+
+
+app = create_app()

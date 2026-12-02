@@ -1,0 +1,113 @@
+"""应用配置：12-factor，启动即校验，缺项/弱项直接拒绝启动。
+
+所有可配置项都在 .env.example 中有对应条目；这里的默认值只服务于本地开发。
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# 弱密钥黑名单片段：命中即拒绝启动（防止有人把示例值带上生产）
+_WEAK_SECRET_MARKERS = ("change-me", "changeme", "secret", "password", "example")
+
+
+class Settings(BaseSettings):
+    """全部环境变量。
+
+    命名规则：环境变量名是本类字段名的大写形式（大小写不敏感）。
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",  # 容器里还有 PATH/HOSTNAME 等大量无关变量
+        case_sensitive=False,
+    )
+
+    # ---------------------------- 应用 ----------------------------
+    app_name: str = "AI Software Factory"
+    app_version: str = "0.1.0"
+    environment: Literal["development", "staging", "production"] = "development"
+    debug: bool = True
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+
+    # ---------------------------- 安全 ----------------------------
+    secret_key: str = Field(min_length=32, description="JWT 签名与字段加密根密钥")
+
+    # ---------------------------- 依赖服务 ----------------------------
+    database_url: str
+    redis_url: str = "redis://redis:6379/0"
+    celery_broker_url: str = "redis://redis:6379/0"
+    celery_result_backend: str = "redis://redis:6379/1"
+
+    # ---------------------------- 工作区 ----------------------------
+    workspace_root: Path = Path("/workspaces")
+
+    # ---------------------------- Agent 预算护栏 ----------------------------
+    agent_max_steps: int = Field(default=30, ge=1, le=200)
+    agent_max_tokens: int = Field(default=200_000, ge=1_000)
+    agent_timeout_seconds: int = Field(default=900, ge=30)
+    task_max_retries: int = Field(default=3, ge=0, le=10)
+
+    # ---------------------------- Web ----------------------------
+    allowed_origins: list[str] = ["http://localhost:3000"]
+
+    # ---------------------------- 校验 ----------------------------
+
+    @field_validator("secret_key")
+    @classmethod
+    def _reject_weak_secret(cls, v: str) -> str:
+        lowered = v.lower()
+        if any(marker in lowered for marker in _WEAK_SECRET_MARKERS):
+            raise ValueError(
+                "SECRET_KEY 使用了示例/弱值，拒绝启动。"
+                "请生成强密钥：openssl rand -hex 32"
+            )
+        return v
+
+    @field_validator("database_url")
+    @classmethod
+    def _require_async_driver(cls, v: str) -> str:
+        if not v.startswith("postgresql+asyncpg://"):
+            raise ValueError(
+                "DATABASE_URL 必须使用异步驱动，形如 "
+                "postgresql+asyncpg://user:pass@host:5432/db"
+            )
+        return v
+
+    @field_validator("workspace_root")
+    @classmethod
+    def _must_be_absolute(cls, v: Path) -> Path:
+        if not v.is_absolute():
+            raise ValueError("WORKSPACE_ROOT 必须是绝对路径（容器内通常是 /workspaces）")
+        return v
+
+    # ---------------------------- 派生属性 ----------------------------
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+    def safe_summary(self) -> dict[str, object]:
+        """可安全写日志的配置摘要 —— 绝不包含任何密钥或连接串密码。"""
+        return {
+            "app_version": self.app_version,
+            "environment": self.environment,
+            "debug": self.debug,
+            "log_level": self.log_level,
+            "workspace_root": str(self.workspace_root),
+            "agent_max_steps": self.agent_max_steps,
+            "agent_max_tokens": self.agent_max_tokens,
+            "agent_timeout_seconds": self.agent_timeout_seconds,
+        }
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """进程内单例。测试可用 get_settings.cache_clear() 重置。"""
+    return Settings()  # type: ignore[call-arg]  # 由环境变量/`.env` 提供

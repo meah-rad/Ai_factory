@@ -1,0 +1,42 @@
+# ---- 运行时 / 环境 ----
+.env
+.env.local
+*.local
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# ---- Node / Next.js ----
+node_modules/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+npm-debug.log*
+pnpm-debug.log*
+
+# ---- 项目工作区（Agent 生成的代码，属于运行时数据）----
+workspaces/
+workspaces-data/
+
+# ---- Docker / 构建产物 ----
+dist/
+build/
+*.tar
+*.log
+
+# ---- 编辑器 / 系统 ----
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db

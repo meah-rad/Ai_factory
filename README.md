@@ -1,0 +1,169 @@
+# AI Software Factory V1.0
+
+把自然语言需求变成**可运行、可部署、可迭代**的软件：需求 → PRD → 任务 DAG → 多 Agent 开发 →
+自动测试与修复 → Docker 镜像 → 发布为独立应用 → 看日志、改需求、继续迭代。
+
+- 目标用户：小团队（≤ 20 人）
+- 部署形态：自建 Docker Compose，单机
+- 技术栈：Next.js 14 + TypeScript · FastAPI + Python 3.12 · PostgreSQL 16 · Redis 7 · Celery · Docker
+
+---
+
+## 1. 当前状态
+
+| 阶段 | 天 | 内容 | 状态 |
+|---|---|---|---|
+| Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | 🟡 进行中（Day 1 完成） |
+| Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具） | ⬜ 未开始 |
+| Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | ⬜ 未开始 |
+| Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ⬜ 未开始 |
+| Phase 5 | Day 26–30 | 稳定性、安全与正式验收 | ⬜ 未开始 |
+
+详细日程与验收标准见 [ROADMAP.md](ROADMAP.md)，变更历史见 [CHANGELOG.md](CHANGELOG.md)。
+
+---
+
+## 2. 快速开始
+
+### 前置条件
+
+- Docker Desktop ≥ 4.x（含 Docker Compose v2）+ 至少 8 GB 内存可用
+- 空余磁盘 ≥ 20 GB（镜像 + 工作区）
+
+### 启动
+
+```bash
+git clone <repo> ai-software-factory && cd ai-software-factory
+
+# 1. 准备环境变量
+cp .env.example .env
+#    必须修改：POSTGRES_PASSWORD / SECRET_KEY（可用下面命令生成）
+#    openssl rand -hex 32
+
+# 2. 启动全部服务
+docker compose up -d --build
+
+# 3. 查看状态，等所有服务 HEALTHY
+docker compose ps
+```
+
+### 访问
+
+| 服务 | 地址 | 说明 |
+|---|---|---|
+| 前端 | http://localhost:3000 | 平台界面 |
+| 后端 API 文档 | http://localhost:8000/api/v1/docs | Swagger（开发环境开放） |
+| 后端健康检查 | http://localhost:8000/health | 含 DB / Redis 连通性 |
+
+### 验证
+
+```bash
+curl -s http://localhost:8000/health | jq
+# {"status":"ok","checks":{"database":"ok","redis":"ok"},"version":"0.1.0"}
+```
+
+### 停止 / 清理
+
+```bash
+docker compose down            # 停服务，保留数据卷
+docker compose down -v         # 连数据一起删（⚠️ 会清空数据库）
+```
+
+---
+
+## 3. 仓库结构
+
+```
+ai-software-factory/
+├── README.md               # 本文件：怎么跑起来
+├── ARCHITECTURE.md         # 架构冻结：分层、依赖规则、安全边界
+├── MODULES.md              # M01–M10 模块边界契约（拥有表 / 对外接口）
+├── API_CONVENTIONS.md      # 接口规范：错误码、分页、鉴权、SSE
+├── ROADMAP.md              # 30 天日程与验收标准
+├── CHANGELOG.md
+│
+├── docs/                   # 需求 / 架构 / 数据库 / API / 安全 / 部署
+├── frontend/               # Next.js 管理界面
+├── backend/                # FastAPI 模块化单体（M01–M10）
+├── workers/                # Celery worker（Agent 执行、构建、测试）
+├── agents/                 # 内置 Agent 的 Prompt 与运行配置（数据，不是代码）
+├── skills/                 # Skill 规范与示例（SKILL.md）
+├── templates/              # 三个内置软件模板
+├── sandbox/                # 沙箱镜像与命令白名单
+├── deploy/                 # 部署、备份、Traefik 配置
+├── tests/                  # 跨模块契约测试
+├── docker-compose.yml
+└── .env.example
+```
+
+---
+
+## 4. 核心文档阅读顺序
+
+1. **[ARCHITECTURE.md](ARCHITECTURE.md)** — 先看懂分层与依赖规则（尤其 §4、§7），否则一定会写出越界代码
+2. **[MODULES.md](MODULES.md)** — 动手前确认你要改的东西属于哪个模块、能调谁
+3. **[API_CONVENTIONS.md](API_CONVENTIONS.md)** — 加接口前确认命名、错误码、状态码
+4. [ROADMAP.md](ROADMAP.md) — 今天该做什么、怎么算做完
+
+---
+
+## 5. 开发流程（每天都要遵守）
+
+单个任务的交付纪律：
+
+1. 读 `ARCHITECTURE.md` 与目标模块在 `MODULES.md` 的定义
+2. 写清任务卡：Task ID / 目标 / 所属模块 / 输入 / 输出 / 关联文件 / 验收标准 / 测试要求
+3. 先写迁移（若涉及表），再写 repo → service → api
+4. 写测试（至少覆盖状态机与权限分支）
+5. 自测：`docker compose up -d --build; pwsh -File ./scripts/check.ps1`
+6. 提交：`<type>(<module>): <摘要>`，例 `feat(m02): 项目创建与 slug 唯一校验`
+7. 人工验收后才算完成
+
+### 并发开发规则（多 Agent / 多人）
+
+- 一个模块同一时间只有一个 owner；**禁止两个 Agent 改同一文件**
+- 分支命名：`feat/m03-task-dag`、`fix/m07-retry-loop`
+- 集成通过受控合并，不直接在主分支上跑 Agent
+
+---
+
+## 6. 常用命令
+
+```bash
+# 日志
+docker compose logs -f backend
+docker compose logs -f worker
+
+# 进容器调试
+docker compose exec backend bash
+docker compose exec postgres psql -U aif -d aifactory
+
+# 数据库迁移（Day 2 起）
+docker compose exec backend alembic upgrade head
+
+# 本地（不走 Docker）跑后端
+cd backend && python -m venv .venv && .venv/Scripts/activate
+pip install -r requirements.txt && uvicorn app.main:app --reload
+```
+
+---
+
+## 7. 重要安全提示
+
+- **`deploy-service` 是唯一持有 `docker.sock` 的组件**；`backend`/`worker` 永不挂载它。
+- Agent 生成的代码只在隔离沙箱容器中执行，宿主目录只读写 `WORKSPACE_ROOT` 子路径。
+- API Key 加密入库，出参永远脱敏。
+- 详见 `ARCHITECTURE.md` §7。
+
+---
+
+## 8. 文档与交付物清单（Day 30 目标）
+
+- [x] 可运行平台（Docker Compose）
+- [x] 架构 / 模块 / 接口文档
+- [ ] 数据库迁移文件
+- [ ] API 文档（OpenAPI 导出）
+- [ ] Skill 示例、Agent 示例
+- [ ] 三个软件模板
+- [ ] 用户使用说明、运维说明
+- [ ] 演示案例 A/B/C

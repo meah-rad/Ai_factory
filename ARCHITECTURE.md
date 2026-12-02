@@ -1,0 +1,301 @@
+# ARCHITECTURE — AI Software Factory V1.0
+
+> 状态：**已冻结（Day 1）**。后续变更必须走「架构变更记录」流程，见文末 §11。
+> 本文档是唯一的架构事实来源；`MODULES.md`（模块边界）、`API_CONVENTIONS.md`（接口规范）、
+> `docs/database/`（表结构）都是本文的下游产物。
+
+---
+
+## 1. 目标与约束
+
+### 1.1 系统要解决的问题
+
+把「一句话需求」变成「可访问的、跑在 Docker 里的小软件」，并且这个过程中的人只做三件事：
+提需求、定规则、验收结果。
+
+完整链路（V1.0 必须端到端打通）：
+
+```
+需求 → PRD → 任务 DAG → Agent 开发 → 测试 → 修复 → 构建镜像 → 部署 → 运行/日志 → 迭代
+```
+
+### 1.2 现实约束（这些约束决定了下面所有选型）
+
+| 约束 | 数值 / 事实 | 对架构的影响 |
+|---|---|---|
+| 工期 | 30 天，单人 + AI 编码 | 只能做模块化单体，禁止微服务 |
+| 每日投入 | 6–8 小时 | 单个模块必须能在 1–2 天内交付并验收 |
+| 目标用户 | 小团队（≤ 20 人 / ≤ 10 项目并发） | 不需要分库分表、不需要多集群 |
+| 部署形态 | 自建单机 Docker | 不提 Kubernetes，不做多租户 SaaS 隔离 |
+| 模型依赖 | 外部 API（OpenAI / Claude / DeepSeek） | 必须有 Provider 抽象与降级路径 |
+| 最大风险 | Agent 失控 / 代码冲突 / 容器逃逸 | 强隔离 + 步数预算 + 受控部署服务 |
+
+### 1.3 V1.0 明确不做（非目标）
+
+写下来是为了防止范围膨胀：
+
+- ❌ Kubernetes / 服务网格 / 多节点调度
+- ❌ 微服务拆分、独立数据库、消息队列（Kafka/RabbitMQ）
+- ❌ 前端 SSR 级 SEO 优化、国际化多语言
+- ❌ 多租户 SaaS 计费、对外开放注册
+- ❌ Agent 自主决定架构（架构决策必须走人工确认点）
+
+---
+
+## 2. 架构决策记录（ADR 摘要）
+
+| # | 决策点 | 选择 | 理由（为什么不选另一个） |
+|---|---|---|---|
+| ADR-01 | 服务拆分粒度 | **模块化单体**（1 个后端镜像 + 1 个 worker 镜像） | 30 天内每多一个服务就多一份部署/调试/事务成本；模块边界先用代码约束，等到真的需要再拆 |
+| ADR-02 | 后端语言/框架 | **Python 3.12 + FastAPI** | Agent/LLM 生态在 Python 最全；FastAPI 原生 OpenAPI，省掉手写 API 文档 |
+| ADR-03 | 前端 | **Next.js 14 App Router + TypeScript + Tailwind + shadcn/ui** | 管理后台是重表单/重表格场景，shadcn 提供可控组件源码而非黑盒依赖 |
+| ADR-04 | 主数据库 | **PostgreSQL 16**，单库 + 表名前缀分模块 | 单库保证跨模块事务；表前缀（`m03_*`）给出归属信号，未来可低成本拆库 |
+| ADR-05 | Redis 定位 | **只做 3 件事**：Celery broker/result、短期缓存与锁、SSE 日志 pub/sub | Redis 不作为事实来源。任何「丢了就不可恢复」的数据一律落 PG |
+| ADR-06 | 异步执行 | **Celery + 独立 worker 进程**（与后端同镜像不同 entrypoint） | 比自研线程池可靠（重试/超时/可见性），比独立消息队列轻 |
+| ADR-07 | Agent 协议 | **自研 Adapter 接口 + OpenAI Compatible 客户端** | 供应商 API 差异被收敛到 Provider 层；换模型不改 Agent 代码 |
+| ADR-08 | 代码隔离 | **每任务一个 Docker 容器 + 独立 Git worktree/branch** | 防多 Agent 改同一文件；分支最后由受控合并集成 |
+| ADR-09 | Docker 权限 | **后端绝不挂载 `docker.sock`**；容器操作只由 `deploy-service` 执行，且走命令白名单 | 这是 V1.0 最大安全红线，见 §7 |
+| ADR-10 | 鉴权 | **JWT（access 15min + refresh 7d 轮换），HS256** | 单机单域，无需 JWKS/RSA；后续上多域再换 RS256 |
+| ADR-11 | 多租户隔离 | **共享库共享表 + 行级 `team_id`**，由仓储层统一注入 | 团队 ≤ 20 人规模，独立 schema/库是过度设计 |
+| ADR-12 | JSON 命名 | **snake_case**（前后端一致） | 免去一层 camelCase 转换，减少前后端字段名不一致的 bug |
+| ADR-13 | 反向代理 | **Traefik**（Day 16 引入） | 原生 Docker provider + label 路由，用户应用发布只需打 label |
+| ADR-14 | 时区 | **全部存 UTC（`timestamptz`）**，出参 ISO8601 带 `Z`，前端本地化 | 杜绝"差 8 小时"类 bug |
+
+---
+
+## 3. 总体架构
+
+### 3.1 逻辑分层
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ Web Frontend (Next.js)                                       │
+│   项目中心 / 需求输入 / Agent 过程可视化 / 日志 / 发布          │
+└──────────────────────────────────────────────────────────────┘
+                       │ REST /api/v1  +  SSE 日志流
+┌──────────────────────▼───────────────────────────────────────┐
+│ Application Backend (FastAPI, 模块化单体)                      │
+│                                                              │
+│  api 层   ── 路由 / DTO 校验 / 鉴权依赖注入                     │
+│  service 层 ── 业务规则 / 事务边界 / 编排调用                    │
+│  repo 层  ── SQLAlchemy 查询 / 租户过滤                         │
+│  models 层 ── 本模块拥有的表                                    │
+│                                                              │
+│  M01 用户组织   M02 项目    M03 Agent   M04 模型   M05 Skill    │
+│  M06 工作区     M07 测试    M08 发布    M09 运行   M10 模板市场  │
+└──────────────────────────────────────────────────────────────┘
+        │                    │                        │
+        │ Celery task        │ SQL                    │ HTTP（受控）
+┌───────▼────────┐  ┌────────▼────────┐   ┌───────────▼──────────┐
+│ Worker         │  │ PostgreSQL 16   │   │ Deploy Service       │
+│ (Agent 执行/    │  │ 业务 + 任务状态  │   │ 唯一持有 docker.sock │
+│  测试/构建)     │  └─────────────────┘   │ 白名单 + 审计         │
+└───────┬────────┘  ┌─────────────────┐   └───────────┬──────────┘
+        │           │ Redis 7         │               │
+        │           │ broker/cache/   │               │ docker API
+        │           │ pubsub          │               │
+        │           └─────────────────┘               │
+        │                                             │
+┌───────▼─────────────────────────────────────────────▼──────────┐
+│ 隔离沙箱容器（开发）        用户应用容器（运行）                   │
+│ 无网络外联(白名单)           Traefik 按 label 路由               │
+│ CPU/内存/时间限额            独立 compose project                │
+└────────────────────────────────────────────────────────────────┘
+        │
+┌───────▼────────┐    ┌──────────────────┐
+│ Model Router   │───▶│ OpenAI/Claude/   │
+│ 成本与降级      │    │ DeepSeek ...     │
+└────────────────┘    └──────────────────┘
+```
+
+### 3.2 运行时（单机 Docker Compose）
+
+| 服务 | 作用 | 内部端口 | 对外 |
+|---|---|---|---|
+| `frontend` | Next.js | 3000 | 经 Traefik / 直接宿主端口 |
+| `backend` | FastAPI（uvicorn） | 8000 | 仅内网 + `/api` 前缀 |
+| `worker` | Celery worker（+beat） | — | 不对外 |
+| `deploy-service` | 受控 Docker 操作服务 | 8100 | 仅内网 |
+| `postgres` | 业务库 | 5432 | 不对外 |
+| `redis` | broker/cache/pubsub | 6379 | 不对外 |
+| `traefik` | 入站路由（Day 16+） | 80/443 | 对外 |
+
+**网络分区**：`edge`（traefik ↔ frontend/backend）、`internal`（backend ↔ pg/redis/deploy）。
+数据库只挂在 `internal` 上，从 `edge` 不可达。
+
+---
+
+## 4. 后端分层与模块边界（最重要的一节）
+
+### 4.1 包结构
+
+```
+backend/app/
+├── main.py                 # 应用装配：中间件、路由注册、启动自检
+├── core/                   # 跨模块基础设施（任何模块可依赖，core 不依赖任何模块）
+│   ├── config.py           # pydantic-settings，启动即校验
+│   ├── db.py               # 引擎 / Session / 事务上下文
+│   ├── redis.py            # 客户端 + 分布式锁
+│   ├── security.py         # JWT 签发校验、密码哈希、权限判定
+│   ├── errors.py           # 统一异常与错误码基类
+│   ├── logging.py          # 结构化日志 + request_id 注入
+│   └── contracts.py        # 跨模块 Protocol / 领域事件定义
+├── modules/
+│   └── m03_agents/
+│       ├── api/            # FastAPI Router（只做协议转换，不写业务规则）
+│       ├── service/        # 业务规则 + 事务边界（跨模块唯一可调用入口）
+│       ├── repo/           # 数据访问（对外不可见）
+│       ├── models/         # ORM 表定义（对外不可见）
+│       └── schemas/        # Pydantic DTO
+└── platform/               # 跨模块能力（编排器、模型路由、Skill 运行时）
+```
+
+### 4.2 依赖规则（CI 检查，违反即失败）
+
+1. **单向**：`api → service → repo → models`。反向导入一律禁止。
+2. **跨模块**：只允许三种方式
+   - 调用对方 `service` 的公开函数；
+   - 依赖 `core/contracts.py` 里定义的 `Protocol`；
+   - 订阅/发布领域事件（Celery 任务名常量定义在 `core/contracts.py`）。
+   **禁止**跨模块 import 对方 `repo` / `models` / `api`。
+3. **core 是叶子**：`core/*` 不允许 import `modules/*` 或 `platform/*`。
+4. **platform 可向下**：`platform/*` 可依赖各模块 `service`；模块不得 import `platform`
+   （需要反向调用时，接口定义在 `core/contracts.py`，由 `main.py` 装配时注入）。
+5. **api 层铁律**：只允许做「取参数 → 调 service → 转 DTO 返回」。出现 `if` 业务判断就是错。
+
+> 落地方式：Day 2 引入 `import-linter` 在 CI 里跑 `lint-imports`，把上面 5 条写成契约。
+
+### 4.3 事务边界
+
+- 事务边界**只在 service 层**开启（`async with uow: ...`），api 层和 repo 层不开事务。
+- 一个 service 方法 = 一个事务。跨模块的强一致操作由**调用方 service** 开事务并向被调 service
+  传 `uow` 复用（被调 service 检测到已有 uow 则加入，不自开）。
+- 需要在事务里调外部系统（LLM、Docker）时，采用 **outbox 风格**：写库 + 发 Celery 任务放在
+  同一事务的 `after_commit` 钩子上，不阻塞事务。
+
+### 4.4 模块间通信
+
+| 方式 | 场景 | 例子 |
+|---|---|---|
+| 同步 service 调用 | 需要立即拿到结果 / 强一致 | M03 创建任务时校验 M02 项目是否存在 |
+| Celery 任务 | 长耗时、可重试 | 「跑一次 Agent」「构建镜像」「执行测试」 |
+| Redis pub/sub | 单向通知、实时推送 | Agent 步骤日志推给 SSE 连接 |
+
+**禁止**：模块间共享数据库表（读别人的表 = 隐式耦合），需要跨模块读数据只能调对方 service。
+
+---
+
+## 5. 数据架构
+
+### 5.1 约定
+
+- **主键**：业务表 `id uuid`（应用侧 `uuid4()` 生成，避免暴露自增规模、便于预生成）。
+- **追加型日志表**（`m03_agent_run_steps`、`m09_log_entries`）：`id bigserial`，便于顺序与分页。
+- **表名前缀** = 所属模块（`m01_` … `m10_`）。表清单见 `MODULES.md`。
+- **必备列**：`created_at timestamptz not null default now()`、`updated_at timestamptz`。
+  租户内资源额外带 `team_id uuid not null` 并建索引。
+- **软删除**：仅 `m02_projects`、`m05_skills`、`m08_deployments` 用 `deleted_at`；其余硬删。
+- **迁移**：Alembic，`backend/alembic/versions/`，命名 `NNNN_<verb>_<object>.py`。
+  迁移只前进不修改历史（已合并的迁移文件禁止改）。
+- **枚举**：DB 里用 `varchar` + `CHECK` 约束，不用 PG 原生 enum（改值麻烦）。
+
+### 5.2 状态机（持久化在 `m03_tasks.status`）
+
+```
+pending → queued → running → (succeeded | failed | cancelled)
+                     │
+                     ├── running → paused → running         (人工暂停/恢复)
+                     └── failed  → retrying → running        (有限重试)
+```
+
+规则：**状态只能沿上图箭头迁移**，非法迁移由 service 层抛 `TASK_INVALID_TRANSITION`。
+所有状态变更写一条 `m03_task_events`（审计），不允许 UPDATE 覆盖历史。
+
+### 5.3 备份
+
+Day 27 落地：`pg_dump` 每日全量 + WAL 归档可选。备份脚本放 `deploy/backup/`。
+
+---
+
+## 6. 异步与调度
+
+- **任务分类**：`agent.*`（LLM 调用）、`build.*`（镜像构建）、`test.*`、`deploy.*`。
+- **队列划分**：`q_agent`（并发 4）、`q_build`（并发 1，构建吃 CPU）、`q_default`。
+- **预算护栏**（硬性，写在 worker 入口）：
+  - 单次 Agent 运行：`max_steps=30`、`max_tokens=200k`、`timeout=900s`
+  - 单任务重试：≤ 3 次，指数退避 30s/2m/5m
+  - 超预算 → 状态 `failed`，错误码 `AGENT_BUDGET_EXCEEDED`，保留现场供人工介入
+- **持久化**：任何在途状态都落 PG（`m03_agent_runs`），worker 重启后由 `recover_orphans`
+  把 `running` 且心跳超时的运行标记为 `failed` 并允许重排。
+
+---
+
+## 7. 安全边界（Day 26 加固，Day 1 先定死规则）
+
+### 7.1 铁律
+
+1. **backend / worker 永不挂载 `/var/run/docker.sock`。**
+   需要容器操作一律 `POST http://deploy-service/...`。
+2. **deploy-service 只接受白名单操作**：`create_app_container` / `stop` / `start` / `remove` /
+   `build_image`。参数经 schema 校验（镜像名正则、端口范围、资源限额），拒绝任意 `docker run`。
+3. **沙箱容器默认无外联**，仅允许白名单域名（模型 API、包管理器），由 `--network` + 代理实现。
+4. **仓库路径必须落盘在 `WORKSPACE_ROOT` 之下**，路径做 `resolve()` 后前缀校验，防目录穿越。
+5. **命令执行走白名单**（`git`, `npm`, `pnpm`, `pytest`, `docker build` 等），禁止 `rm -rf /`、
+   `curl | sh`、挂载宿主目录。
+6. **API Key 加密存储**：AES-GCM + `SECRET_KEY` 派生密钥，DB 只存密文，出参永远脱敏为 `sk-****abcd`。
+7. **审计**：登录、权限拒绝、密钥读取、部署操作、容器删除必须写审计日志。
+
+### 7.2 信任边界
+
+```
+可信：backend / worker / deploy-service（同一运维主体）
+半可信：用户提交的代码、Agent 生成的代码  ← 只能在沙箱容器里跑
+不可信：LLM 返回内容（可能诱导执行命令）   ← 视为数据，不视为指令
+```
+
+---
+
+## 8. 部署与网络
+
+- **平台自身**：根 `docker-compose.yml`，`.env` 驱动，一条命令 `docker compose up -d`。
+- **用户应用**：由 deploy-service 生成独立 compose project（`app_<projectId>`），
+  打 Traefik label 得到 `<slug>.<BASE_DOMAIN>` 路由。
+- **端口分配**：平台固定；用户应用由 deploy-service 从 `APP_PORT_RANGE` 动态分配并登记。
+- **数据卷**：`pgdata`、`redisdata`、`workspaces`（项目代码，宿主目录绑定，便于人工排查）。
+- **健康检查**：每个服务必须有 `healthcheck`；`depends_on: condition: service_healthy`。
+
+---
+
+## 9. 可观测性
+
+| 维度 | 方案 |
+|---|---|
+| 结构化日志 | JSON 行，字段 `ts/level/logger/request_id/team_id/task_id/msg` |
+| 追踪 | `X-Request-Id` 贯穿「HTTP → Celery → 沙箱命令」，写入每条日志 |
+| Agent 过程 | 每次运行落 `m03_agent_run_steps`（role/tool/输入摘要/token/耗时） |
+| 指标 | `/metrics`（Day 21 加 Prometheus 格式）：任务数、失败率、token 消耗、容器 CPU/内存 |
+| 前端可视化 | SSE `/api/v1/tasks/{id}/events` 推日志与步骤状态 |
+
+---
+
+## 10. 演进预留（对应计划第八节）
+
+| 版本 | 需要在 V1.0 预留的接口 | 预留方式 |
+|---|---|---|
+| V1.1 多 Agent 深度协作 | Agent 接口里的 `tools` / `handoff` | Adapter 已抽象，加 tool 不改协议 |
+| V1.2 Skill 资产库 | Skill 文件规范 + 版本表 | `m05_skill_versions` 已按不可变版本设计 |
+| V2.0 多环境 | 部署配置的 `environment` 字段 | `m08_deployments.environment` 先固定 `prod` |
+| V3.0 自主运营 | 需求变更事件流 | 状态机 + 事件表已按 append-only 设计 |
+
+**不预留**（明确拒绝过早抽象）：插件系统、通用工作流 DSL、自定义 Agent 脚本语言。
+
+---
+
+## 11. 架构变更流程
+
+1. 在 `docs/architecture/ADR-NNN-<title>.md` 写：背景 / 选项 / 决策 / 后果。
+2. 更新本文 §2 表格与对应章节。
+3. 涉及数据库的，同时提交 Alembic 迁移。
+4. 一次提交只做一件事；提交信息 `arch: ADR-NNN <摘要>`。
+
+> 没有 ADR 的架构改动 = 未批准的改动。这条对 AI 自己同样生效。

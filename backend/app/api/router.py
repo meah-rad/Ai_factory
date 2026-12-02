@@ -1,0 +1,29 @@
+"""`/api/v1` 路由装配。
+
+新增模块时在这里注册，并且只注册该模块的 `api` 包（不是 service/repo）：
+
+    from app.modules.m01_identity.api import router as identity_router
+    api_router.include_router(identity_router, prefix="/auth")
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter
+
+from app.api import health
+
+api_router = APIRouter(prefix="/api/v1")
+
+# ---- 系统 ----
+api_router.include_router(health.router)
+
+# ---- 业务模块（按 Day 顺序逐个接入）----
+# Day 3 : M01 用户与组织
+# Day 4 : M02 项目
+# Day 7 : M03 Agent / M04 模型
+# Day 10: M05 Skill
+# Day 13: M06 工作区
+# Day 14: M07 测试
+# Day 16: M08 发布
+# Day 17: M09 运行
+# Day 23: M10 模板与市场
