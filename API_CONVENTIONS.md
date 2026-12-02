@@ -182,7 +182,7 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | 通用 | `INTERNAL_ERROR` | 500 | 未预期异常 |
 | 通用 | `DEPENDENCY_UNAVAILABLE` | 503 | DB/Redis/上游不可用 |
 | 通用 | `RESOURCE_VERSION_CONFLICT` | 409 | 乐观锁冲突 |
-| 通用 | `LOCALE_UNSUPPORTED` | 422 | `locale` 不在 `zh-CN/en/vi` 内（ADR-015） |
+| 通用 | `LOCALE_UNSUPPORTED` | 422 | 语言代码不在 `m01_locales` 中或未启用（ADR-015） |
 | M01 | `AUTH_INVALID_CREDENTIALS` | 401 | 邮箱或密码错 |
 | M01 | `AUTH_TOKEN_EXPIRED` | 401 | access token 过期 |
 | M01 | `AUTH_REFRESH_REVOKED` | 401 | refresh 已失效 |
@@ -247,14 +247,33 @@ Authorization: Bearer <access_token>
 
 ### 9.1 多语言（i18n）约定
 
-- **后端不返回人类可读的本地化文案**。`error.message` 是**英文开发者文案**（可读、可搜索、进日志），
-  面向用户的文案由前端用 `errors.<CODE>` 从 `frontend/messages/<locale>.json` 取（ADR-015）。
-  因此新增错误码 = 后端登记 code + 前端补三条翻译，缺翻译时回退 `zh-CN` 并在 dev 下 `console.warn`。
-- 请求可带 `Accept-Language: zh-CN,en;q=0.8`；后端**只用于**决定「缺失提示语」与生成应用的默认语言，
-  不参与业务逻辑，不影响响应体结构。
-- 写接口中的 `locale` 字段必须是 `zh-CN | en | vi`，否则 `422 LOCALE_UNSUPPORTED`；
-  `m01_users.locale` 缺省 `zh-CN`，`m02_projects.locale` 缺省取创建者 locale。
+**语言是数据，不是枚举**（ADR-015）：支持哪些语言由 `m01_locales` 注册表决定，代码不写死清单。
+
+```
+GET /api/v1/i18n/locales
+→ {"items":[{"code":"zh-CN","native_name":"简体中文","direction":"ltr","is_default":true},
+            {"code":"en","native_name":"English","direction":"ltr"},
+            {"code":"vi","native_name":"Tiếng Việt","direction":"ltr"}]}
+```
+
+- 前端切换器与 `[locale]` 路由前缀都由这个列表渲染；加语言只需在注册表插一行 + 放一份词典。
+- **请求语言**：`?locale=en` 优先，其次 `X-Locale` 头，其次 `Accept-Language`，最后项目/团队/平台默认。
+  响应头 `Content-Language` 回显实际使用的语言。
+- **可翻译字段用字段映射**：写接口提交 `{"zh-CN":"…","en":"…"}`（`PATCH` 按 key 合并，不整块覆盖）；
+  读接口默认返回**已按回退链解析好的字符串**，需要原始映射时传 `?expand=i18n`：
+
+  ```
+  GET /api/v1/templates/t1             → {"name":"数据分析系统"}
+  GET /api/v1/templates/t1?expand=i18n → {"name_i18n":{"zh-CN":"数据分析系统","en":"Data Insight"}}
+  ```
+
+- 回退链：`请求 locale → 项目 locale → 团队默认 → 平台默认 → 映射中任意非空 → [missing:key]`。
+- **后端不返回面向用户的本地化文案**：`error.message` 是英文开发者文案（可读、可搜索、进日志），
+  用户文案由前端用 `errors.<CODE>` 从 `messages/<locale>.json` 取；新增错误码 = 后端登记 +
+  前端补三份翻译（缺翻译回退平台默认并在 dev 打警告）。
+- 写入非法/未启用语言 → `422 LOCALE_UNSUPPORTED`；语言代码按 BCP-47（`zh-CN`、`en`、`vi`、未来的 `th`）。
 - 日期/数字的格式化在前端（`Intl`），API 永远给 ISO 8601 与原始数值，不给「2026年12月2日」这种字符串。
+- 标识符（`slug`、项目名、代码、密钥）**不翻译**，只有展示性文案才用映射。
 
 ---
 
@@ -267,7 +286,8 @@ Authorization: Bearer <access_token>
 | `If-Match` / `etag` | 请求/响应 | 乐观锁 |
 | `X-Team-Id` | 请求（可选） | 用户多团队时指定当前团队；缺省用 primary team |
 | `Accept-Language` | 请求（可选） | 见 §9.1；只影响默认语言选择 |
-| `Content-Language` | 响应（可选） | 生成应用相关接口（如 PRD 文本）回显实际语言 |
+| `X-Locale` | 请求（可选） | 显式指定语言，优先级高于 `Accept-Language` |
+| `Content-Language` | 响应（可选） | 实际使用的语言（含生成应用/PRD 等文本接口） |
 | `Retry-After` | 响应 | 429/503 |
 | `Location` | 响应 | 201/202 |
 

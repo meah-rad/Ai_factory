@@ -13,26 +13,31 @@
 
 ### Changed — 需求变更（2026-12-02 下午，需求方追加）
 
-- **范围变更 1：多语言升级为 P0**。原「国际化 = 非目标」撤销；V1.0 必须支持
-  简体中文 / English / Tiếng Việt，管理界面与生成应用均需三语。决策见
-  `docs/architecture/ADR-015-i18n-multilingual.md`（next-intl + `/zh|/en|/vi` 路径前缀，
-  后端只返错误码、前端按 `errors.<CODE>` 本地化）。
+- **范围变更 1：多语言升级为 P0，且按「语言注册表 + 字段映射」实现**。原「国际化 = 非目标」撤销；
+  V1.0 必须支持 简体中文 / English / Tiếng Việt，管理界面与生成应用均需三语。
+  实现方式经需求方确认改为**数据驱动**（`m01_locales` 注册表 + `*_i18n jsonb` 字段映射），
+  目的是**后续扩展其他国家语言时零代码、零迁移**——加语言 = 插一行 + 一份词典。
+  决策见 `docs/architecture/ADR-015-i18n-multilingual.md`。
 - **范围变更 2：新增 M11 应用使用分析与运营**。每个已发布应用要有访问人数、资源消耗、
-  可解释的潜力评分，供判断项目是否值得继续投入。见
+  **可解释的潜力评分**，供判断项目是否值得继续投入。见
   `docs/architecture/ADR-016-app-usage-analytics.md`（Traefik access log 零侵入采集 →
   日聚合 → `score/grade/factors`）。
 - `ARCHITECTURE.md`：ADR 表加 ADR-15/16；模块框加 M11；§3.2 加 M11 数据入口；
+  §5.1 加「可翻译文本存 `*_i18n jsonb`、禁止每语言一列」「语言清单由表决定」两条约定；
   §7.1 加隐私铁律第 8 条；§9 加使用统计与运营看板；§10 演进表加语言扩展与自主运营。
-- `MODULES.md`：标题改 11 模块；总览加 M11 行；M01 `users.locale`、M02 `projects.locale`；
-  新增 M11 完整章节（四表、三个定时任务、七条 service 接口、五条规则）；禁令清单加 3 条
-  （明文 IP / 自动下线 / 硬编码文案）。
+- `MODULES.md`：标题改 11 模块；总览加 M11 行；M01 加 `m01_locales`（BCP-47 主键、
+  `fallback_code`、`is_active`）与 `m01_platform_settings`，`teams.default_locale`，
+  service 加 `list_locales/assert_locale/resolve_locale/translate`；M02 加 `locales jsonb`；
+  M05/M10 改用 `*_i18n`；新增 M11 完整章节（四表、三个定时任务、七条 service 接口、五条规则）；
+  禁令清单加 6 条（明文 IP / 自动下线 / 硬编码文案 / `name_en` 多列 / 分散 fallback / 写死语言清单）。
 - `API_CONVENTIONS.md`：错误码加 `LOCALE_UNSUPPORTED`、`ANALYTICS_RANGE_INVALID`、
   `ANALYTICS_EXPORT_TOO_LARGE`；权限矩阵加 `analytics:read`（viewer 受限）、`analytics:export`；
-  新增 §9.1 i18n 约定；头表加 `Accept-Language` / `Content-Language`。
-- `ROADMAP.md`：Day 1 交付物与变更说明；Day 2 加 i18n 骨架与 `check-i18n.ps1`；
-  Day 13 吸收原 Day 24 的开发过程可视化；Day 16 加 Traefik access log 前置；
-  Day 17 加 M11 建表与采集管线；Day 20 加 analytics 权限；Day 21 加成本×使用交叉视图；
-  Day 22 模板内置 i18n 与 `aif_sid`；Day 23 市场卡片显示使用量；**Day 24 改为运营看板**；
+  §9.1 重写为「语言注册表 + 字段映射 + `?expand=i18n` + 回退链」；头表加 `X-Locale` / `Content-Language`。
+- `ROADMAP.md`：Day 1 交付物与变更说明；Day 2 加注册表种子、注册表驱动的切换器、
+  字段映射约定与 `check-i18n.ps1`；Day 13 只做文件树/diff/Git 状态；
+  Day 16 加 Traefik access log 前置；Day 17 加 M11 建表与采集管线；Day 20 加 analytics 权限；
+  Day 21 加成本×使用交叉视图；Day 22 模板内置 i18n 与 `aif_sid`；Day 23 市场卡片显示使用量；
+  **Day 24 保留「开发过程可视化」并**与运营看板**并列交付**（需求方明确：两个都要，不砍需求）；
   Day 27/28 加定时任务补算与分区清理；验收指标与风险登记各加 3 行。
 
 ## [0.1.0] - 2026-12-02 — Day 1：项目初始化与架构冻结

@@ -36,10 +36,12 @@ M11 是纯消费方：只读 M02/M08/M09 的 service，**任何模块都不得�
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
-| `m01_users` | `id, email(uniq), password_hash, display_name, locale, is_active, last_login_at` | 账号；`locale ∈ {zh-CN,en,vi}`，默认 `zh-CN`（ADR-015） |
-| `m01_teams` | `id, name, slug(uniq), owner_id, plan` | 团队 = 租户边界 |
+| `m01_users` | `id, email(uniq), password_hash, display_name, locale, is_active, last_login_at` | 账号；`locale` 必须存在于 `m01_locales` 且启用（ADR-015） |
+| `m01_teams` | `id, name, slug(uniq), owner_id, plan, default_locale` | 团队 = 租户边界；`default_locale` 覆盖平台默认 |
 | `m01_team_members` | `team_id, user_id, role, invited_by, joined_at` | 成员与角色（PK: team_id+user_id） |
 | `m01_refresh_tokens` | `id, user_id, token_hash, expires_at, revoked_at, user_agent` | 刷新令牌轮换 |
+| `m01_locales` | `code(BCP-47, PK), native_name, english_name, direction, fallback_code, is_active, sort_order` | **语言注册表**：支持哪些语言由数据决定，代码不写死（ADR-015） |
+| `m01_platform_settings` | `key(PK), value(jsonb)` | 平台设置，含 `default_locale` |
 
 **角色**：`owner` > `admin` > `member` > `viewer`（V1.0 固定四级，不开放自定义角色）。
 
@@ -54,7 +56,21 @@ async def resolve_principal(access_token: str) -> Principal   # 含 user_id, tea
 # 租户校验（其他模块进 service 前必须调用）
 async def assert_member(team_id: UUID, user_id: UUID, need: Role) -> None
 async def list_team_ids(user_id: UUID) -> list[UUID]
+
+# 语言（字段映射的唯一实现处，其他模块不得自己解析 *_i18n）
+async def list_locales(active_only: bool = True) -> list[LocaleInfo]
+async def assert_locale(code: str) -> str                     # 非法/未启用 → LOCALE_UNSUPPORTED
+async def resolve_locale(requested: str | None, team_id: UUID, user_id: UUID | None) -> str
+async def translate(mapping: dict[str, str], locale: str) -> str   # 回退链 + [missing:key]
 ```
+
+**语言数据规则**
+
+- `m01_locales` 是语言清单的**唯一事实来源**：路由前缀、切换器、校验、生成的词典全部由它驱动。
+  新增语言 = 插一行 + 一份 `messages/<code>.json`，**不改代码、不改表结构**。
+- 可翻译文本存 `*_i18n jsonb`（`{"zh-CN":"…","en":"…"}`），禁止 `name_en`/`name_vi` 多列。
+- 回退链：请求 locale → 项目 locale → 团队默认 → 平台默认 → 映射中任意非空 → `[missing:key]`。
+  只允许 M01 实现这一套逻辑，避免各模块各写一份 fallback。
 
 **权限字符串**：`<resource>:<action>`，例：`project:read`、`project:write`、`deploy:execute`、
 `model:admin`、`skill:write`。判定函数只在 M01，其他模块调用 `can(principal, "project:write")`。
@@ -71,7 +87,7 @@ async def list_team_ids(user_id: UUID) -> list[UUID]
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
-| `m02_projects` | `id, team_id, name, slug, description, locale, status, tech_stack(jsonb), git_url, created_by, deleted_at` | 项目主表；`locale` 决定生成应用与 PRD 的默认语言 |
+| `m02_projects` | `id, team_id, name, slug, description, locale, locales(jsonb), status, tech_stack(jsonb), git_url, created_by, deleted_at` | 项目主表；`locale` 决定 PRD/注释语言，`locales` 是**生成应用要产出的语言列表**（ADR-015） |
 | `m02_project_requirements` | `id, project_id, version, raw_text, prd(jsonb), source, created_by` | 需求与 PRD，**只追加不改写**（迭代靠新版本） |
 | `m02_project_configs` | `id, project_id, key, value(jsonb)` | 项目级配置（模型、Skill、构建参数） |
 
@@ -164,7 +180,7 @@ async def test_connection(provider_id: UUID) -> ProbeResult
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
-| `m05_skills` | `id, team_id, key(uniq/team), name, category, description, is_enabled, deleted_at` | Skill 主体 |
+| `m05_skills` | `id, team_id, key(uniq/team), name, name_i18n, category, description, description_i18n, is_enabled, deleted_at` | Skill 主体；`*_i18n` 为 `jsonb` 语言映射（ADR-015） |
 | `m05_skill_versions` | `id, skill_id, version(semver), manifest(jsonb), content(text), checksum, created_by` | 不可变版本快照 |
 | `m05_project_skills` | `project_id, skill_id, version_id, enabled` | 项目级绑定（绑定到具体版本，可回退） |
 
@@ -290,8 +306,8 @@ async def health_snapshot(deployment_id: UUID) -> HealthSnapshot
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
-| `m10_templates` | `id, team_id(null=内置), key, name, category, tech_stack(jsonb), repo_ref, skills(jsonb), is_builtin` | 模板 |
-| `m10_market_apps` | `id, team_id, project_id, deployment_id, title, summary, cover_path, visibility(team/private), published_by` | 市场条目 |
+| `m10_templates` | `id, team_id(null=内置), key, name, name_i18n, category, tech_stack(jsonb), repo_ref, skills(jsonb), is_builtin` | 模板；`name_i18n` 为语言映射 |
+| `m10_market_apps` | `id, team_id, project_id, deployment_id, title_i18n, summary_i18n, cover_path, visibility(team/private), published_by` | 市场条目；标题/简介可多语（AI 生成三语，人工可改） |
 
 **对外接口**
 
@@ -368,3 +384,6 @@ async def resource_usage(app_id: UUID, since: datetime) -> ResourceUsage      # 
 | 在 M11 里存明文 IP / 请求体 / query 值 | 隐私红线（ADR-016） |
 | 让 M11 的结果自动触发下线、删除、停容器 | 评分只是建议，决策必须有人 |
 | 前端把 `errors.<CODE>` 之外的中文写进代码 | i18n 检查失败（ADR-015） |
+| 建 `name_en` / `name_vi` 这类每语言一列 | 加语言要改表；必须用 `*_i18n jsonb`（ADR-015） |
+| 在 M01 之外实现语言回退链 | 三套 fallback 必然不一致，必须调 `translate()` |
+| 代码里写死语言清单（`["zh-CN","en","vi"]`） | 语言是数据，查 `m01_locales` |
