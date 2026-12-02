@@ -5,6 +5,36 @@
 
 ## [Unreleased]
 
+### Added
+
+- `docs/architecture/ADR-015-i18n-multilingual.md`、`docs/architecture/ADR-016-app-usage-analytics.md`。
+- `scripts/check.ps1` 增加「文档一致性」检查（ADR 文件存在、MODULES 含 M11、无陈旧 `M01–M10` 引用），
+  条目增至 5 项；`scripts/README.md` 记录 BOM 陷阱与用法。
+
+### Changed — 需求变更（2026-12-02 下午，需求方追加）
+
+- **范围变更 1：多语言升级为 P0**。原「国际化 = 非目标」撤销；V1.0 必须支持
+  简体中文 / English / Tiếng Việt，管理界面与生成应用均需三语。决策见
+  `docs/architecture/ADR-015-i18n-multilingual.md`（next-intl + `/zh|/en|/vi` 路径前缀，
+  后端只返错误码、前端按 `errors.<CODE>` 本地化）。
+- **范围变更 2：新增 M11 应用使用分析与运营**。每个已发布应用要有访问人数、资源消耗、
+  可解释的潜力评分，供判断项目是否值得继续投入。见
+  `docs/architecture/ADR-016-app-usage-analytics.md`（Traefik access log 零侵入采集 →
+  日聚合 → `score/grade/factors`）。
+- `ARCHITECTURE.md`：ADR 表加 ADR-15/16；模块框加 M11；§3.2 加 M11 数据入口；
+  §7.1 加隐私铁律第 8 条；§9 加使用统计与运营看板；§10 演进表加语言扩展与自主运营。
+- `MODULES.md`：标题改 11 模块；总览加 M11 行；M01 `users.locale`、M02 `projects.locale`；
+  新增 M11 完整章节（四表、三个定时任务、七条 service 接口、五条规则）；禁令清单加 3 条
+  （明文 IP / 自动下线 / 硬编码文案）。
+- `API_CONVENTIONS.md`：错误码加 `LOCALE_UNSUPPORTED`、`ANALYTICS_RANGE_INVALID`、
+  `ANALYTICS_EXPORT_TOO_LARGE`；权限矩阵加 `analytics:read`（viewer 受限）、`analytics:export`；
+  新增 §9.1 i18n 约定；头表加 `Accept-Language` / `Content-Language`。
+- `ROADMAP.md`：Day 1 交付物与变更说明；Day 2 加 i18n 骨架与 `check-i18n.ps1`；
+  Day 13 吸收原 Day 24 的开发过程可视化；Day 16 加 Traefik access log 前置；
+  Day 17 加 M11 建表与采集管线；Day 20 加 analytics 权限；Day 21 加成本×使用交叉视图；
+  Day 22 模板内置 i18n 与 `aif_sid`；Day 23 市场卡片显示使用量；**Day 24 改为运营看板**；
+  Day 27/28 加定时任务补算与分区清理；验收指标与风险登记各加 3 行。
+
 ## [0.1.0] - 2026-12-02 — Day 1：项目初始化与架构冻结
 
 ### Added
@@ -21,7 +51,7 @@
   依赖方向与跨模块禁令清单。
 - **接口规范**：`API_CONVENTIONS.md` — 命名（snake_case）、状态码矩阵、统一错误包、
   游标/offset 双分页、幂等键与乐观锁、202+Job 长任务、SSE 事件协议、
-  **V1.0 全量错误码表（37 个）**、RBAC 权限矩阵、限流基线。
+  **V1.0 全量错误码表（36 个，Day 1 当天值）**、RBAC 权限矩阵、限流基线。
 - **运行骨架**：
   - `docker-compose.yml`：postgres 16 / redis 7 / backend(FastAPI) / frontend(Next.js) 四服务，
     含健康检查与 `depends_on: service_healthy` 启动顺序，网络分为 `edge` / `internal`。
@@ -42,7 +72,8 @@
   选择继续留在 14.2 线而非升 15/16：14.2 与 React 18 组合已在 Day 1 实证可用，
   迁移风险为零；升级到 15.x（React 19）留作 Day 2 之后的独立任务评估。
 - `tsconfig.json` 补 `baseUrl: "."`，让 `@/*` 别名不依赖 Next 自动改写。
-- 自检脚本入口由 `./scripts/check.sh` 更正为 `pwsh -File ./scripts/check.ps1`。
+- 自检脚本入口由 `./scripts/check.sh` 更正为 PowerShell 脚本；因该主机只有 Windows PowerShell 5.1
+  （无 `pwsh` 7），用法统一为 `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1`。
 
 ### Security
 

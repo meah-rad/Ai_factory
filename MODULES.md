@@ -1,7 +1,10 @@
-# MODULES — 10 个模块的边界契约
+# MODULES — 11 个模块的边界契约
 
 > 上游：`ARCHITECTURE.md` §4（分层与依赖规则）。本文档定义**每个模块拥有什么、能对外提供什么、
 > 允许依赖谁**。任何跨模块调用都必须能在这里找到依据；找不到依据 = 越界调用。
+>
+> **变更记录**：M11 于 Day 1 下午追加（ADR-016，需求方要求「每个发布的应用都要有使用统计与潜力判断」）。
+> M01/M02 因此各加一个 `locale` 列（ADR-015，三语）。
 
 ## 0. 总览
 
@@ -17,9 +20,11 @@
 | M08 | 应用发布中心 | Phase 3 | `m08_*` | 镜像、部署、发布、回滚 | M02 M06 M07 |
 | M09 | 运行管理中心 | Phase 3 | `m09_*` | 容器状态、日志、资源指标、异常检测 | M08 |
 | M10 | 模板与应用市场 | Phase 4 | `m10_*` | 模板、应用展示、克隆、共享 | M01 M02 M05 M08 |
+| M11 | 应用使用分析与运营 | Phase 3–4 | `m11_*` | 访问统计、资源聚合、潜力评分 | M02 M08 M09（只读） |
 
 **依赖方向铁律**：只允许「右边的依赖左边已存在的」。M03 可以调 M02，M02 不能调 M03。
 反向需求用领域事件解决（如 M03 完成后发 `task.succeeded` 事件，而不是 M02 去调 M03）。
+M11 是纯消费方：只读 M02/M08/M09 的 service，**任何模块都不得依赖 M11**（市场卡片与运营看板都是 M11 的调用方，不在模块清单里）。
 
 ---
 
@@ -31,7 +36,7 @@
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
-| `m01_users` | `id, email(uniq), password_hash, display_name, is_active, last_login_at` | 账号 |
+| `m01_users` | `id, email(uniq), password_hash, display_name, locale, is_active, last_login_at` | 账号；`locale ∈ {zh-CN,en,vi}`，默认 `zh-CN`（ADR-015） |
 | `m01_teams` | `id, name, slug(uniq), owner_id, plan` | 团队 = 租户边界 |
 | `m01_team_members` | `team_id, user_id, role, invited_by, joined_at` | 成员与角色（PK: team_id+user_id） |
 | `m01_refresh_tokens` | `id, user_id, token_hash, expires_at, revoked_at, user_agent` | 刷新令牌轮换 |
@@ -66,7 +71,7 @@ async def list_team_ids(user_id: UUID) -> list[UUID]
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
-| `m02_projects` | `id, team_id, name, slug, description, status, tech_stack(jsonb), git_url, created_by, deleted_at` | 项目主表 |
+| `m02_projects` | `id, team_id, name, slug, description, locale, status, tech_stack(jsonb), git_url, created_by, deleted_at` | 项目主表；`locale` 决定生成应用与 PRD 的默认语言 |
 | `m02_project_requirements` | `id, project_id, version, raw_text, prd(jsonb), source, created_by` | 需求与 PRD，**只追加不改写**（迭代靠新版本） |
 | `m02_project_configs` | `id, project_id, key, value(jsonb)` | 项目级配置（模型、Skill、构建参数） |
 
@@ -301,6 +306,55 @@ async def clone_from_market(app_id: UUID, team_id: UUID) -> UUID
 
 ---
 
+## M11 应用使用分析与运营
+
+**职责**：回答「这个应用有没有人在用、用得多深、值不值得继续投入」。
+与 M09 的分界：**M09 看容器活着没有（秒级，几天），M11 看产品有没有价值（日级，长期）**。
+
+**拥有的表**
+
+| 表 | 关键列 | 说明 |
+|---|---|---|
+| `m11_visit_events` | `id(bigserial), app_id, deployment_id, ts, method, path, status, duration_ms, bytes_out, ip_hash, ua_family, referer_host, session_id` | 原始事件，**30 天**后清理；`uniq(app_id, ts, path, ip_hash)` 兜底幂等 |
+| `m11_app_metrics_daily` | `app_id, day, pv, uv_approx, uv_exact, sessions, errors_5xx, p95_ms, bytes_out, cpu_seconds, mem_mb_hours` | PK `(app_id, day)`，永久保留 |
+| `m11_app_scorecards` | `app_id, day, score, grade, factors(jsonb), computed_at` | PK `(app_id, day)`，每日一行 |
+| `m11_ingest_cursors` | `source(uniq), inode, offset, updated_at` | 日志增量位点（防重读/漏读） |
+
+**采集管线**（Celery beat，全部幂等可重跑）
+
+| 任务 | 频率 | 动作 |
+|---|---|---|
+| `analytics.ingest_traefik` | 60s | 从 `deploy/traefik/logs/access.log` 按 inode+offset 增量解析 → 批量插入 |
+| `analytics.rollup_daily` | 每小时（对昨日与今日） | 聚合到 `m11_app_metrics_daily`，`ON CONFLICT DO UPDATE` |
+| `analytics.score_apps` | 每日 03:00 UTC | 计算 score/grade/factors |
+
+**对外接口**
+
+```python
+async def record_events(events: list[VisitEvent]) -> int                      # 入库，返回写入数
+async def rollup(app_id: UUID, day: date) -> DailyMetrics                     # 重算某天
+async def series(app_id: UUID, rng: Range) -> list[DailyMetrics]              # 24h/7d/30d
+async def summary(app_id: UUID, rng: Range) -> UsageSummary                   # 卡片用：pv/uv/错误率/资源
+async def team_overview(team_id: UUID, rng: Range) -> list[AppUsageRow]       # 按 score 降序
+async def scorecard(app_id: UUID) -> Scorecard                                # 含 factors 与 insufficient_data
+async def resource_usage(app_id: UUID, since: datetime) -> ResourceUsage      # 代理 M09 采样，供评分复用
+```
+
+**关键规则**
+
+1. **零侵入**：不要求被统计应用配合埋点，数据只来自网关日志；`session_id` 仅在应用带
+   `aif_sid` cookie（Day 22 模板）时才有值，此时才产出 `uv_exact`。
+2. **隐私**：`ip_hash = sha256(团队盐 + client_ip)[:16]`；不存明文 IP、完整 UA、请求体、
+   query 参数值；导出 CSV 不含 `ip_hash`/`session_id`。
+3. **数据不足不许编**：日 PV < 7 或周 PV < 50 → `grade=null` + `insufficient_data`。
+4. **评分透明**：`factors` 必须能还原每一分的来源；权重取 `m02_project_configs.analytics.score_weights`。
+5. **只建议不执行**：M11 不触发任何删除、下线、停止部署的动作。
+
+**验收**：Day 24 看板上能看到「本周访问人数 / 周环比 / 资源消耗 / 评分与建议」，
+且能展开看到评分因子；Day 28 分区与清理生效。
+
+---
+
 ## 附：跨模块禁令清单（代码审查用）
 
 | 禁止 | 后果 |
@@ -311,3 +365,6 @@ async def clone_from_market(app_id: UUID, team_id: UUID) -> UUID
 | 在 M08 里 import docker SDK | 安全红线 |
 | 模块间共享表（A 模块读 B 模块的表） | 隐式耦合，禁止 |
 | 日志打印 API Key 明文 / 用户密码 | 安全事件 |
+| 在 M11 里存明文 IP / 请求体 / query 值 | 隐私红线（ADR-016） |
+| 让 M11 的结果自动触发下线、删除、停容器 | 评分只是建议，决策必须有人 |
+| 前端把 `errors.<CODE>` 之外的中文写进代码 | i18n 检查失败（ADR-015） |

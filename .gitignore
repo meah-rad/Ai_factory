@@ -34,6 +34,10 @@ build/
 *.tar
 *.log
 
+# ---- 运行期数据：访问日志（M11 数据源，绝不入库仓）----
+deploy/traefik/logs/*.log
+deploy/traefik/logs/*.log.*
+
 # ---- 编辑器 / 系统 ----
 .idea/
 .vscode/*

@@ -6,6 +6,8 @@
 - 目标用户：小团队（≤ 20 人）
 - 部署形态：自建 Docker Compose，单机
 - 技术栈：Next.js 14 + TypeScript · FastAPI + Python 3.12 · PostgreSQL 16 · Redis 7 · Celery · Docker
+- 界面语言：简体中文 / English / Tiếng Việt（[ADR-015](docs/architecture/ADR-015-i18n-multilingual.md)）
+- 运营能力：每个已发布应用的访问人数、资源消耗与潜力评分（[ADR-016](docs/architecture/ADR-016-app-usage-analytics.md)）
 
 ---
 
@@ -77,14 +79,14 @@ docker compose down -v         # 连数据一起删（⚠️ 会清空数据库�
 ai-software-factory/
 ├── README.md               # 本文件：怎么跑起来
 ├── ARCHITECTURE.md         # 架构冻结：分层、依赖规则、安全边界
-├── MODULES.md              # M01–M10 模块边界契约（拥有表 / 对外接口）
-├── API_CONVENTIONS.md      # 接口规范：错误码、分页、鉴权、SSE
+├── MODULES.md              # M01–M11 模块边界契约（拥有表 / 对外接口）
+├── API_CONVENTIONS.md      # 接口规范：错误码、分页、鉴权、SSE、i18n
 ├── ROADMAP.md              # 30 天日程与验收标准
 ├── CHANGELOG.md
 │
 ├── docs/                   # 需求 / 架构 / 数据库 / API / 安全 / 部署
-├── frontend/               # Next.js 管理界面
-├── backend/                # FastAPI 模块化单体（M01–M10）
+├── frontend/               # Next.js 管理界面（zh-CN / en / vi 三语）
+├── backend/                # FastAPI 模块化单体（M01–M11）
 ├── workers/                # Celery worker（Agent 执行、构建、测试）
 ├── agents/                 # 内置 Agent 的 Prompt 与运行配置（数据，不是代码）
 ├── skills/                 # Skill 规范与示例（SKILL.md）
@@ -115,7 +117,7 @@ ai-software-factory/
 2. 写清任务卡：Task ID / 目标 / 所属模块 / 输入 / 输出 / 关联文件 / 验收标准 / 测试要求
 3. 先写迁移（若涉及表），再写 repo → service → api
 4. 写测试（至少覆盖状态机与权限分支）
-5. 自测：`docker compose up -d --build; pwsh -File ./scripts/check.ps1`
+5. 自测：`docker compose up -d --build; powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1`
 6. 提交：`<type>(<module>): <摘要>`，例 `feat(m02): 项目创建与 slug 唯一校验`
 7. 人工验收后才算完成
 
@@ -153,6 +155,7 @@ pip install -r requirements.txt && uvicorn app.main:app --reload
 - **`deploy-service` 是唯一持有 `docker.sock` 的组件**；`backend`/`worker` 永不挂载它。
 - Agent 生成的代码只在隔离沙箱容器中执行，宿主目录只读写 `WORKSPACE_ROOT` 子路径。
 - API Key 加密入库，出参永远脱敏。
+- 访问统计不存明文 IP / 完整 UA / 请求体，只存团队内加盐的 `ip_hash`（ADR-016）。
 - 详见 `ARCHITECTURE.md` §7。
 
 ---
@@ -165,5 +168,6 @@ pip install -r requirements.txt && uvicorn app.main:app --reload
 - [ ] API 文档（OpenAPI 导出）
 - [ ] Skill 示例、Agent 示例
 - [ ] 三个软件模板
-- [ ] 用户使用说明、运维说明
+- [ ] 用户使用说明、运维说明（含三语界面截图）
+- [ ] 使用统计与运营看板说明（指标口径、评分公式、近似 UV 的含义）
 - [ ] 演示案例 A/B/C

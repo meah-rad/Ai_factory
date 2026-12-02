@@ -16,8 +16,9 @@ const PIPELINE = [
 const DAY1_DELIVERED = [
   "Git 仓库与目录骨架（docs / frontend / backend / agents / skills / templates / workers / sandbox / deploy / tests）",
   "ARCHITECTURE.md：14 条 ADR + 分层依赖规则 + 安全边界",
-  "MODULES.md：M01–M10 拥有表、对外 service 接口、跨模块禁令",
-  "API_CONVENTIONS.md：错误包、状态码矩阵、双分页、SSE、37 个错误码",
+  "MODULES.md：M01–M11 拥有表、对外 service 接口、跨模块禁令",
+  "API_CONVENTIONS.md：错误包、状态码矩阵、双分页、SSE、39 个错误码、i18n 约定",
+  "ADR-015 三语方案（zh-CN / en / vi）+ ADR-016 应用使用分析与运营",
   "docker-compose.yml：PostgreSQL / Redis / Backend / Frontend 四服务带健康检查",
 ];
 

@@ -36,9 +36,12 @@
 
 - ❌ Kubernetes / 服务网格 / 多节点调度
 - ❌ 微服务拆分、独立数据库、消息队列（Kafka/RabbitMQ）
-- ❌ 前端 SSR 级 SEO 优化、国际化多语言
+- ❌ 前端 SSR/SSG 级 SEO 优化（管理后台与生成应用都不依赖搜索引擎流量）
 - ❌ 多租户 SaaS 计费、对外开放注册
 - ❌ Agent 自主决定架构（架构决策必须走人工确认点）
+
+> **范围变更（2026-12-02）**：原「国际化多语言 = 非目标」已撤销，改为 V1.0 必做（中/英/越），
+> 见 ADR-015；同时新增 **M11 应用使用分析与运营**，见 ADR-016。两者均已写入本文件与 ROADMAP。
 
 ---
 
@@ -60,6 +63,11 @@
 | ADR-12 | JSON 命名 | **snake_case**（前后端一致） | 免去一层 camelCase 转换，减少前后端字段名不一致的 bug |
 | ADR-13 | 反向代理 | **Traefik**（Day 16 引入） | 原生 Docker provider + label 路由，用户应用发布只需打 label |
 | ADR-14 | 时区 | **全部存 UTC（`timestamptz`）**，出参 ISO8601 带 `Z`，前端本地化 | 杜绝"差 8 小时"类 bug |
+| ADR-15 | 多语言 | **next-intl + `/zh\|/en\|/vi` 路径前缀**；后端只返回错误码，文案由前端映射 | 见 `docs/architecture/ADR-015-i18n-multilingual.md` |
+| ADR-16 | 应用使用分析 | **新增 M11**：Traefik access log 零侵入采集 + 日聚合 + 透明潜力评分 | 见 `docs/architecture/ADR-016-app-usage-analytics.md` |
+
+> ADR-15 与 ADR-16 是 Day 1 结束时由需求方追加的范围，两条都改变了「V1.0 不做」清单，
+> 因此以独立 ADR 文件记录背景、选项与代价，而不是直接改结论。
 
 ---
 
@@ -83,6 +91,7 @@
 │                                                              │
 │  M01 用户组织   M02 项目    M03 Agent   M04 模型   M05 Skill    │
 │  M06 工作区     M07 测试    M08 发布    M09 运行   M10 模板市场  │
+│  M11 使用分析（只读消费 M02/M08/M09，不被反向依赖）             │
 └──────────────────────────────────────────────────────────────┘
         │                    │                        │
         │ Celery task        │ SQL                    │ HTTP（受控）
@@ -122,6 +131,10 @@
 
 **网络分区**：`edge`（traefik ↔ frontend/backend）、`internal`（backend ↔ pg/redis/deploy）。
 数据库只挂在 `internal` 上，从 `edge` 不可达。
+
+**M11 的数据入口**：`traefik` 的 access log（JSON）写到绑定卷 `deploy/traefik/logs/access.log`，
+`worker` 以只读方式挂同一目录、按 `inode + offset` 增量消费（ADR-016）。
+这条链路**不经过被统计的应用**，因此对 AI 生成的应用零侵入。
 
 ---
 
@@ -191,7 +204,7 @@ backend/app/
 
 - **主键**：业务表 `id uuid`（应用侧 `uuid4()` 生成，避免暴露自增规模、便于预生成）。
 - **追加型日志表**（`m03_agent_run_steps`、`m09_log_entries`）：`id bigserial`，便于顺序与分页。
-- **表名前缀** = 所属模块（`m01_` … `m10_`）。表清单见 `MODULES.md`。
+- **表名前缀** = 所属模块（`m01_` … `m11_`）。表清单见 `MODULES.md`。
 - **必备列**：`created_at timestamptz not null default now()`、`updated_at timestamptz`。
   租户内资源额外带 `team_id uuid not null` 并建索引。
 - **软删除**：仅 `m02_projects`、`m05_skills`、`m08_deployments` 用 `deleted_at`；其余硬删。
@@ -244,6 +257,8 @@ Day 27 落地：`pg_dump` 每日全量 + WAL 归档可选。备份脚本放 `dep
    `curl | sh`、挂载宿主目录。
 6. **API Key 加密存储**：AES-GCM + `SECRET_KEY` 派生密钥，DB 只存密文，出参永远脱敏为 `sk-****abcd`。
 7. **审计**：登录、权限拒绝、密钥读取、部署操作、容器删除必须写审计日志。
+8. **访问统计不留明文身份**：M11 只存 `sha256(团队盐 + IP)` 前 16 位、UA 只存 family 分类，
+   不存请求体、不存 query 参数值、导出不含 `ip_hash`（ADR-016）。
 
 ### 7.2 信任边界
 
@@ -274,7 +289,9 @@ Day 27 落地：`pg_dump` 每日全量 + WAL 归档可选。备份脚本放 `dep
 | 追踪 | `X-Request-Id` 贯穿「HTTP → Celery → 沙箱命令」，写入每条日志 |
 | Agent 过程 | 每次运行落 `m03_agent_run_steps`（role/tool/输入摘要/token/耗时） |
 | 指标 | `/metrics`（Day 21 加 Prometheus 格式）：任务数、失败率、token 消耗、容器 CPU/内存 |
+| 应用使用统计 | Traefik access log → `m11_visit_events` → 日聚合 → 潜力评分（ADR-016） |
 | 前端可视化 | SSE `/api/v1/tasks/{id}/events` 推日志与步骤状态 |
+| 运营看板 | Day 24：团队全部应用的访问量、资源消耗、评分与判定建议 |
 
 ---
 
@@ -283,9 +300,10 @@ Day 27 落地：`pg_dump` 每日全量 + WAL 归档可选。备份脚本放 `dep
 | 版本 | 需要在 V1.0 预留的接口 | 预留方式 |
 |---|---|---|
 | V1.1 多 Agent 深度协作 | Agent 接口里的 `tools` / `handoff` | Adapter 已抽象，加 tool 不改协议 |
+| V1.1 增加语言（日/泰…） | 语言清单 + 消息目录 | `frontend/lib/i18n/config.ts` 单点登记，加一份 `messages/<locale>.json` 即可（ADR-015） |
 | V1.2 Skill 资产库 | Skill 文件规范 + 版本表 | `m05_skill_versions` 已按不可变版本设计 |
 | V2.0 多环境 | 部署配置的 `environment` 字段 | `m08_deployments.environment` 先固定 `prod` |
-| V3.0 自主运营 | 需求变更事件流 | 状态机 + 事件表已按 append-only 设计 |
+| V3.0 自主运营 | 使用量/评分/成本作为决策输入 | M11 的日聚合与 scorecard 已按「可解释」设计（ADR-016），评分只建议不执行 |
 
 **不预留**（明确拒绝过早抽象）：插件系统、通用工作流 DSL、自定义 Agent 脚本语言。
 

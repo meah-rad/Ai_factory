@@ -182,6 +182,7 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | 通用 | `INTERNAL_ERROR` | 500 | 未预期异常 |
 | 通用 | `DEPENDENCY_UNAVAILABLE` | 503 | DB/Redis/上游不可用 |
 | 通用 | `RESOURCE_VERSION_CONFLICT` | 409 | 乐观锁冲突 |
+| 通用 | `LOCALE_UNSUPPORTED` | 422 | `locale` 不在 `zh-CN/en/vi` 内（ADR-015） |
 | M01 | `AUTH_INVALID_CREDENTIALS` | 401 | 邮箱或密码错 |
 | M01 | `AUTH_TOKEN_EXPIRED` | 401 | access token 过期 |
 | M01 | `AUTH_REFRESH_REVOKED` | 401 | refresh 已失效 |
@@ -210,6 +211,8 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | M09 | `DEPLOYMENT_NOT_RUNNING` | 409 | 未运行，无法取日志/指标 |
 | M10 | `TEMPLATE_NOT_FOUND` | 404 | |
 | M10 | `MARKET_APP_NOT_PUBLISHED` | 404 | |
+| M11 | `ANALYTICS_RANGE_INVALID` | 422 | `range` 不是 `24h/7d/30d`（或超出保留期） |
+| M11 | `ANALYTICS_EXPORT_TOO_LARGE` | 413 | 导出超过 5 万行，需缩小 `range` |
 
 > 新增错误码必须在此表登记，并保持 `<域>_<原因>` 格式。
 
@@ -234,7 +237,24 @@ Authorization: Bearer <access_token>
 | `deploy:execute` | ✅ | ✅ | ❌ | ❌ |
 | `model:admin` | ✅ | ✅ | ❌ | ❌ |
 | `skill:write` | ✅ | ✅ | ✅ | ❌ |
+| `analytics:read` | ✅ | ✅ | ✅ | ✅（仅概览卡片，见下） |
+| `analytics:export` | ✅ | ✅ | ❌ | ❌ |
 | `team:manage` | ✅ | ✅ | ❌ | ❌ |
+
+> `analytics:read` 对 viewer 是**受限读**：只能看 `/api/v1/analytics/overview` 与
+> `/apps/{id}/scorecard` 的 grade 字段，不能看逐日明细。权限判定函数收 `scope`
+> （`summary` / `detail`），viewer 传 `detail` 返回 403 `FORBIDDEN`。
+
+### 9.1 多语言（i18n）约定
+
+- **后端不返回人类可读的本地化文案**。`error.message` 是**英文开发者文案**（可读、可搜索、进日志），
+  面向用户的文案由前端用 `errors.<CODE>` 从 `frontend/messages/<locale>.json` 取（ADR-015）。
+  因此新增错误码 = 后端登记 code + 前端补三条翻译，缺翻译时回退 `zh-CN` 并在 dev 下 `console.warn`。
+- 请求可带 `Accept-Language: zh-CN,en;q=0.8`；后端**只用于**决定「缺失提示语」与生成应用的默认语言，
+  不参与业务逻辑，不影响响应体结构。
+- 写接口中的 `locale` 字段必须是 `zh-CN | en | vi`，否则 `422 LOCALE_UNSUPPORTED`；
+  `m01_users.locale` 缺省 `zh-CN`，`m02_projects.locale` 缺省取创建者 locale。
+- 日期/数字的格式化在前端（`Intl`），API 永远给 ISO 8601 与原始数值，不给「2026年12月2日」这种字符串。
 
 ---
 
@@ -246,6 +266,8 @@ Authorization: Bearer <access_token>
 | `Idempotency-Key` | 请求 | 见 §5 |
 | `If-Match` / `etag` | 请求/响应 | 乐观锁 |
 | `X-Team-Id` | 请求（可选） | 用户多团队时指定当前团队；缺省用 primary team |
+| `Accept-Language` | 请求（可选） | 见 §9.1；只影响默认语言选择 |
+| `Content-Language` | 响应（可选） | 生成应用相关接口（如 PRD 文本）回显实际语言 |
 | `Retry-After` | 响应 | 429/503 |
 | `Location` | 响应 | 201/202 |
 

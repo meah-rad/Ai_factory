@@ -27,10 +27,14 @@
 |---|---|
 | Git 仓库 + 目录骨架 | ✅ |
 | `ARCHITECTURE.md`（分层、ADR、安全边界） | ✅ |
-| `MODULES.md`（M01–M10 边界契约） | ✅ |
-| `API_CONVENTIONS.md`（错误码表、分页、SSE） | ✅ |
+| `MODULES.md`（M01–M11 边界契约） | ✅ |
+| `API_CONVENTIONS.md`（错误码表、分页、SSE、i18n 约定） | ✅ |
 | `README.md` / `ROADMAP.md` / `CHANGELOG.md` | ✅ |
 | `docker-compose.yml` + `.env.example` | ✅ |
+| ADR-015 三语方案 / ADR-016 使用分析（Day 1 追加需求） | ✅ |
+
+**Day 1 需求变更**：① 多语言中/英/越升为 P0（ADR-015）；② 新增 M11 应用使用分析与运营（ADR-016）。
+两者都已进入本 ROADMAP（Day 2 / 16 / 17 / 20 / 23 / 24），且改变了最终验收指标。
 
 **验收**：`docker compose up -d --build` 后 frontend / backend / postgres / redis 四服务全部
 `healthy`，`GET /health` 返回 DB 与 Redis 均 `ok`。
@@ -44,8 +48,13 @@
 - [ ] `core/errors.py` 统一错误包 + `core/logging.py`（request_id）
 - [ ] `import-linter` 契约（把 ARCHITECTURE §4.2 的 5 条规则写成 CI 检查）
 - [ ] 前端 `lib/api.ts` 客户端封装 + 健康检查页
+- [ ] **i18n 骨架（ADR-015）**：装 `next-intl`，建 `messages/{zh-CN,en,vi}.json`，
+      `/zh|/en|/vi` 路由前缀 + middleware 语言协商 + 顶栏语言切换器
+- [ ] **i18n 防线**：`scripts/check-i18n.ps1`（三个字典 key 集合必须完全一致 + 无空值），
+      接进 `scripts/check.ps1`
 
-**验收**：登录页/首页可访问；`/api/v1/health` 正常；`lint-imports` 通过；错误响应符合约定。
+**验收**：登录页/首页可访问；`/api/v1/health` 正常；`lint-imports` 通过；错误响应符合约定；
+同一页面在 `/zh`、`/en`、`/vi` 三语下均无缺 key（切换器可切，刷新后保持）。
 
 ### Day 3 — 用户与团队管理 ⬜
 
@@ -123,7 +132,7 @@
 ## Phase 3：软件生产流水线（Day 13–19）
 
 ### Day 13 — 开发工作区可视化 ⬜
-文件树 / 查看 / 编辑 / diff / Agent 执行过程 / Git 状态。
+文件树 / 查看 / 编辑 / diff / Agent 执行过程（当前步骤、耗时、Token、错误提示）/ Git 状态。
 
 ### Day 14 — 自动化测试 ⬜
 单测执行、结果采集、失败归因、错误回传 Agent、自动修复任务。
@@ -133,9 +142,13 @@ Dockerfile 模板、镜像构建、构建日志、失败处理、版本标识。
 
 ### Day 16 — 应用部署 ⬜
 容器创建、启停、端口管理、访问地址、环境变量；引入 Traefik 路由。
+**M11 前置**：Traefik 打开 `accesslog`（JSON）落到 `deploy/traefik/logs/access.log` 共享卷
+—— 这一步必须在任何应用上线前完成，否则上线期的数据永久缺失（ADR-016）。
 
 ### Day 17 — 运行管理 ⬜
 容器状态、重启、日志、异常检测、CPU/内存监控。
+**M11 建表与管线**：`m11_*` 四表 + `analytics.ingest_traefik` / `rollup_daily` 两个 Celery 任务
++ 「应用使用」基础接口（`summary` / `series`）。
 
 ### Day 18 — 版本管理 ⬜
 Git commit / tag、Release 记录、开发版 vs 发布版、历史版本回滚。
@@ -149,19 +162,25 @@ Git commit / tag、Release 记录、开发版 vs 发布版、历史版本回滚�
 ## Phase 4：团队化与产品化（Day 20–25）
 
 ### Day 20 — 团队权限与资源隔离 ⬜
-项目/API Key/Skill/应用四级权限，成员权限差异可验证。
+项目/API Key/Skill/应用四级权限，成员权限差异可验证；新增 `analytics:read`（viewer 限概览）
+与 `analytics:export`（owner/admin）两档（ADR-016）。
 
 ### Day 21 — 模型与成本管理 ⬜
-调用记录、Token 统计、费用估算、按 Agent/项目聚合、失败记录。
+调用记录、Token 统计、费用估算、按 Agent/项目聚合、失败记录；Prometheus `/metrics` 暴露实时资源。
+**交叉视图**：项目成本 vs 使用量（每 UV 的 AI 成本），为 Day 24 的投入产出判断提供右半边数据。
 
 ### Day 22 — 模板中心 ⬜
-`crud-admin` / `data-insight` / `internal-tool` 三模板，导入/复制/初始化/关联 Skill。
+`crud-admin` / `data-insight` / `internal-tool` 三模板，导入/复制/初始化/关联 Skill；
+模板内置 i18n 脚手架与 `aif_sid` 访问标识 cookie（让新应用能产出精确 UV）。
 
 ### Day 23 — 应用市场 ⬜
-应用列表、介绍、发布、访问、复制、团队内共享。
+应用列表、介绍、发布、访问、复制、团队内共享；**卡片显示本周访问人数 / 周环比 / 潜力评分**
+（数据取 M11 `team_overview`，M10 只展示不计算）。
 
-### Day 24 — 开发过程可视化 ⬜
-Agent 状态、当前任务、执行日志、耗时、Token、错误提示。
+### Day 24 — 运营看板：使用统计与潜力评估 ⬜
+团队总览（全部应用按 score 排序）、单应用明细（PV/UV/错误率/P95/资源）、
+评分因子分解与 A/B/C/D 建议动作、时间范围切换 24h/7d/30d、CSV 导出（不含 `ip_hash`）。
+**验收**：能看到「本周多少人访问、消耗多少资源、这个项目值不值得继续做」，且分数可解释。
 
 ### Day 25 — Skill 复用与项目迭代 ⬜
 项目 Skill 绑定、版本记录、需求修改、基于已有代码增量开发、再次测试发布。
@@ -175,10 +194,12 @@ API Key 加密、权限校验、容器隔离、文件访问限制、命令白名
 **红线**：Agent 不得获得宿主 Docker Socket 的无约束访问。
 
 ### Day 27 — 异常恢复 ⬜
-Agent 超时、任务重试、worker 重启恢复、容器异常重启、DB 备份、状态恢复。
+Agent 超时、任务重试、worker 重启恢复、容器异常重启、DB 备份、状态恢复；
+**M11 定时任务纳入恢复范围**：漏跑的 `rollup_daily` / `score_apps` 要能按区间补算。
 
 ### Day 28 — 性能与稳定性 ⬜
-多用户并发、多项目并行、API 压测、容器资源限制、日志容量、索引优化。
+多用户并发、多项目并行、API 压测、容器资源限制、日志容量、索引优化；
+**M11 分区与清理**：`m11_visit_events` 按天分区、30 天前归档删除，Traefik 日志轮转 + 解析失败告警。
 
 ### Day 29 — 完整部署与业务验收 ⬜
 干净 Docker 主机上按部署文档独立安装、初始化、建团队、配模型、建项目、生成并发布软件。
@@ -202,6 +223,9 @@ Agent 超时、任务重试、worker 重启恢复、容器异常重启、DB 备�
 | 版本管理 | 支持 Git 版本与回滚 | ⬜ |
 | 团队协作 | 多成员 + 权限隔离 | ⬜ |
 | 运行监控 | 可查看日志与运行状态 | ⬜ |
+| 多语言 | 管理界面 zh-CN/en/vi 三语完整，无硬编码文案 | ⬜ |
+| 应用使用分析 | 每个已发布应用有访问人数、资源消耗、可解释的潜力评分 | ⬜ |
+| 运营看板 | 团队总览可按潜力排序，能展开评分因子并导出 | ⬜ |
 
 > 以上是目标值，不是保证。每天按 ROADMAP 收敛，P0 优先，P1 尽量，P2 延后。
 
@@ -216,4 +240,8 @@ Agent 超时、任务重试、worker 重启恢复、容器异常重启、DB 备�
 | AI 输出不稳定 | 待验证 | 测试驱动 + 固定验收标准 |
 | Docker 安全风险 | 已缓解 | deploy-service 独占 socket（架构已定） |
 | 任务执行中断 | 待验证 | 状态持久化 + 孤儿恢复（Day 27） |
+| 三语译文漂移 | 进行中 | key 集合一致性检查进 CI；越南语需母语/翻译工具逐条过一遍（Day 2 起持续） |
+| 生成应用语言化成本 | 待验证 | 模板内置 i18n 脚手架，Coder 只填 key 不重造轮子（Day 22） |
+| 使用统计口径被误读 | 待验证 | UI 强制标注「UV 为近似值」；数据不足时输出 insufficient_data（ADR-016） |
+| Traefik 日志解析失效 | 待验证 | 升级大版本前回归解析器；解析失败率 > 1% 触发告警（Day 28） |
 | 范围膨胀 | 进行中 | P0 优先，P2 明确延后 |

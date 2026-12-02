@@ -3,10 +3,12 @@
     一键自检：验证 Day 1 验收标准
       1) docker compose 配置语法
       2) 四个服务容器全部 running（且 healthy）
-      3) 后端 /health 返回 200，database / redis 均 ok
-      4) 前端首页返回 200
+      3) 文档一致性（ADR 文件存在、MODULES 含 M11、无陈旧 M01–M10 引用）
+      4) 后端 /health 返回 200，database / redis 均 ok
+      5) 前端首页返回 200
 
-    用法： pwsh -File scripts/check.ps1
+    用法： powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
+           （本机只有 Windows PowerShell 5.1，没有 pwsh 7）
     退出码：0 全通过；1 有失败
 #>
 
@@ -52,6 +54,23 @@ try {
         }
     }
 
+    Test-Step '文档一致性' {
+        # Day 1 追加需求（ADR-015 三语 / ADR-016 使用分析）留在文档里的契约
+        foreach ($f in @(
+            'docs/architecture/ADR-015-i18n-multilingual.md',
+            'docs/architecture/ADR-016-app-usage-analytics.md'
+        )) {
+            if (-not (Test-Path $f)) { throw "缺少文档 $f" }
+        }
+        $modules = Get-Content 'MODULES.md' -Raw -Encoding UTF8
+        if ($modules -notmatch 'M11') { throw 'MODULES.md 未包含 M11 契约' }
+        $arch = Get-Content 'ARCHITECTURE.md' -Raw -Encoding UTF8
+        if ($arch -notmatch 'ADR-16') { throw 'ARCHITECTURE.md 未登记 ADR-16' }
+        # CHANGELOG 的历史条目允许保留旧口径，其余文档不得再有 M01–M10
+        $stale = Select-String -Path 'ARCHITECTURE.md', 'MODULES.md', 'README.md', 'ROADMAP.md', 'API_CONVENTIONS.md' `
+            -Pattern 'M01–M10' -SimpleMatch
+        if ($stale) { throw "仍有陈旧引用：$($stale[0].Path):$($stale[0].LineNumber)" }
+    }
     Test-Step '后端 /health' {
         $resp = Invoke-WebRequest -Uri 'http://localhost:8000/health' -UseBasicParsing -TimeoutSec 10
         $body = $resp.Content | ConvertFrom-Json

@@ -20,7 +20,7 @@ backend/
     ├── api/               # HTTP 适配层（只做协议转换）
     │   ├── router.py      # /api/v1 装配
     │   └── health.py      # 健康检查
-    ├── modules/           # M01–M10，每个模块内部 api/service/repo/models/schemas
+    ├── modules/           # M01–M11，每个模块内部 api/service/repo/models/schemas
     └── platform/          # 编排器 / 模型路由 / Skill 运行时（跨模块能力）
 ```
 
