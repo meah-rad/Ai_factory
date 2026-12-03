@@ -69,6 +69,7 @@
 | ADR-18 | 项目中心 | **需求是版本栈（只追加）+ 项目软删除（部分唯一索引）+ 显式状态机（归档只读）+ 配置 KV（`null` 删键）** | 需求是历史事实，改写会让「为什么做这个功能」无法追溯；`project_id` 是 M03/M06/M08/M11 的外键，物理删除会留下悬空引用；见 `docs/architecture/ADR-018-project-requirement-stack.md` |
 | ADR-19 | 工作区与沙箱 | **工作区路径由 `team.slug/project.slug` 推导（不落库）+ 独立 sandbox sidecar 执行白名单命令（backend 不持 docker.sock、不本地 subprocess）** | 路径可重现、改名不迁移；沙箱不可达时 503 而非降级，否则隔离形同虚设；见 `docs/architecture/ADR-019-workspace-sandbox.md` |
 | ADR-20 | 镜像来源 | **优先本地已有镜像 → Docker Hub 官方 → 华为云 SWR** | 本机镜像源（nju）对 HEAD 返回 403，拉取即失败；基线镜像固定为本地已有 tag（如 `python:3.12-slim-bookworm`），避免每次构建都依赖外网 |
+| ADR-21 | 模型接入 | **只做 OpenAI 兼容适配器 + AES-256-GCM 加密存 Key（根密钥由 HKDF 从 `SECRET_KEY` 派生）+ 多地址故障转移 + 以上游 `usage` 计量** | 两家供应商同协议，多协议抽象在 V1.0 没有收益；JWT 与字段加密共用原始密钥会让一处泄漏变成两处失守；实测网关域名含一个 TLS 立即 EOF 的坏 IP，默认客户端 100% 失败；见 `docs/architecture/ADR-021-model-provider-access.md` |
 
 > ADR-15 与 ADR-16 是 Day 1 结束时由需求方追加的范围，两条都改变了「V1.0 不做」清单，
 > 因此以独立 ADR 文件记录背景、选项与代价，而不是直接改结论。

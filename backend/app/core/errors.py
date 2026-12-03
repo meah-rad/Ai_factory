@@ -216,6 +216,40 @@ class WorkspaceBinaryFile(AppError):
     default_message = "二进制文件不能按文本读取"
 
 
+# ------------------------------ M04：模型接入 ------------------------------
+
+
+class ModelProviderNotFound(AppError):
+    code = "MODEL_PROVIDER_NOT_FOUND"
+    status_code = 404
+    default_message = "模型供应商不存在"
+
+
+class ModelProviderNameExists(AppError):
+    code = "MODEL_PROVIDER_NAME_EXISTS"
+    status_code = 409
+    default_message = "同名模型供应商已存在"
+
+
+class ModelProviderDisabled(AppError):
+    code = "MODEL_PROVIDER_DISABLED"
+    status_code = 409
+    default_message = "模型供应商已停用"
+
+
+class ModelProviderError(AppError):
+    """上游供应商报错。`details` 带 `upstream_status`/`upstream_code` 便于排障。
+
+    注意：**平台自身的 5xx 与上游的 5xx 必须能区分**，否则 Day 24 的可视化
+    无法回答「是模型挂了还是平台挂了」。
+    """
+
+    code = "MODEL_PROVIDER_ERROR"
+    status_code = 502
+    default_message = "模型供应商返回错误"
+
+
+
 # ------------------------------ 装配 ------------------------------
 
 _ENVELOPE_KEYS = ("code", "message", "details", "request_id")

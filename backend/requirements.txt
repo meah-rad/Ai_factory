@@ -12,3 +12,5 @@ pyjwt~=2.10.1
 import-linter~=2.1
 # 调 sandbox 的 /exec（Day 5）：httpx 同时被测试与未来 M03 的流式调用复用
 httpx~=0.28.1
+# API Key 字段级加密（AES-256-GCM，Day 6）；用 cryptography 而不是自拼 XOR，密文必须带认证
+cryptography~=44.0.0

@@ -10,7 +10,7 @@
 | 阶段 | 天数 | 主题 | 状态 |
 |---|---|---|---|
 | Phase 1 | Day 1–5 | 基础设施与架构 | ✅ 5/5 |
-| Phase 2 | Day 6–12 | AI 核心引擎 | ⬜ 0/7 |
+| Phase 2 | Day 6–12 | AI 核心引擎 | 🟡 1/7 |
 | Phase 3 | Day 13–19 | 软件生产流水线 | ⬜ 0/7 |
 | Phase 4 | Day 20–25 | 团队化与产品化 | ⬜ 0/6 |
 | Phase 5 | Day 26–30 | 稳定性、安全与验收 | ⬜ 0/5 |
@@ -128,11 +128,15 @@ Day 5 实测：`check.ps1` 10 步全绿（五容器 healthy、三语 12 个页�
 
 **目标**：AI 真正能完成开发任务，而不是生成一段代码。
 
-### Day 6 — 模型接入层 ⬜
-- [ ] M04 Provider 抽象 + OpenAI Compatible 客户端
-- [ ] 多模型配置、API Key AES-GCM 加密存储与脱敏
-- [ ] 连接测试接口、Token 计量
-**验收**：至少两个不同供应商可用，切换不改 Agent 代码。
+### Day 6 — 模型接入层 ✅
+- [x] M04 Provider 抽象 + OpenAI Compatible 客户端（`GET /models`、`POST /chat/completions`）
+- [x] 多模型配置、API Key AES-GCM 加密存储与脱敏（`last4`，明文永不回传）
+- [x] 连接测试接口、Token 计量（`m04_usage_events`，成功与失败都记）
+- [x] 多地址故障转移（网关域名含 TLS 坏 IP 时的兜底，ADR-021）
+- [x] 前端供应商管理页（三语）+ `scripts/check-models.ps1`
+**验收**：A6API（`gpt-6-sol`）与 Loctek（`glm-5.3-flash`）两家实测 `test ok` / `chat "pong"`，切换只改 provider_id，不改任何 Agent 代码。
+**实测**：A6API 3473 token / 4.9s（网关把 18 字提示计成 3468 token）；Loctek 68 token / 2.3s。
+**未做**：流式输出与连接复用、`tool calls`、多模态、价格表与金额折算（Day 21）、`kind` 仅 `openai_compatible`。
 
 ### Day 7 — Agent 基础框架 ⬜
 - [ ] M03 Agent 定义模型（id/name/role/model/prompt/skills/tools/io/status）

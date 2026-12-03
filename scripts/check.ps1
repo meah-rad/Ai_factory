@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 <#
-    一键自检：验证 Day 1–5 验收标准
+    一键自检：验证 Day 1–6 验收标准
       1) docker compose 配置语法
       2) 五个服务容器全部 running（且 healthy）
       3) 文档一致性（ADR 文件存在、MODULES 含 M11、无陈旧 M01–M10 引用）
@@ -111,7 +111,10 @@ try {
             if (-not $projects.Content.Contains([string]$messages.projects.subtitle)) { throw "/$code/projects 未渲染该语言词典内容" }
             $newProject = Invoke-WebRequest -Uri "http://localhost:3000/$code/projects/new" -UseBasicParsing -TimeoutSec 20
             if ($newProject.StatusCode -ne 200) { throw "/$code/projects/new HTTP $($newProject.StatusCode)" }
-            Write-Host "    /$code、/$code/login、/$code/register、/$code/projects OK（$($item.english_name)）"
+            $providers = Invoke-WebRequest -Uri "http://localhost:3000/$code/settings/providers" -UseBasicParsing -TimeoutSec 20
+            if ($providers.StatusCode -ne 200) { throw "/$code/settings/providers HTTP $($providers.StatusCode)" }
+            if (-not $providers.Content.Contains([string]$messages.models.subtitle)) { throw "/$code/settings/providers 未渲染该语言词典内容" }
+            Write-Host "    /$code、/$code/login、/$code/register、/$code/projects、/$code/settings/providers OK（$($item.english_name)）"
         }
         if (-not $defaultCode) { throw '快照缺少 default_locale' }
     }
@@ -141,6 +144,12 @@ try {
     Test-Step '开发工作区与沙箱' {
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-workspace.ps1')
         if ($LASTEXITCODE -ne 0) { throw "check-workspace.ps1 退出码 $LASTEXITCODE" }
+    }
+
+    # 依赖 .secrets/providers.local.json 里的真实供应商凭据；缺少文件时脚本会明确报错而不是静默跳过
+    Test-Step '模型接入与计量' {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-models.ps1')
+        if ($LASTEXITCODE -ne 0) { throw "check-models.ps1 退出码 $LASTEXITCODE" }
     }
 }
 finally {

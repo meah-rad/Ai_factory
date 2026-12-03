@@ -197,9 +197,10 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | M03 | `AGENT_BUDGET_EXCEEDED` | 422 | 步数/token/超时超限 |
 | M03 | `AGENT_RUN_FAILED` | 500 | 执行失败（细节在 run 里） |
 | M03 | `TASK_DEPENDENCY_UNMET` | 409 | 依赖未完成 |
-| M04 | `MODEL_UPSTREAM_FAILED` | 502 | 供应商调用失败 |
-| M04 | `MODEL_NOT_CONFIGURED` | 409 | 无可用模型 |
-| M04 | `PROVIDER_KEY_INVALID` | 422 | 密钥校验失败 |
+| M04 | `MODEL_PROVIDER_NOT_FOUND` | 404 | 供应商不存在，或不属于当前团队 |
+| M04 | `MODEL_PROVIDER_NAME_EXISTS` | 409 | 同团队内供应商名称重复 |
+| M04 | `MODEL_PROVIDER_DISABLED` | 409 | 供应商已停用，不能调用 |
+| M04 | `MODEL_PROVIDER_ERROR` | 502 | 上游返回错误（`details.upstream_status` / `upstream_code`） |
 | M05 | `SKILL_MANIFEST_INVALID` | 422 | SKILL.md 解析失败 |
 | M05 | `SKILL_VERSION_CONFLICT` | 409 | 版本内容被改（应新建版本） |
 | M06 | `WORKSPACE_PATH_ESCAPE` | 400 | 路径越界（`..`、绝对路径、符号链接逃逸） |
@@ -298,6 +299,27 @@ Authorization: Bearer <access_token>
   `git` 额外禁 `push/fetch/pull/clone/remote/submodule/archive/...` 与 `-c/--config-env/--exec-path`、工作树外目录。
 - 写操作与 `exec` 需要 `project:write`；读需要 `project:read`；归档项目一律 409 `PROJECT_ARCHIVED`。
 - 沙箱不可达 → 503 `SANDBOX_UNAVAILABLE`，**不做本地降级执行**（否则隔离形同虚设）。
+
+### 9.0.3 已落地的模型供应商接口（Day 6，ADR-021）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/providers` | 团队内供应商列表；**只回 `api_key_last4`，永不明文** |
+| POST | `/api/v1/providers` | 201；`{name, kind, base_url, api_key, models[], enabled}`，Key 加密入库 |
+| GET | `/api/v1/providers/{id}` | 详情（权限 `project:read`） |
+| PATCH | `/api/v1/providers/{id}` | 改名/换 Base URL/换 Key/改模型清单/启停（`model:admin`） |
+| DELETE | `/api/v1/providers/{id}` | 204（`model:admin`）；用量记录保留 |
+| POST | `/api/v1/providers/{id}/test` | **200 + `{ok, message}`** 表达失败，不抛 502；可传 `model` 与 `prompt` |
+| POST | `/api/v1/providers/{id}/chat` | 最小可用调用：`{model, messages[], temperature, max_tokens, project_id}` |
+| GET | `/api/v1/providers/usage?since_hours=24` | 计量汇总：请求数、成功/失败、token 合计、`by_model` |
+
+- 写操作需要 `model:admin`；读需要 `project:read`；跨团队读 → 404 `MODEL_PROVIDER_NOT_FOUND`。
+- `chat` 失败**也写入用量记录**（`status=error`，token 记 0），否则「连续失败的供应商」在报表里看起来没被使用。
+- 上游不返回 `usage` 时按 `len/4` 估算并标记，计量口径以上游返回为准
+  （实测网关会把 18 字提示计成 3468 token，它注入了自己的系统提示）。
+- **路由顺序**：`GET /providers/usage` 必须注册在 `GET /providers/{provider_id}` 之前，否则 `usage` 会被当成 UUID 解析。
+- 密钥密文格式 `v1.<nonce>.<ct>`（AES-256-GCM，根密钥由 `SECRET_KEY` 经 HKDF 派生）；
+  `SECRET_KEY` 一旦更换，已存 Key 全部不可解，必须重填。
 
 | 权限 | owner | admin | member | viewer |
 |---|---|---|---|---|

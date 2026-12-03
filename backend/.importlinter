@@ -86,3 +86,23 @@ source_modules =
     app.modules.m01_users
 forbidden_modules =
     app.modules.m06_workspace
+[importlinter:contract:m04-layers]
+name = M04 内部分层：api → service → repo → schemas → models
+type = layers
+layers =
+    app.modules.m04_models.api
+    app.modules.m04_models.service
+    app.modules.m04_models.repo
+    app.modules.m04_models.schemas
+    app.modules.m04_models.models
+
+[importlinter:contract:m04-does-not-depend-on-features]
+name = 依赖方向：M04 只被上层（M03 Agent / M02 调用方）使用，不得反向依赖项目与工作区
+type = forbidden
+source_modules =
+    app.modules.m04_models
+forbidden_modules =
+    app.modules.m02_projects
+    app.modules.m06_workspace
+; 说明：M03（Agent）在 Day 7 出现后会由 M03 → M04 单向依赖；这里不写 m03_agents，
+; 因为契约只能引用已存在的模块，等 M03 落地后再补「M04 不得反向 import m03」。

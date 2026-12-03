@@ -47,3 +47,4 @@ Thumbs.db
 
 # 本机临时脚本
 .tmp-*
+.secrets/

@@ -166,6 +166,37 @@
 - 文件树原先平铺渲染，目录与文件同等缩进导致「`app/main.py` 看起来像在 `routers/` 下」；
   改为按 `path` 层级缩进 + 显示静默父路径前缀 + 目录可折叠。
 
+### Added — Day 6（模型接入层）
+
+- **M04 两张表**：`m04_providers`（`api_key_cipher` + `api_key_last4`，`models` jsonb，`uq(team_id,name)`）、
+  `m04_usage_events`（每次调用一行，成功与失败都记）；迁移 `0004`。
+- **密钥加密**：AES-256-GCM，根密钥由 `SECRET_KEY` 经 HKDF-SHA256（salt `aif-software-factory`，
+  info `aif.field-encryption.v1`）派生；密文 `v1.<nonce>.<ct>`；接口只回 `****` + 尾 4 位。
+- **OpenAI 兼容适配器**：`GET /models`、`POST /chat/completions`；上游缺 `usage` 时按 `len/4` 估算并标记；
+  推理模型只返回 `reasoning_content` 时转成明确错误。
+- **多地址故障转移**（`service/transport.py`）：域名解析出多个 IP 时逐个直连，TLS 仍按 hostname 校验，
+  只对连接级错误换 IP；修复实测环境里「一个 IP TLS 立即 EOF 导致 100% 失败」。
+- **接口**：`/api/v1/providers`（CRUD）、`/{id}/test`（200 + `ok` 表达失败）、`/{id}/chat`、`/usage`；
+  错误码 `MODEL_PROVIDER_NOT_FOUND` 404 / `MODEL_PROVIDER_NAME_EXISTS` 409 /
+  `MODEL_PROVIDER_DISABLED` 409 / `MODEL_PROVIDER_ERROR` 502。
+- **前端** `/[locale]/settings/providers`（供应商卡片、24h 用量四项指标、测试连接、增删）；导航加「模型」；
+  词典新增 31 个 `models.*` key + 4 个错误码（三语 250 key）。
+- `scripts/check-models.ps1`（24 组断言，凭据读 `.secrets/providers.local.json`，脚本内无真实 Key）+
+  `scripts/check.ps1` 扩到 11 步；`backend/.importlinter` 扩到 10 条契约。
+- `docs/architecture/ADR-021-model-provider-access.md`；截图 `docs/screenshots/day6-*.png`。
+
+### Fixed — Day 6
+
+- **204 路由写返回注解会让容器启动失败**：`from __future__ import annotations` 下 `-> None` 变成字符串 `"None"`，
+  FastAPI 断言「204 不得有响应体」直接抛 `AssertionError`。删掉返回注解。
+- **`alembic check` 报 `updated_at` 默认值漂移**：迁移里写了 `server_default=now()` 而模型只有 Python 默认值；
+  迁移改为 `nullable=True` 无 server_default，`downgrade 0003 && upgrade head` 后一致。
+- **网关域名含坏 IP**：`api.a6api.vip` 有一个 IP TLS 立即 EOF，httpx 默认只取第一个地址导致全失败；
+  自写故障转移传输层（ADR-021）。
+- **推理模型 `max_tokens` 过小**：`glm-5.3-flash` 返回 `content=""` + `reasoning_content`；
+  测试连接改用 `max_tokens=512`，并对空正文给出明确错误。
+- 前端 `Phase` 联合类型漏了 `"error"` 导致 `next build` 类型错误。
+
 ## [0.1.0] - 2026-12-02 — Day 1：项目初始化与架构冻结
 
 ### Added

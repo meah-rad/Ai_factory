@@ -8,7 +8,8 @@
     "signUp": "Sign up",
     "language": "Language",
     "switchLanguage": "Switch language",
-    "projects": "Projects"
+    "projects": "Projects",
+    "models": "Models"
   },
   "home": {
     "badge": "Day 3 done · accounts and teams are live",
@@ -129,7 +130,11 @@
     "WORKSPACE_FILE_TOO_LARGE": "File exceeds the workspace size limit.",
     "WORKSPACE_COMMAND_DENIED": "That command is not allowed in the sandbox.",
     "WORKSPACE_FILE_NOT_FOUND": "File not found in the workspace.",
-    "WORKSPACE_BINARY_FILE": "Binary files cannot be read as text."
+    "WORKSPACE_BINARY_FILE": "Binary files cannot be read as text.",
+    "MODEL_PROVIDER_NOT_FOUND": "Model provider not found.",
+    "MODEL_PROVIDER_NAME_EXISTS": "A provider with this name already exists.",
+    "MODEL_PROVIDER_DISABLED": "This provider is disabled.",
+    "MODEL_PROVIDER_ERROR": "The provider returned an error. Check the key, model ID and balance."
   },
   "projects": {
     "title": "Projects",
@@ -247,5 +252,42 @@
     "commits": "Commit history",
     "noCommits": "No commits yet",
     "branch": "Branch"
+  },
+  "models": {
+    "badge": "Day 6 · Model access",
+    "title": "Model providers",
+    "subtitle": "Configure OpenAI-compatible providers so agents can call models. API keys are stored encrypted and only the last four characters are ever returned.",
+    "loginRequired": "Sign in to manage model providers.",
+    "loading": "Loading…",
+    "metricRequests": "Calls in last 24h",
+    "metricTokens": "Total tokens",
+    "metricPrompt": "Prompt tokens",
+    "metricCompletion": "Completion tokens",
+    "listTitle": "Configured providers",
+    "empty": "No model provider configured yet.",
+    "emptyHint": "Configure at least two providers so agents can switch between models.",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "keyMasked": "Key {last4}",
+    "noModels": "No models configured",
+    "test": "Test connection",
+    "testing": "Testing…",
+    "testOk": "Connection OK · {ms}ms · reply: {reply}",
+    "testFailed": "Connection failed: {message}",
+    "delete": "Delete",
+    "confirmDelete": "Delete provider {name}? This cannot be undone.",
+    "addTitle": "Add provider",
+    "addHint": "The API key is encrypted with AES-256-GCM before it is stored and never appears in plain text again.",
+    "fieldName": "Name",
+    "fieldNamePlaceholder": "e.g. DeepSeek official",
+    "fieldBaseUrl": "API base URL",
+    "fieldApiKey": "API key",
+    "fieldModel": "Default model ID",
+    "save": "Save",
+    "saving": "Saving…",
+    "keyNotice": "Only OpenAI-compatible endpoints (/v1/chat/completions) are supported.",
+    "created": "Provider saved. Use “Test connection” to verify it.",
+    "goLogin": "Sign in",
+    "refresh": "Refresh"
   }
 }

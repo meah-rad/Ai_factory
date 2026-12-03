@@ -193,22 +193,37 @@ async def get_task_snapshot(task_id: UUID) -> TaskSnapshot
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
-| `m04_providers` | `id, team_id, kind(openai/claude/deepseek/azure…), base_url, api_key_cipher, is_active` | 供应商 + 加密密钥 |
-| `m04_models` | `id, provider_id, name, context_window, input_price, output_price, capabilities(jsonb)` | 模型清单 |
-| `m04_usage_records` | `id, team_id, project_id, task_id, model_id, tokens_in, tokens_out, cost_usd, status, created_at` | 用量流水（只追加） |
+| `m04_providers` | `id, team_id, name(64), kind, base_url, api_key_cipher, api_key_last4, models(jsonb), enabled, created_by` + `uq(team_id,name)` | 供应商 + 加密后的密钥；`models` 存 `[{id, display_name, context_window}]`，不单独建模型表（V1.0 一个供应商几个模型，够用） |
+| `m04_usage_events` | `id(bigserial), team_id, provider_id, project_id?, model, prompt_tokens, completion_tokens, total_tokens, latency_ms, status(ok\|error), error_code, created_at` | 用量流水（只追加，含失败） |
+
+> Day 6 只落地这两张表。原计划的 `m04_models`（独立模型表 + 价格）、`task_id`、`cost_usd` 推迟：
+> 模型清单进 `models` jsonb，价格表与金额折算在 Day 21 与 M11 成本视图一起做。
 
 **对外接口**
 
 ```python
-async def chat(model_id: UUID, messages: list[Message], *, tools=None, budget: Budget) -> ChatResult
-async def embed(model_id: UUID, texts: list[str]) -> list[list[float]]
-async def test_connection(provider_id: UUID) -> ProbeResult
+async def list_providers(principal, session) -> list[ProviderOut]
+async def get_provider(principal, provider_id, session) -> ProviderOut
+async def create_provider(principal, payload, session) -> ProviderOut
+async def update_provider(principal, provider_id, patch, session) -> ProviderOut
+async def delete_provider(principal, provider_id, session) -> None
+async def test_provider(principal, provider_id, request, session) -> ProviderTestOut
+async def chat(principal, provider_id, request, session) -> ChatOut
+async def usage_summary(principal, *, since_hours, provider_id=None, session) -> dict
 ```
 
 **关键规则**
-- API Key 出参永远脱敏（`sk-****abcd`），任何日志不得打印明文。
-- 调用失败按 `5xx → 同 Provider 重试 2 次 → 换备用模型`；全失败返回 `MODEL_UPSTREAM_FAILED`。
-- 每次调用**必写** `m04_usage_records`，即使失败（`status=failed`，token 记 0）。
+- Key 出参只有 `api_key_last4`（形如 `****UHcy`）；响应体、日志、异常消息都不含明文。
+- 加密：AES-256-GCM，根密钥 = `SECRET_KEY` 经 HKDF-SHA256 派生，密文 `v1.<nonce>.<ct>`；换 `SECRET_KEY` 等于所有 Key 作废。
+- 连接测试用 `200 + {ok, message}` 表达「失败」，不抛 502 —— 这是查询诊断，不是写操作。
+- 每次调用（成功或失败）都写一行 `m04_usage_events`；失败 `status=error`、token 记 0。
+- 计量以上游 `usage` 为准；上游缺失才按 `len/4` 估算并标记。
+- 上游域名解析出多个 IP 时逐个尝试（TLS 仍按 hostname 校验）；只对连接级错误换 IP，HTTP 4xx 不重试。
+- 推理模型（思考模式）在 `max_tokens` 过小时只返回 `reasoning_content`，适配器转成明确错误而不是空串。
+
+**Day 6 验收（已通过）**：A6API（`gpt-6-sol`）与 Loctek（`glm-5.3-flash`）两家 `test → ok`、`chat → "pong"`；
+用量分别 3473 / 68 token；库内 `api_key_cipher` 全为 `v1.` 前缀且 `like '%sk-%'` 计数为 0；
+`scripts/check-models.ps1` 24 组断言通过。
 
 ---
 

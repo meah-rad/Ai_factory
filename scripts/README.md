@@ -66,9 +66,28 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-i18n.ps1
 6. 快照里的语言名不是乱码（UTF-8 被当 ISO-8859-1 解码的指纹：`Â-õ` + `0x80-0xBF` 组合）
 7. 手写代码（`app/ components/ lib/ i18n/ middleware.ts`）里不出现硬编码语言代码
 
+## check-models.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-models.ps1
+```
+
+凭据从仓库根的 `.secrets/providers.local.json` 读取（`{ "providers": [{ "name", "base_url", "api_key", "model" }] }`），
+该目录已被 `.gitignore` 忽略，**脚本本身不含任何真实 Key**。缺少文件时脚本直接报错退出，
+而不是静默跳过 —— 否则「模型接入没验证」会伪装成「自检通过」。
+
+断言：两个供应商创建成功且只回 `****abcd`、响应里不出现明文 Key、连接测试 `ok`、真实调用返回非空正文、
+token 计量 > 0 且写了用量事件、`/providers/usage` 随调用增长并按模型分组、跨团队 404、
+换 Key 后只暴露新尾 4 位、停用后调用 409 `MODEL_PROVIDER_DISABLED`、删除后 404。
+
 ## 常见坑记录
 
 - `docker compose build ... 2>&1 | Select-Object -Last 3` 在 5.1 下会因 docker 往 stderr 写进度而
   触发 `NativeCommandError`，甚至让构建被中断却看不出来 —— 用 `*>&1 | Out-Null` 或 `*>&1 | Tee-Object`
   把全部输出收进日志再读。
 - `docker compose ps` 才是容器状态的唯一依据，退出码不可靠。
+- **curl 的 `-X` 必须大写**：`-X Post` 会被 h11 判为 `Invalid HTTP request received.`（400），
+  而响应体是空的，看起来像「后端 400 校验失败」。脚本里统一 `POST/GET/PATCH/DELETE`。
+- `ProviderOut.api_key_last4` 返回的是**脱敏字符串** `****UHcy`，不是裸的 4 位；断言时要拼前缀。
+- 前端新增页面后必须 `docker compose build frontend && up -d frontend`：`up -d` 在镜像未变时
+  不会重建容器，路由会一直是 404（`.next/server/app` 里没有该目录就是没编进去）。

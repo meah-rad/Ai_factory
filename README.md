@@ -16,7 +16,7 @@
 | 阶段 | 天 | 内容 | 状态 |
 |---|---|---|---|
 | Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | ✅ 已完成 |
-| Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具） | ⬜ 未开始 |
+| Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具） | 🟡 进行中（Day 6 ✅） |
 | Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | ⬜ 未开始 |
 | Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ⬜ 未开始 |
 | Phase 5 | Day 26–30 | 稳定性、安全与正式验收 | ⬜ 未开始 |
@@ -63,11 +63,11 @@ docker compose ps
 curl -s http://localhost:8000/health | jq
 # {"status":"ok","checks":{"database":"ok","redis":"ok"},"version":"0.1.0"}
 
-# 一键自检（10 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱）
+# 一键自检（11 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 ```
 
-### 已经可用的接口（Day 5）
+### 已经可用的接口（Day 6）
 
 ```bash
 # 注册（首次启动没有任何账号，先注册一个 owner）
@@ -134,6 +134,34 @@ curl -s -X POST http://localhost:8000/api/v1/projects/<project_id>/workspace/exe
 鉴权约定：access 15 分钟失效后用 `POST /api/v1/auth/refresh`（body `{"refresh_token":"..."}`）换新的一对；
 refresh 是**一次性**的，旧的重放会让整条会话链失效。详见 [API_CONVENTIONS.md](API_CONVENTIONS.md) §9 与
 [ADR-017](docs/architecture/ADR-017-auth-session.md)。
+
+### 配置模型供应商（Day 6）
+
+在界面 `/<locale>/settings/providers` 添加，或用接口：
+
+```bash
+# 新增供应商（Key 立即 AES-256-GCM 加密入库，之后只会回显尾 4 位）
+curl -s -X POST http://localhost:8000/api/v1/providers \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"DeepSeek 官方","kind":"openai_compatible","base_url":"https://api.deepseek.com/v1",
+       "api_key":"sk-…","models":[{"id":"deepseek-chat"}]}'
+
+# 测试连接（返回 200 + {"ok":false} 表示上游有问题，不是平台故障）
+curl -s -X POST http://localhost:8000/api/v1/providers/<provider_id>/test \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>" \
+  -H "Content-Type: application/json" -d '{"model":"deepseek-chat"}'
+
+# 近 24 小时计量
+curl -s "http://localhost:8000/api/v1/providers/usage?since_hours=24" \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+```
+
+- 只支持 **OpenAI 兼容**接口（`/models`、`/chat/completions`）。
+- 本机验收用的两个 Key 存在 `.secrets/providers.local.json`（已被 `.gitignore` 忽略，**不要提交、不要贴进文档或截图**）。
+- `SECRET_KEY` 更换会让已存 Key 全部不可解，必须重填。
+- 上游域名解析出多个 IP 时会逐个尝试（含一个坏 IP 也能通）；推理模型请给足 `max_tokens`，否则只有推理没有正文。
+  详见 [ADR-021](docs/architecture/ADR-021-model-provider-access.md)。
 
 ### 停止 / 清理
 
@@ -221,6 +249,9 @@ docker compose exec backend lint-imports
 
 # 单独跑认证与权限自检
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-auth.ps1
+
+# 单独跑模型供应商自检（凭据从 .secrets/providers.local.json 读取）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-models.ps1
 
 # 单独跑项目管理 / 工作区与沙箱自检
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-project.ps1

@@ -8,7 +8,8 @@
     "signUp": "Đăng ký",
     "language": "Ngôn ngữ",
     "switchLanguage": "Đổi ngôn ngữ",
-    "projects": "Dự án"
+    "projects": "Dự án",
+    "models": "Mô hình"
   },
   "home": {
     "badge": "Hoàn thành Ngày 3 · tài khoản và đội nhóm đã hoạt động",
@@ -129,7 +130,11 @@
     "WORKSPACE_FILE_TOO_LARGE": "Tệp vượt quá giới hạn kích thước của không gian làm việc.",
     "WORKSPACE_COMMAND_DENIED": "Lệnh này không nằm trong danh sách cho phép của hộp cát.",
     "WORKSPACE_FILE_NOT_FOUND": "Không tìm thấy tệp trong không gian làm việc.",
-    "WORKSPACE_BINARY_FILE": "Không thể đọc tệp nhị phân dưới dạng văn bản."
+    "WORKSPACE_BINARY_FILE": "Không thể đọc tệp nhị phân dưới dạng văn bản.",
+    "MODEL_PROVIDER_NOT_FOUND": "Không tìm thấy nhà cung cấp mô hình.",
+    "MODEL_PROVIDER_NAME_EXISTS": "Đã tồn tại nhà cung cấp cùng tên.",
+    "MODEL_PROVIDER_DISABLED": "Nhà cung cấp này đã bị tắt.",
+    "MODEL_PROVIDER_ERROR": "Nhà cung cấp trả về lỗi. Kiểm tra key, model ID và số dư."
   },
   "projects": {
     "title": "Dự án",
@@ -247,5 +252,42 @@
     "commits": "Lịch sử cam kết",
     "noCommits": "Chưa có cam kết",
     "branch": "Nhánh"
+  },
+  "models": {
+    "badge": "Ngày 6 · Kết nối mô hình",
+    "title": "Nhà cung cấp mô hình",
+    "subtitle": "Cấu hình nhà cung cấp tương thích OpenAI để agent gọi mô hình. API Key được lưu dưới dạng mã hoá, chỉ trả về 4 ký tự cuối.",
+    "loginRequired": "Vui lòng đăng nhập để quản lý nhà cung cấp mô hình.",
+    "loading": "Đang tải…",
+    "metricRequests": "Lượt gọi 24 giờ",
+    "metricTokens": "Tổng token",
+    "metricPrompt": "Token đầu vào",
+    "metricCompletion": "Token đầu ra",
+    "listTitle": "Nhà cung cấp đã cấu hình",
+    "empty": "Chưa cấu hình nhà cung cấp mô hình nào.",
+    "emptyHint": "Cấu hình ít nhất hai nhà cung cấp để agent có thể chuyển đổi mô hình.",
+    "enabled": "Đang bật",
+    "disabled": "Đã tắt",
+    "keyMasked": "Key {last4}",
+    "noModels": "Chưa cấu hình mô hình",
+    "test": "Kiểm tra kết nối",
+    "testing": "Đang kiểm tra…",
+    "testOk": "Kết nối tốt · {ms}ms · trả lời: {reply}",
+    "testFailed": "Kết nối thất bại: {message}",
+    "delete": "Xoá",
+    "confirmDelete": "Xoá nhà cung cấp {name}? Không thể hoàn tác.",
+    "addTitle": "Thêm nhà cung cấp",
+    "addHint": "API Key được mã hoá bằng AES-256-GCM trước khi lưu và không bao giờ hiển thị dạng văn bản thuần.",
+    "fieldName": "Tên",
+    "fieldNamePlaceholder": "ví dụ DeepSeek chính thức",
+    "fieldBaseUrl": "API Base URL",
+    "fieldApiKey": "API Key",
+    "fieldModel": "ID mô hình mặc định",
+    "save": "Lưu",
+    "saving": "Đang lưu…",
+    "keyNotice": "Chỉ hỗ trợ endpoint tương thích OpenAI (/v1/chat/completions).",
+    "created": "Đã lưu nhà cung cấp. Hãy bấm “Kiểm tra kết nối”.",
+    "goLogin": "Đăng nhập",
+    "refresh": "Làm mới"
   }
 }

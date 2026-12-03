@@ -39,6 +39,12 @@ export function PageHeader() {
         >
           {t("projects")}
         </Link>
+        <Link
+          href="/settings/providers"
+          className="text-muted-foreground transition-colors hover:text-foreground"
+        >
+          {t("models")}
+        </Link>
         <AccountMenu />
         <LocaleSwitcher />
       </nav>
