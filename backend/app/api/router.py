@@ -11,7 +11,9 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.api import health
+from app.modules.m01_users.api import auth as m01_auth
 from app.modules.m01_users.api import i18n as m01_i18n
+from app.modules.m01_users.api import teams as m01_teams
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -19,6 +21,9 @@ api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(health.router)
 # 语言注册表：Day 2 交付，前端路由/切换器/词典校验都依赖它
 api_router.include_router(m01_i18n.router)
+# Day 3：M01 认证与团队
+api_router.include_router(m01_auth.router)
+api_router.include_router(m01_teams.router)
 
 # ---- 业务模块（按 Day 顺序逐个接入）----
 # Day 3 : M01 用户与组织（/auth、/teams）

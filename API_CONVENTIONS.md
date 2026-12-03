@@ -178,14 +178,15 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | 通用 | `UNAUTHENTICATED` | 401 | 未登录/令牌无效 |
 | 通用 | `FORBIDDEN` | 403 | 无权限 |
 | 通用 | `NOT_FOUND` | 404 | 资源不存在 |
-| 通用 | `RATE_LIMITED` | 429 | 限流 |
+| 通用 | `RATE_LIMITED` | 429 | 限流；登录失败超限时带 `Retry-After` 头与 `details.retry_after_seconds` |
 | 通用 | `INTERNAL_ERROR` | 500 | 未预期异常 |
 | 通用 | `DEPENDENCY_UNAVAILABLE` | 503 | DB/Redis/上游不可用 |
 | 通用 | `RESOURCE_VERSION_CONFLICT` | 409 | 乐观锁冲突 |
 | 通用 | `LOCALE_UNSUPPORTED` | 422 | 语言代码不在 `m01_locales` 中或未启用（ADR-015） |
 | M01 | `AUTH_INVALID_CREDENTIALS` | 401 | 邮箱或密码错 |
 | M01 | `AUTH_TOKEN_EXPIRED` | 401 | access token 过期 |
-| M01 | `AUTH_REFRESH_REVOKED` | 401 | refresh 已失效 |
+| M01 | `AUTH_REFRESH_REVOKED` | 401 | refresh 已失效（含复用检测触发，见 ADR-017） |
+| M01 | `AUTH_EMAIL_TAKEN` | 409 | 邮箱已注册 |
 | M01 | `TEAM_MEMBER_EXISTS` | 409 | 成员已存在 |
 | M01 | `TEAM_ROLE_INSUFFICIENT` | 403 | 角色不足 |
 | M02 | `PROJECT_NOT_FOUND` | 404 | |
@@ -229,6 +230,26 @@ Authorization: Bearer <access_token>
 - 每个请求解析出 `Principal{user_id, team_ids, roles}`，注入到 service。
 - **团队隔离由仓储层统一注入 `team_id` 条件**，不在各路由里手写。
 - 权限判定：`can(principal, "project:write", team_id)`；无权限 = 403，跨团队 = 404。
+
+### 9.0 已落地的认证接口（Day 3，ADR-017）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/v1/auth/register` | 201，返回 `{user, tokens}`；邮箱重复 409 `AUTH_EMAIL_TAKEN` |
+| POST | `/api/v1/auth/login` | 200，返回 `{user, tokens}`；失败 401 `AUTH_INVALID_CREDENTIALS` |
+| POST | `/api/v1/auth/refresh` | 200，轮换后的 `{access_token, refresh_token}` |
+| POST | `/api/v1/auth/logout` | 204，撤销该 refresh 所属整条 family（幂等） |
+| GET | `/api/v1/auth/me` | 当前用户 + 我加入的团队 + `current_team_id`（顶部团队切换器数据源） |
+| GET/POST | `/api/v1/teams` | 我的团队列表 / 创建团队（创建者成为 owner） |
+| GET/PATCH | `/api/v1/teams/{id}` | 团队详情 / 改名与默认语言（`team:manage`） |
+| GET/POST | `/api/v1/teams/{id}/members` | 成员列表 / 添加成员（`team:manage`） |
+| PATCH/DELETE | `/api/v1/teams/{id}/members/{user_id}` | 改角色 / 移除成员（`team:manage`） |
+
+- refresh token 是**一次性**的：每次刷新都签发新的，旧的立即置 `revoked_at`；
+  已撤销的 token 再次出现视为泄露，**整条 family 一起撤销**并返回 401 `AUTH_REFRESH_REVOKED`。
+- `X-Team-Id` 指向非本人团队 → 404（不作为 403，避免探测团队是否存在）；格式非法 → 422。
+- 登录失败 10 次（同一邮箱或同一 IP，15 分钟窗口）→ 429 `RATE_LIMITED` + `Retry-After`；
+  计数在 Redis，Redis 不可用时 **fail-open**（宁可放过也不把所有人锁在门外）。
 
 | 权限 | owner | admin | member | viewer |
 |---|---|---|---|---|

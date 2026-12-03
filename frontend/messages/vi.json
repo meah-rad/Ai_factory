@@ -5,11 +5,12 @@
     "apiDocs": "Tài liệu API",
     "health": "Kiểm tra tình trạng",
     "signIn": "Đăng nhập",
+    "signUp": "Đăng ký",
     "language": "Ngôn ngữ",
     "switchLanguage": "Đổi ngôn ngữ"
   },
   "home": {
-    "badge": "Hoàn thành Ngày 2 · đã có khung đa ngôn ngữ",
+    "badge": "Hoàn thành Ngày 3 · tài khoản và đội nhóm đã hoạt động",
     "heroLine1": "Biến yêu cầu thành",
     "heroLine2": "phần mềm có thể triển khai",
     "heroSubtitle": "Lập trình viên không còn phải viết mã bằng tay: bạn mô tả nhu cầu, nền tảng soạn PRD, chia nhỏ công việc, điều phối nhiều agent, chạy kiểm thử, tự sửa lỗi, đóng gói image và phát hành thành ứng dụng độc lập. Đội ngũ chỉ cần nêu yêu cầu, đặt quy tắc và nghiệm thu kết quả.",
@@ -37,8 +38,9 @@
       "title": "Những gì đã hoàn thành",
       "badge": "xong",
       "items": [
-        "Kiến trúc và quy ước API đã chốt: 11 mô-đun (M01–M11), 39 mã lỗi, quy tắc phân trang con trỏ và SSE",
+        "Kiến trúc và quy ước API đã chốt: 11 mô-đun (M01–M11), 46 mã lỗi, quy tắc phân trang con trỏ và SSE",
         "Sổ đăng ký ngôn ngữ kèm ánh xạ trường: thêm một ngôn ngữ chỉ là thêm một dòng dữ liệu và một tệp từ điển, không sửa mã",
+        "Tài khoản và đội nhóm: JWT access kèm refresh token luân chuyển có phát hiện tái sử dụng, bốn vai trò, truy cập chéo đội luôn 404",
         "Bộ bốn dịch vụ Docker: PostgreSQL 16 / Redis 7 / FastAPI / Next.js, tất cả đều có health check",
         "Một khuôn lỗi thống nhất kèm request_id trên mọi phản hồi; giao diện lấy bản dịch theo mã lỗi, máy chủ không trả về văn bản đã bản địa hóa",
         "Migration cơ sở dữ liệu tự động áp dụng khi container khởi động, được quản lý phiên bản bằng Alembic và chỉ tiến về phía trước",
@@ -46,17 +48,17 @@
       ]
     },
     "next": {
-      "title": "Kế hoạch Ngày 3: người dùng và đội nhóm",
+      "title": "Kế hoạch Ngày 4: trung tâm dự án",
       "badge": "chưa bắt đầu",
       "items": [
-        "Đăng ký và đăng nhập, JWT access token kèm luân chuyển refresh token",
-        "Tạo đội nhóm, mời thành viên và bốn vai trò (owner / admin / member / viewer)",
-        "Quyết định phân quyền RBAC chỉ nằm ở M01; các mô-đun khác gọi can()",
-        "Cô lập dữ liệu đội nhóm: truy cập chéo đội luôn trả 404, không để lộ sự tồn tại"
+        "Tạo, liệt kê và xem chi tiết dự án cùng cấu hình công nghệ",
+        "Mô tả yêu cầu, địa chỉ Git và nhánh mặc định cho từng dự án",
+        "Máy trạng thái dự án: nháp / đang phát triển / đã phát hành, nối với M08",
+        "Quyền dự án kế thừa vai trò đội nhóm; truy cập chéo đội vẫn trả 404"
       ]
     },
     "footer": {
-      "phase": "Kế hoạch 30 ngày · Giai đoạn 1 (2/5)",
+      "phase": "Kế hoạch 30 ngày · Giai đoạn 1 (3/5)",
       "docs": "ARCHITECTURE / MODULES / API_CONVENTIONS"
     }
   },
@@ -70,9 +72,34 @@
     "submit": "Đăng nhập",
     "submitting": "Đang đăng nhập…",
     "backHome": "Về trang chủ",
-    "servicePending": "API xác thực sẽ được nối vào Ngày 3 — gửi biểu mẫu hiện trả về NOT_FOUND.",
-    "success": "Đăng nhập thành công.",
+    "noAccount": "Chưa có tài khoản?",
+    "createAccount": "Tạo tài khoản",
     "errorTitle": "Đăng nhập thất bại"
+  },
+  "auth": {
+    "registerTitle": "Tạo tài khoản",
+    "registerSubtitle": "Sau khi có tài khoản, bạn có thể tạo đội nhóm và mời thành viên.",
+    "displayName": "Tên",
+    "displayNamePlaceholder": "Đồng đội nên gọi bạn là gì",
+    "accountLanguage": "Ngôn ngữ tài khoản",
+    "email": "Email",
+    "emailPlaceholder": "you@example.com",
+    "password": "Mật khẩu",
+    "passwordPlaceholder": "Ít nhất 8 ký tự",
+    "registerSubmit": "Tạo tài khoản",
+    "registerSubmitting": "Đang tạo…",
+    "haveAccount": "Đã có tài khoản?",
+    "goSignIn": "Đăng nhập",
+    "registerFooter": "Chính sách mật khẩu: từ 8 ký tự; 10 lần sai liên tiếp sẽ khóa đăng nhập 15 phút"
+  },
+  "account": {
+    "signIn": "Đăng nhập",
+    "signUp": "Đăng ký",
+    "team": "Đội nhóm hiện tại",
+    "teamNamePlaceholder": "Tên đội nhóm",
+    "createTeam": "Tạo đội",
+    "signedInAs": "Đang đăng nhập",
+    "signOut": "Đăng xuất"
   },
   "errors": {
     "NOT_FOUND": "Không tìm thấy endpoint hoặc tài nguyên",
@@ -83,6 +110,13 @@
     "INTERNAL_ERROR": "Máy chủ gặp lỗi, vui lòng thử lại sau",
     "DEPENDENCY_UNAVAILABLE": "Dịch vụ phụ thuộc tạm thời không khả dụng",
     "LOCALE_UNSUPPORTED": "Ngôn ngữ này chưa được bật",
+    "AUTH_INVALID_CREDENTIALS": "Email hoặc mật khẩu không đúng",
+    "AUTH_TOKEN_EXPIRED": "Phiên đã hết hạn, vui lòng đăng nhập lại",
+    "AUTH_REFRESH_REVOKED": "Phiên không còn hiệu lực, vui lòng đăng nhập lại",
+    "AUTH_EMAIL_TAKEN": "Email này đã được đăng ký",
+    "RATE_LIMITED": "Bạn thử quá nhiều lần, vui lòng đợi rồi thử lại",
+    "TEAM_MEMBER_EXISTS": "Người này đã là thành viên đội",
+    "TEAM_ROLE_INSUFFICIENT": "Vai trò của bạn không thể thực hiện thao tác này",
     "NETWORK_ERROR": "Lỗi mạng: không kết nối được máy chủ",
     "UNKNOWN": "Đã xảy ra lỗi không xác định"
   }

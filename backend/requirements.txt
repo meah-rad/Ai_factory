@@ -6,3 +6,7 @@ sqlalchemy[asyncio]~=2.0.36
 asyncpg~=0.30.0
 alembic~=1.14.0
 redis~=5.2.1
+# JWT：不自己手搓 HS256（alg 混淆、exp 校验这类坑不值得重写）
+pyjwt~=2.10.1
+# 分层契约检查（backend/.importlinter），进镜像是因为自检要能在容器里跑
+import-linter~=2.1

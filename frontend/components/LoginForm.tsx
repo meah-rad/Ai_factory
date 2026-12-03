@@ -3,22 +3,29 @@
 import { useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
-import { ApiError, apiFetch } from "@/lib/api";
-import { Link } from "@/lib/navigation";
+import { ApiError, apiRequest } from "@/lib/api";
+import { writeSession, type TokenPairLike } from "@/lib/session";
+import { Link, useRouter } from "@/lib/navigation";
 
-type Phase = "idle" | "submitting" | "success" | "error";
+type Phase = "idle" | "submitting" | "error";
+
+/** 后端 AuthOut：user + tokens */
+interface AuthOut {
+  user: { id: string; email: string; display_name: string; locale: string };
+  tokens: TokenPairLike;
+}
 
 /**
  * 登录表单。
  *
- * 这里演示 V1.0 的**错误本地化约定**：后端只返回错误码（`LOCALE_UNSUPPORTED` 等），
- * 前端用 `errors.<CODE>` 从词典取文案，取不到就退到 `errors.UNKNOWN`。
- * 后端因此完全不需要知道界面语言，也不用为每种语言拼一句话。
+ * 错误本地化约定：后端只返回错误码（`AUTH_INVALID_CREDENTIALS` 等），前端用
+ * `errors.<CODE>` 从词典取文案，取不到退到 `errors.UNKNOWN`。后端因此完全不需要知道界面语言。
  */
 export function LoginForm() {
   const t = useTranslations("login");
   const tErrors = useTranslations("errors");
   const locale = useLocale();
+  const router = useRouter();
 
   const [phase, setPhase] = useState<Phase>("idle");
   const [errorCode, setErrorCode] = useState<string | null>(null);
@@ -34,7 +41,7 @@ export function LoginForm() {
     setErrorCode(null);
 
     try {
-      await apiFetch("/auth/login", {
+      const result = await apiRequest<AuthOut>("/auth/login", {
         method: "POST",
         headers: { "X-Locale": locale },
         body: JSON.stringify({
@@ -42,13 +49,11 @@ export function LoginForm() {
           password: String(form.get("password") ?? ""),
         }),
       });
-      setPhase("success");
+      writeSession(result.tokens);
+      router.replace("/");
+      router.refresh();
     } catch (error) {
-      if (error instanceof ApiError) {
-        setErrorCode(error.code);
-      } else {
-        setErrorCode("NETWORK_ERROR");
-      }
+      setErrorCode(error instanceof ApiError ? error.code : "NETWORK_ERROR");
       setPhase("error");
     }
   }
@@ -94,15 +99,7 @@ export function LoginForm() {
           className="rounded-md bg-rose-500/10 px-3 py-2 text-xs leading-relaxed text-rose-300"
         >
           {localize(errorCode)}
-          <span className="ml-2 font-mono text-[10px] text-rose-400/70">
-            {errorCode}
-          </span>
-        </p>
-      )}
-
-      {phase === "success" && (
-        <p className="rounded-md bg-emerald-400/10 px-3 py-2 text-xs text-emerald-300">
-          {t("success")}
+          <span className="ml-2 font-mono text-[10px] text-rose-400/70">{errorCode}</span>
         </p>
       )}
 
@@ -114,8 +111,11 @@ export function LoginForm() {
         {busy ? t("submitting") : t("submit")}
       </button>
 
-      <p className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-        {t("servicePending")}
+      <p className="text-center text-xs text-muted-foreground">
+        {t("noAccount")}{" "}
+        <Link href="/register" className="text-primary transition-opacity hover:opacity-80">
+          {t("createAccount")}
+        </Link>
       </p>
 
       <Link

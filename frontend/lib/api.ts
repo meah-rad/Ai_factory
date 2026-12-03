@@ -6,6 +6,14 @@
  * - 浏览器组件：用相对路径 /api/v1（经 Next rewrite 或 Traefik 同源代理，无 CORS）
  */
 
+import {
+  clearSession,
+  readSession,
+  readTeamId,
+  writeSession,
+  type TokenPairLike,
+} from "@/lib/session";
+
 export type DependencyStatus = "ok" | "failed";
 
 export interface HealthResponse {
@@ -60,21 +68,88 @@ export async function getHealth(): Promise<HealthResponse | null> {
 }
 
 /**
- * 浏览器侧通用请求（Day 3 接 JWT 后在此注入 Authorization 与 401 自动刷新）。
+ * 浏览器侧通用请求（匿名或带令牌）。
+ *
+ * `auth: true` 时会附带 `Authorization` 与 `X-Team-Id`，并在收到 401 时**只重试一次**：
+ * 用 refresh token 换新的一对令牌后重放原请求。刷新失败则清空会话并抛 UNAUTHENTICATED，
+ * 由调用方决定跳登录页还是就地提示。
+ *
  * 服务端组件不要调用本函数 —— 相对路径在 Node 环境无法解析。
  */
-export async function apiFetch<T>(
+export async function apiRequest<T>(
   path: string,
   init: RequestInit = {},
+  options: { auth?: boolean } = {},
 ): Promise<T> {
-  const res = await fetch(`${API_BASE_PATH}${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(init.headers ?? {}),
-    },
-  });
+  const auth = options.auth ?? false;
+  let refreshed = false;
 
+  for (;;) {
+    const session = auth ? readSession() : null;
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      ...((init.headers as Record<string, string> | undefined) ?? {}),
+    };
+
+    if (session) headers.Authorization = `Bearer ${session.accessToken}`;
+    if (auth) {
+      const teamId = readTeamId();
+      if (teamId) headers["X-Team-Id"] = teamId;
+    }
+
+    const res = await fetch(`${API_BASE_PATH}${path}`, {
+      ...init,
+      headers,
+      cache: "no-store",
+    });
+
+    if (res.status === 401 && auth && session && !refreshed) {
+      refreshed = true;
+      if (await refreshSession()) continue;
+    }
+
+    return parseResponse<T>(res);
+  }
+}
+
+/** 用 refresh token 换新令牌；同一时刻只发一次（并发 401 会共享同一个 Promise）。 */
+let inFlightRefresh: Promise<boolean> | null = null;
+
+export async function refreshSession(): Promise<boolean> {
+  const session = readSession();
+  if (!session) return false;
+  if (inFlightRefresh) return inFlightRefresh;
+
+  const task = (async () => {
+    try {
+      const res = await fetch(`${API_BASE_PATH}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: session.refreshToken }),
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        clearSession();
+        return false;
+      }
+      const pair = (await res.json()) as TokenPairLike;
+      writeSession(pair);
+      return true;
+    } catch {
+      // 网络失败不清会话：离线重连后仍可继续用刷新令牌
+      return false;
+    }
+  })();
+
+  inFlightRefresh = task;
+  try {
+    return await task;
+  } finally {
+    inFlightRefresh = null;
+  }
+}
+
+async function parseResponse<T>(res: Response): Promise<T> {
   if (res.status === 204) return undefined as T;
 
   const body = await res.json().catch(() => null);

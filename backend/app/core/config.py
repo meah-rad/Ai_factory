@@ -39,6 +39,15 @@ class Settings(BaseSettings):
     # ---------------------------- 安全 ----------------------------
     secret_key: str = Field(min_length=32, description="JWT 签名与字段加密根密钥")
 
+    # 会话（API_CONVENTIONS.md §9）：access 短命 + refresh 轮换。
+    # access 只放内存不落库，refresh 落库摘要以便撤销，两者都不进 URL。
+    access_token_ttl_minutes: int = Field(default=15, ge=1, le=240)
+    refresh_token_ttl_days: int = Field(default=7, ge=1, le=90)
+    password_min_length: int = Field(default=8, ge=8, le=128)
+    # 登录失败限流（API_CONVENTIONS.md §12）：同一 IP+邮箱 连续失败达阈值后锁定
+    login_max_failures: int = Field(default=10, ge=3, le=100)
+    login_lock_minutes: int = Field(default=15, ge=1, le=1440)
+
     # ---------------------------- 依赖服务 ----------------------------
     database_url: str
     redis_url: str = "redis://redis:6379/0"

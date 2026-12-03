@@ -65,6 +65,7 @@
 | ADR-14 | 时区 | **全部存 UTC（`timestamptz`）**，出参 ISO8601 带 `Z`，前端本地化 | 杜绝"差 8 小时"类 bug |
 | ADR-15 | 多语言 | **语言注册表（`m01_locales`）+ 字段映射（`*_i18n jsonb`）**，`/zh\|/en\|/vi` 路径前缀；后端只返回错误码 | 加语言 = 插一行 + 一份词典，零代码；见 `docs/architecture/ADR-015-i18n-multilingual.md` |
 | ADR-16 | 应用使用分析 | **新增 M11**：Traefik access log 零侵入采集 + 日聚合 + 透明潜力评分 | 见 `docs/architecture/ADR-016-app-usage-analytics.md` |
+| ADR-17 | 会话与认证 | **access 15min（HS256，不含 roles）+ refresh 7d 一次性轮换（存 sha256）+ family 复用检测**；RBAC 收口 `core/rbac.py`，团队隔离落仓储层 | 短 access 限暴露窗口；令牌里不带角色避免降级后 15 分钟越权；见 `docs/architecture/ADR-017-auth-session.md` |
 
 > ADR-15 与 ADR-16 是 Day 1 结束时由需求方追加的范围，两条都改变了「V1.0 不做」清单，
 > 因此以独立 ADR 文件记录背景、选项与代价，而不是直接改结论。
@@ -304,7 +305,7 @@ Day 27 落地：`pg_dump` 每日全量 + WAL 归档可选。备份脚本放 `dep
 | 版本 | 需要在 V1.0 预留的接口 | 预留方式 |
 |---|---|---|
 | V1.1 多 Agent 深度协作 | Agent 接口里的 `tools` / `handoff` | Adapter 已抽象，加 tool 不改协议 |
-| V1.1 增加语言（日/泰…） | 语言清单 + 消息目录 | `frontend/lib/i18n/config.ts` 单点登记，加一份 `messages/<locale>.json` 即可（ADR-015） |
+| V1.1 增加语言（日/泰…） | 语言清单（`m01_locales`）+ 消息目录 | 后台插一行 → `scripts/sync-locales.ps1` 生成 `frontend/config/locales.json` → 补一份 `messages/<locale>.json`，零代码（ADR-015） |
 | V1.2 Skill 资产库 | Skill 文件规范 + 版本表 | `m05_skill_versions` 已按不可变版本设计 |
 | V2.0 多环境 | 部署配置的 `environment` 字段 | `m08_deployments.environment` 先固定 `prod` |
 | V3.0 自主运营 | 使用量/评分/成本作为决策输入 | M11 的日聚合与 scorecard 已按「可解释」设计（ADR-016），评分只建议不执行 |

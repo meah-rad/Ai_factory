@@ -37,9 +37,9 @@ M11 是纯消费方：只读 M02/M08/M09 的 service，**任何模块都不得�
 | 表 | 关键列 | 说明 |
 |---|---|---|
 | `m01_users` | `id, email(uniq), password_hash, display_name, locale, is_active, last_login_at` | 账号；`locale` 必须存在于 `m01_locales` 且启用（ADR-015） |
-| `m01_teams` | `id, name, slug(uniq), owner_id, plan, default_locale` | 团队 = 租户边界；`default_locale` 覆盖平台默认 |
-| `m01_team_members` | `team_id, user_id, role, invited_by, joined_at` | 成员与角色（PK: team_id+user_id） |
-| `m01_refresh_tokens` | `id, user_id, token_hash, expires_at, revoked_at, user_agent` | 刷新令牌轮换 |
+| `m01_teams` | `id, name, slug(uniq), created_by, default_locale, is_active` | 团队 = 租户边界；`default_locale` 覆盖平台默认。计费字段（`plan`）留到 M06 计费需求出现时再加 |
+| `m01_team_members` | `team_id, user_id, role(default 'member'), joined_at` | 成员与角色（PK: team_id+user_id） |
+| `m01_refresh_tokens` | `id, user_id, family_id, token_hash(uniq), expires_at, revoked_at, replaced_by, user_agent` | 刷新令牌：**存 sha256 不存明文**；同族轮换 + 复用检测（ADR-017） |
 | `m01_locales` | `code(BCP-47, PK), native_name, english_name, direction, fallback_code, is_active, sort_order` | **语言注册表**：支持哪些语言由数据决定，代码不写死（ADR-015） |
 | `m01_platform_settings` | `key(PK), value(jsonb)` | 平台设置，含 `default_locale` |
 
@@ -48,20 +48,30 @@ M11 是纯消费方：只读 M02/M08/M09 的 service，**任何模块都不得�
 **对外 service 接口**（其他模块唯一可用入口）
 
 ```python
-# 鉴权
-async def authenticate(email: str, password: str) -> AuthResult
-async def issue_tokens(user_id: UUID) -> TokenPair
-async def resolve_principal(access_token: str) -> Principal   # 含 user_id, team_ids, roles
+# 鉴权（ADR-017）
+async def register_user(session, *, email, password, display_name, locale) -> AuthResult
+async def login_user(session, *, email, password, ip) -> AuthResult          # 失败计数在 Redis
+async def refresh_tokens(session, *, refresh_token) -> AuthTokens            # 轮换，旧令牌立即失效
+async def logout(session, *, refresh_token) -> None                          # 撤销整条 family
+async def load_user_for_token(session, user_id) -> User
+async def load_me(session, *, user_id) -> tuple[User, list[tuple[Team, Role]]]
 
-# 租户校验（其他模块进 service 前必须调用）
-async def assert_member(team_id: UUID, user_id: UUID, need: Role) -> None
-async def list_team_ids(user_id: UUID) -> list[UUID]
+# 团队与成员
+async def create_team(session, principal, *, name, default_locale) -> Team
+async def list_teams(session, principal) -> list[tuple[Team, Role]]
+async def add_member(session, principal, *, team_id, email, role) -> MemberRow
+async def change_role(session, principal, *, team_id, user_id, role) -> MemberRow
+async def remove_member(session, principal, *, team_id, user_id) -> None
+
+# 租户校验与权限（其他模块进 service 前必须调用）
+def require_permission(principal, permission: str, *, team_id=None, scope="detail") -> Membership
+def can(role: Role, permission: str, *, scope="detail") -> bool
 
 # 语言（字段映射的唯一实现处，其他模块不得自己解析 *_i18n）
 async def list_locales(active_only: bool = True) -> list[LocaleInfo]
 async def assert_locale(code: str) -> str                     # 非法/未启用 → LOCALE_UNSUPPORTED
-async def resolve_locale(requested: str | None, team_id: UUID, user_id: UUID | None) -> str
-async def translate(mapping: dict[str, str], locale: str) -> str   # 回退链 + [missing:key]
+async def resolve_locale(requested, *, team_id=None, user_id=None) -> str
+async def translate(mapping: Mapping[str, str], locale: str, *, key=None) -> str   # 回退链 + [missing:key]
 ```
 
 **语言数据规则**
@@ -73,7 +83,13 @@ async def translate(mapping: dict[str, str], locale: str) -> str   # 回退链 +
   只允许 M01 实现这一套逻辑，避免各模块各写一份 fallback。
 
 **权限字符串**：`<resource>:<action>`，例：`project:read`、`project:write`、`deploy:execute`、
-`model:admin`、`skill:write`。判定函数只在 M01，其他模块调用 `can(principal, "project:write")`。
+`model:admin`、`skill:write`。判定函数只在 M01（实现落在 `backend/app/core/rbac.py` + `roles.py`），
+其他模块调用 `require_permission(principal, "project:write")`。
+
+矩阵（8 项，见 `API_CONVENTIONS.md` §9）：`project:read` 全员；`project:write` owner/admin/member；
+`deploy:execute`、`model:admin`、`analytics:export`、`team:manage` 仅 owner/admin；
+`skill:write`、`analytics:read` 含 member；`analytics:read` 对 viewer 只给 summary。
+**非成员一律 404**（`NotFound`），成员但权限不足才 403。
 
 **验收**：两个团队的数据互不可见（跨团队访问返回 404 而非 403，避免泄露存在性）。
 

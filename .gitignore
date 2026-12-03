@@ -44,3 +44,6 @@ deploy/traefik/logs/*.log.*
 !.vscode/extensions.json
 .DS_Store
 Thumbs.db
+
+# 本机临时脚本
+.tmp-*

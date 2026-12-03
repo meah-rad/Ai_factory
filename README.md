@@ -15,7 +15,7 @@
 
 | 阶段 | 天 | 内容 | 状态 |
 |---|---|---|---|
-| Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | 🟡 进行中（Day 1 完成） |
+| Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | 🟡 进行中（Day 1–3 完成） |
 | Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具） | ⬜ 未开始 |
 | Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | ⬜ 未开始 |
 | Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ⬜ 未开始 |
@@ -62,7 +62,36 @@ docker compose ps
 ```bash
 curl -s http://localhost:8000/health | jq
 # {"status":"ok","checks":{"database":"ok","redis":"ok"},"version":"0.1.0"}
+
+# 一键自检（8 步：配置 / 容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 ```
+
+### 已经可用的接口（Day 3）
+
+```bash
+# 注册（首次启动没有任何账号，先注册一个 owner）
+curl -s -X POST http://localhost:8000/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"a@example.com","password":"Str0ng-Pass-123","display_name":"Alice","locale":"zh-CN"}'
+
+# 登录 → 拿 access_token / refresh_token
+curl -s -X POST http://localhost:8000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"a@example.com","password":"Str0ng-Pass-123"}'
+
+# 建团队（Bearer 换成上一步的 access_token）
+curl -s -X POST http://localhost:8000/api/v1/teams \
+  -H "Authorization: Bearer <access_token>" -H "Content-Type: application/json" \
+  -d '{"name":"Acme","default_locale":"en"}'
+
+# 我是谁 + 我的团队（前端团队切换器的数据源）
+curl -s http://localhost:8000/api/v1/auth/me -H "Authorization: Bearer <access_token>"
+```
+
+鉴权约定：access 15 分钟失效后用 `POST /api/v1/auth/refresh`（body `{"refresh_token":"..."}`）换新的一对；
+refresh 是**一次性**的，旧的重放会让整条会话链失效。详见 [API_CONVENTIONS.md](API_CONVENTIONS.md) §9 与
+[ADR-017](docs/architecture/ADR-017-auth-session.md)。
 
 ### 停止 / 清理
 
@@ -142,6 +171,14 @@ docker compose exec postgres psql -U aif -d aifactory
 
 # 数据库迁移（Day 2 起）
 docker compose exec backend alembic upgrade head
+docker compose exec backend alembic current      # 当前版本
+docker compose exec backend alembic check        # 模型与库是否有漂移
+
+# 后端分层契约（core 不依赖业务模块 / M01 五层 / api 不直连 repo）
+docker compose exec backend lint-imports
+
+# 单独跑认证与权限自检
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-auth.ps1
 
 # 本地（不走 Docker）跑后端
 cd backend && python -m venv .venv && .venv/Scripts/activate

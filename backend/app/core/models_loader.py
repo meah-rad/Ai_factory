@@ -14,3 +14,6 @@ from __future__ import annotations
 def import_all_models() -> None:
     # noqa 注释：import 本身就是为了副作用
     from app.modules.m01_users.models import locale  # noqa: F401
+    from app.modules.m01_users.models import team  # noqa: F401
+    from app.modules.m01_users.models import token  # noqa: F401
+    from app.modules.m01_users.models import user  # noqa: F401

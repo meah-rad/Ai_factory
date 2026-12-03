@@ -99,13 +99,66 @@ class DependencyUnavailable(AppError):
     default_message = "依赖服务不可用"
 
 
+# ------------------------------ M01 认证与团队 ------------------------------
+# 与 API_CONVENTIONS.md §8 一一对应；新增码必须同时登记到那张表和三份词典。
+
+
+class AuthInvalidCredentials(AppError):
+    code = "AUTH_INVALID_CREDENTIALS"
+    status_code = 401
+    default_message = "邮箱或密码不正确"
+
+
+class AuthTokenExpired(AppError):
+    code = "AUTH_TOKEN_EXPIRED"
+    status_code = 401
+    default_message = "登录已过期，请重新登录"
+
+
+class AuthRefreshRevoked(AppError):
+    code = "AUTH_REFRESH_REVOKED"
+    status_code = 401
+    default_message = "会话已失效，请重新登录"
+
+
+class AuthEmailTaken(AppError):
+    code = "AUTH_EMAIL_TAKEN"
+    status_code = 409
+    default_message = "该邮箱已注册"
+
+
+class AuthRateLimited(AppError):
+    """登录失败次数超限。details 带 retry_after_seconds，并在响应头回带 Retry-After。"""
+
+    code = "RATE_LIMITED"
+    status_code = 429
+    default_message = "尝试过于频繁，请稍后再试"
+
+
+class TeamMemberExists(AppError):
+    code = "TEAM_MEMBER_EXISTS"
+    status_code = 409
+    default_message = "该用户已是团队成员"
+
+
+class TeamRoleInsufficient(AppError):
+    code = "TEAM_ROLE_INSUFFICIENT"
+    status_code = 403
+    default_message = "当前角色无权执行该操作"
+
+
 # ------------------------------ 装配 ------------------------------
 
 _ENVELOPE_KEYS = ("code", "message", "details", "request_id")
 
 
 def _envelope(
-    *, code: str, message: str, status_code: int, details: dict[str, Any] | None = None
+    *,
+    code: str,
+    message: str,
+    status_code: int,
+    details: dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
 ) -> JSONResponse:
     return JSONResponse(
         status_code=status_code,
@@ -117,7 +170,16 @@ def _envelope(
                 "request_id": request_id_ctx.get(),
             }
         },
+        headers=headers,
     )
+
+
+def _headers_for(exc: AppError) -> dict[str, str] | None:
+    """把 details 里客户端需要的协议头带出来（目前只有 429 的 Retry-After）。"""
+    retry_after = exc.details.get("retry_after_seconds")
+    if exc.status_code == 429 and isinstance(retry_after, int) and retry_after > 0:
+        return {"Retry-After": str(retry_after)}
+    return None
 
 
 _HTTP_STATUS_TO_CODE = {
@@ -150,6 +212,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             message=exc.message,
             status_code=exc.status_code,
             details=exc.details,
+            headers=_headers_for(exc),
         )
 
     @app.exception_handler(RequestValidationError)

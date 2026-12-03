@@ -68,15 +68,25 @@ Day 24 的「开发过程可视化」**不删除**，与运营看板并列交付
 同一页面在 `/zh-CN`、`/en`、`/vi` 三语下均无缺 key（切换器可切，`/` 307 到默认语言）；
 `GET /api/v1/i18n/locales` 返回注册表内容；`scripts/check.ps1` 6 步全绿。
 
-### Day 3 — 用户与团队管理 ⬜
+### Day 3 — 用户与团队管理 ✅
 
-- [ ] M01 全部表 + 迁移（users / teams / team_members / refresh_tokens）
-- [ ] 注册、登录、刷新、登出；JWT + refresh 轮换
-- [ ] 团队创建、成员邀请、角色变更
-- [ ] RBAC 权限矩阵 + `can()` 判定；仓储层租户注入
-- [ ] 前端登录页、团队切换
+- [x] M01 全部表 + 迁移 `0002`（users / teams / team_members / refresh_tokens），`alembic check` 无漂移
+- [x] 注册、登录、刷新、登出；JWT（HS256 15min）+ refresh 7 天**一次性轮换**，旧令牌重放 → 整条 family 撤销
+- [x] 团队创建、成员添加、角色变更、移除；最后一名 owner 不可降级/移出；admin 只能管 member/viewer
+- [x] RBAC 权限矩阵 8 项 + `require_permission()`；非成员 404、权限不足 403（`AUTH_EMAIL_TAKEN`、`RATE_LIMITED` 已登记 §8）
+- [x] 团队隔离落仓储层（`team_id` 只在 service 通过 `principal.membership()` 取得）
+- [x] 登录限流：Redis 计数，15 分钟窗口 10 次失败 → 429 + `Retry-After`，Redis 故障 fail-open
+- [x] 前端：登录/注册页接真接口、`lib/session.ts`（localStorage）、`lib/api.ts` 401 单飞刷新重试、团队切换器
+- [x] **`import-linter` 契约**（Day 2 顺延项补齐）：3 条契约 3 kept / 0 broken，`api → repo` 直连被拦
+- [x] `scripts/check-auth.ps1`（13 组断言）+ `scripts/check.ps1` 扩到 **8 步**
+- [x] 三语词典扩到 95 key（新增 `auth` / `account` 与 7 个认证错误码文案）
 
-**验收**：两个团队的数据互不可见（跨团队访问返回 404）。
+**验收**：两个团队的数据互不可见（跨团队访问返回 404）；`scripts/check.ps1` 8 步全绿；
+错误码语义见 `API_CONVENTIONS.md` §9.0，设计取舍见 `ADR-017`。
+
+> 未做（不阻塞 Day 3 验收）：**shadcn/ui 仍未引入** —— 登录/注册/团队切换都是手写 Tailwind，
+> 视觉统一且体积更小；等 Day 4 出现表格与项目表单时再评估，避免为了「用了组件库」而引 200KB 依赖。
+
 
 ### Day 4 — 项目管理中心 ⬜
 

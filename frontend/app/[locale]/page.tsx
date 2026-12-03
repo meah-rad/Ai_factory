@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 
+import { AccountMenu } from "@/components/AccountMenu";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { getHealth } from "@/lib/api";
 import { Link } from "@/lib/navigation";
@@ -95,12 +96,7 @@ export default async function HomePage() {
           <span className="rounded-full border border-border px-2.5 py-1 font-mono text-muted-foreground">
             {health?.environment ?? "unknown"}
           </span>
-          <Link
-            href="/login"
-            className="rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-primary transition-colors hover:bg-primary/20"
-          >
-            {tCommon("signIn")}
-          </Link>
+          <AccountMenu />
           <LocaleSwitcher />
         </div>
       </header>

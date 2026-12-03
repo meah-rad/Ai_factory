@@ -1,0 +1,43 @@
+[importlinter]
+root_package = app
+include_external_packages = False
+exclude_type_checking_imports = True
+
+; ---------------------------------------------------------------------------
+; 为什么要这几条契约
+;
+; 模块化单体的最大风险是「半年后所有人都 import 所有人」。这里把 Day 3 已经成型的
+; 分层固化成 CI 会跑的规则：一旦有人从 repo 反向 import service，或者让 core 去
+; import 业务模块，`lint-imports` 直接失败。新增模块时照着复制一段即可。
+; ---------------------------------------------------------------------------
+
+[importlinter:contract:core-is-independent]
+name = app.core 不得依赖任何业务模块
+type = forbidden
+source_modules =
+    app.core
+forbidden_modules =
+    app.modules
+; 例外：models_loader 是 Alembic 的元数据收集点，必须 import 各模块 models
+ignore_imports =
+    app.core.models_loader -> app.modules.m01_users.models.*
+
+[importlinter:contract:m01-layers]
+name = M01 内部分层：api → service → repo → schemas → models
+type = layers
+layers =
+    app.modules.m01_users.api
+    app.modules.m01_users.service
+    app.modules.m01_users.repo
+    app.modules.m01_users.schemas
+    app.modules.m01_users.models
+
+[importlinter:contract:api-layer-thin]
+name = HTTP 层不得直接访问仓储层
+type = forbidden
+source_modules =
+    app.modules.m01_users.api
+forbidden_modules =
+    app.modules.m01_users.repo
+; 只禁直接 import：api → deps → repo 属于依赖注入的装配点，不算 HTTP 层越界
+allow_indirect_imports = True

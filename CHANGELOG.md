@@ -71,6 +71,37 @@
   （`[\u00C2-\u00F4][\u0080-\u00BF]`），避免同类问题再次静默通过。
 - `frontend/Dockerfile` 改用 `npm ci` + 已提交的 `package-lock.json`（依赖可复现）。
 
+### Added — Day 3（用户与团队）
+
+- **M01 数据模型**：`m01_users`（email 唯一 + 格式检查、`locale` 外键到注册表）、`m01_teams`
+  （slug 唯一 + 正则）、`m01_team_members`（复合主键 + `role_valid` 检查 + 反向索引）、
+  `m01_refresh_tokens`（`family_id`、`token_hash` 存 sha256、`replaced_by`），迁移
+  `0002_create_m01_users_teams`；`alembic check` 确认无漂移。
+- **认证**：`POST /auth/register|login|refresh|logout` + `GET /auth/me`；PBKDF2-HMAC-SHA256 600k 轮、
+  access JWT 15min（claims 不含 roles）、refresh 7 天一次性轮换 + **family 复用检测**；
+  登录失败 10 次 / 15 分钟 → 429 + `Retry-After`（Redis 计数，故障 fail-open）。
+- **团队**：`GET/POST /teams`、`GET/PATCH /teams/{id}`、成员列表/添加/改角色/移除；
+  最后一名 owner 不可降级或移出，admin 只能管理 member/viewer，未注册邮箱给出 `MEMBER_NOT_REGISTERED` 提示。
+- **RBAC**：`app/core/rbac.py`（8 权限 × 4 角色矩阵 + `require_permission` + `scope=summary/detail`），
+  角色类型抽到 `app/core/roles.py` 解循环 import；**非成员一律 404**。
+- **前端**：`lib/session.ts`（localStorage）、`lib/api.ts` 401 单飞刷新后重试一次、注册页、
+  真实登录表单、`AccountMenu`（团队切换 / 内联建团队 / 退出）；三语词典扩到 **95 key**。
+- `scripts/check-auth.ps1`：13 组断言覆盖注册/登录/轮换/复用检测/团队隔离/RBAC/限流；接入
+  `scripts/check.ps1` 第 8 步。
+- `backend/.importlinter`：3 条分层契约（core 不依赖业务模块、M01 五层、api 不得直接 import repo），
+  接入自检第 7 步（Day 2 顺延项补齐）。
+- `docs/architecture/ADR-017-auth-session.md`（会话与认证决策与被否方案）。
+- `docs/screenshots/day3-zh-home.png`、`day3-zh-register.png`、`day3-vi-login.png`。
+
+### Fixed — Day 3
+
+- **refresh 复用检测之前形同虚设**：撤销 family 与 `raise` 写在同一个 `transaction()` 里，
+  异常触发回滚把撤销一起抹掉（实测被复用的令牌同族仍返回 200）。改为先提交撤销、出事务再抛 401。
+- `MemberRow` 从 repo 移到 `schemas/team.py`、`/auth/me` 装配下沉到 `auth_service.load_me()`，
+  使 `api -/-> repo` 契约成立（否则只能写 `allow_indirect_imports` 掩盖问题）。
+- 循环 import（`principal` ↔ `rbac`）导致 `ImportError: cannot import name 'Membership' from
+  partially initialized module 'app.core.principal'`。
+
 ## [0.1.0] - 2026-12-02 — Day 1：项目初始化与架构冻结
 
 ### Added
