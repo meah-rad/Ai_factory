@@ -57,6 +57,19 @@ class Settings(BaseSettings):
     # ---------------------------- 工作区 ----------------------------
     workspace_root: Path = Path("/workspaces")
 
+    # ---------------------------- 沙箱（Day 5 / ADR-019）--------------------------
+    # 命令执行只在 sandbox 容器内发生；backend 只通过 HTTP 委派，绝不本地 spawn。
+    sandbox_url: str = "http://sandbox:8100"
+    sandbox_token: str = ""
+    # 给 httpx 的超时要比沙箱自身的上限略大，让沙箱的超时先触发（能带回部分输出）
+    sandbox_request_timeout_seconds: float = Field(default=150.0, ge=5.0, le=600.0)
+
+    # 文件接口上限：防止模型「读整个 node_modules」或「写入 100MB 文件」拖垮节点
+    workspace_max_read_bytes: int = Field(default=1_000_000, ge=1_024)
+    workspace_max_write_bytes: int = Field(default=2_000_000, ge=1_024)
+    workspace_max_tree_entries: int = Field(default=2_000, ge=10, le=50_000)
+    workspace_max_tree_depth: int = Field(default=8, ge=1, le=32)
+
     # ---------------------------- Agent 预算护栏 ----------------------------
     agent_max_steps: int = Field(default=30, ge=1, le=200)
     agent_max_tokens: int = Field(default=200_000, ge=1_000)
@@ -110,6 +123,9 @@ class Settings(BaseSettings):
             "debug": self.debug,
             "log_level": self.log_level,
             "workspace_root": str(self.workspace_root),
+            "sandbox_url": self.sandbox_url,
+            "sandbox_token_configured": bool(self.sandbox_token),
+            "workspace_max_read_bytes": self.workspace_max_read_bytes,
             "agent_max_steps": self.agent_max_steps,
             "agent_max_tokens": self.agent_max_tokens,
             "agent_timeout_seconds": self.agent_timeout_seconds,

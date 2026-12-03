@@ -67,6 +67,8 @@
 | ADR-16 | 应用使用分析 | **新增 M11**：Traefik access log 零侵入采集 + 日聚合 + 透明潜力评分 | 见 `docs/architecture/ADR-016-app-usage-analytics.md` |
 | ADR-17 | 会话与认证 | **access 15min（HS256，不含 roles）+ refresh 7d 一次性轮换（存 sha256）+ family 复用检测**；RBAC 收口 `core/rbac.py`，团队隔离落仓储层 | 短 access 限暴露窗口；令牌里不带角色避免降级后 15 分钟越权；见 `docs/architecture/ADR-017-auth-session.md` |
 | ADR-18 | 项目中心 | **需求是版本栈（只追加）+ 项目软删除（部分唯一索引）+ 显式状态机（归档只读）+ 配置 KV（`null` 删键）** | 需求是历史事实，改写会让「为什么做这个功能」无法追溯；`project_id` 是 M03/M06/M08/M11 的外键，物理删除会留下悬空引用；见 `docs/architecture/ADR-018-project-requirement-stack.md` |
+| ADR-19 | 工作区与沙箱 | **工作区路径由 `team.slug/project.slug` 推导（不落库）+ 独立 sandbox sidecar 执行白名单命令（backend 不持 docker.sock、不本地 subprocess）** | 路径可重现、改名不迁移；沙箱不可达时 503 而非降级，否则隔离形同虚设；见 `docs/architecture/ADR-019-workspace-sandbox.md` |
+| ADR-20 | 镜像来源 | **优先本地已有镜像 → Docker Hub 官方 → 华为云 SWR** | 本机镜像源（nju）对 HEAD 返回 403，拉取即失败；基线镜像固定为本地已有 tag（如 `python:3.12-slim-bookworm`），避免每次构建都依赖外网 |
 
 > ADR-15 与 ADR-16 是 Day 1 结束时由需求方追加的范围，两条都改变了「V1.0 不做」清单，
 > 因此以独立 ADR 文件记录背景、选项与代价，而不是直接改结论。

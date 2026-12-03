@@ -202,9 +202,12 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | M04 | `PROVIDER_KEY_INVALID` | 422 | 密钥校验失败 |
 | M05 | `SKILL_MANIFEST_INVALID` | 422 | SKILL.md 解析失败 |
 | M05 | `SKILL_VERSION_CONFLICT` | 409 | 版本内容被改（应新建版本） |
-| M06 | `WORKSPACE_PATH_ESCAPE` | 400 | 路径越界 |
-| M06 | `WORKSPACE_COMMAND_DENIED` | 403 | 命令不在白名单 |
-| M06 | `SANDBOX_UNAVAILABLE` | 503 | 沙箱启动失败 |
+| M06 | `WORKSPACE_PATH_ESCAPE` | 400 | 路径越界（`..`、绝对路径、符号链接逃逸） |
+| M06 | `WORKSPACE_COMMAND_DENIED` | 403 | 命令不在沙箱白名单，或被拒绝的 git 子命令/选项 |
+| M06 | `WORKSPACE_FILE_TOO_LARGE` | 413 | 超过读写上限（读 1MB / 写 2MB） |
+| M06 | `WORKSPACE_FILE_NOT_FOUND` | 404 | 工作区或文件不存在 |
+| M06 | `WORKSPACE_BINARY_FILE` | 415 | 二进制文件不能按文本读取 |
+| M06 | `SANDBOX_UNAVAILABLE` | 503 | 沙箱不可达（**不降级为本地执行**） |
 | M07 | `TEST_RUN_FAILED` | 500 | 测试执行异常 |
 | M07 | `FIX_ATTEMPTS_EXHAUSTED` | 409 | 修复次数用尽 |
 | M08 | `IMAGE_BUILD_FAILED` | 500 | 构建失败 |
@@ -273,6 +276,28 @@ Authorization: Bearer <access_token>
 - 状态机：`draft→active|archived`、`active→archived`、`archived→active`；非法流转与未知 `tech_stack` 键 → 422 `VALIDATION_FAILED`。
 - 归档项目只读：改名称/需求/配置 → 409 `PROJECT_ARCHIVED`。
 - 需求版本 `version = 当前条数 + 1`，只追加不覆盖；`raw_text` 保留用户原话（1–20000 字）。
+
+### 9.0.2 已落地的工作区接口（Day 5，ADR-019）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/v1/projects/{id}/workspace` | 201，初始化（幂等）：建目录、`git init -b main`、写 `.gitignore`、首个提交 |
+| GET | `/api/v1/projects/{id}/workspace` | `{project_id, path, initialized, branch, head}` |
+| GET | `/api/v1/projects/{id}/workspace/tree?path=` | 递归文件树（`path` 相对工作区根；忽略 `.git/node_modules/__pycache__/.venv/.next/dist`） |
+| GET | `/api/v1/projects/{id}/workspace/file?path=` | 文本内容（≤1MB；含 NUL 字节 → 415） |
+| PUT | `/api/v1/projects/{id}/workspace/file` | `{path, content, commit_message?}`；可选提交 |
+| DELETE | `/api/v1/projects/{id}/workspace/file?path=` | 204；非空目录 → 422 |
+| GET | `/api/v1/projects/{id}/workspace/git/status` | `{branch, dirty, entries:[{status, path}]}` |
+| GET | `/api/v1/projects/{id}/workspace/git/log?limit=` | 提交历史（`sha, subject, author, committed_at`），1–100 |
+| POST | `/api/v1/projects/{id}/workspace/git/commit` | `{message}`；无变更 → 422；返回 `{sha, message, files_changed}` |
+| POST | `/api/v1/projects/{id}/workspace/exec` | 在沙箱内执行白名单命令：`{argv[1..64], timeout_seconds 1..120, env}` |
+
+- 工作区路径由 `team.slug + project.slug` **推导**，不落库；项目改名不移动目录。
+- 所有 `path` 都是相对工作区根的路径；`..`、绝对路径、穿过符号链接 → 400 `WORKSPACE_PATH_ESCAPE`。
+- `exec` **没有 shell**：`argv` 直接传给 `subprocess.run(shell=False)`；白名单外的可执行文件 → 403；
+  `git` 额外禁 `push/fetch/pull/clone/remote/submodule/archive/...` 与 `-c/--config-env/--exec-path`、工作树外目录。
+- 写操作与 `exec` 需要 `project:write`；读需要 `project:read`；归档项目一律 409 `PROJECT_ARCHIVED`。
+- 沙箱不可达 → 503 `SANDBOX_UNAVAILABLE`，**不做本地降级执行**（否则隔离形同虚设）。
 
 | 权限 | owner | admin | member | viewer |
 |---|---|---|---|---|

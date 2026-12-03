@@ -173,6 +173,49 @@ class ProjectArchived(AppError):
     default_message = "项目已归档，只能查看或恢复"
 
 
+# ------------------------------ M06 工作区（Day 5）-----------------------------
+class SandboxUnavailable(AppError):
+    """沙箱不可达或拒绝服务。绝不降级为本地执行（ADR-019）。"""
+
+    code = "SANDBOX_UNAVAILABLE"
+    status_code = 503
+    default_message = "执行沙箱不可用，请稍后重试"
+
+
+class WorkspacePathEscape(AppError):
+    """路径越出项目工作区：`..`、工作区外的绝对路径、符号链接逃逸。"""
+
+    code = "WORKSPACE_PATH_ESCAPE"
+    status_code = 400
+    default_message = "路径超出项目工作区范围"
+
+
+class WorkspaceFileTooLarge(AppError):
+    code = "WORKSPACE_FILE_TOO_LARGE"
+    status_code = 413
+    default_message = "文件超过工作区大小上限"
+
+
+class WorkspaceCommandDenied(AppError):
+    code = "WORKSPACE_COMMAND_DENIED"
+    status_code = 403
+    default_message = "该命令不在沙箱白名单内"
+
+
+class WorkspaceFileNotFound(AppError):
+    code = "WORKSPACE_FILE_NOT_FOUND"
+    status_code = 404
+    default_message = "工作区内不存在该文件"
+
+
+class WorkspaceBinaryFile(AppError):
+    """二进制文件不给文本读接口，避免把图片/压缩包塞进模型上下文。"""
+
+    code = "WORKSPACE_BINARY_FILE"
+    status_code = 415
+    default_message = "二进制文件不能按文本读取"
+
+
 # ------------------------------ 装配 ------------------------------
 
 _ENVELOPE_KEYS = ("code", "message", "details", "request_id")

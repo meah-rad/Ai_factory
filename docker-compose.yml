@@ -59,6 +59,52 @@ services:
     networks:
       - internal
 
+  # -------------------------------- Sandbox ---------------------------------
+  # Agent 命令的唯一执行环境（ADR-019）：
+  #   - 不挂 docker.sock，不连数据库，只有自己的 WORKSPACE_ROOT 可写
+  #   - 只接 internal 网络，宿主机不可直连（不发布端口）
+  #   - read_only rootfs + tmpfs /tmp + cap_drop ALL + no-new-privileges
+  sandbox:
+    build:
+      context: ./sandbox
+      dockerfile: Dockerfile
+    image: aifactory/sandbox:${APP_VERSION:-0.1.0}
+    container_name: aif-sandbox
+    restart: unless-stopped
+    environment:
+      SANDBOX_TOKEN: ${SANDBOX_TOKEN:?SANDBOX_TOKEN 未设置，请复制 .env.example 到 .env 并修改}
+      WORKSPACE_ROOT: ${WORKSPACE_ROOT:-/workspaces}
+      TZ: UTC
+    volumes:
+      - workspaces:/workspaces
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    pids_limit: 256
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import sys, urllib.request
+          try:
+              with urllib.request.urlopen("http://127.0.0.1:8100/health", timeout=3) as r:
+                  sys.exit(0 if r.status == 200 else 1)
+          except Exception:
+              sys.exit(1)
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    networks:
+      - internal
+
   # --------------------------------- Backend --------------------------------
   backend:
     build:
@@ -78,6 +124,8 @@ services:
       CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
       CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/1}
       WORKSPACE_ROOT: ${WORKSPACE_ROOT:-/workspaces}
+      SANDBOX_URL: ${SANDBOX_URL:-http://sandbox:8100}
+      SANDBOX_TOKEN: ${SANDBOX_TOKEN:?SANDBOX_TOKEN 未设置，请复制 .env.example 到 .env 并修改}
       AGENT_MAX_STEPS: ${AGENT_MAX_STEPS:-30}
       AGENT_MAX_TOKENS: ${AGENT_MAX_TOKENS:-200000}
       AGENT_TIMEOUT_SECONDS: ${AGENT_TIMEOUT_SECONDS:-900}
@@ -90,6 +138,8 @@ services:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      sandbox:
         condition: service_healthy
     healthcheck:
       test:

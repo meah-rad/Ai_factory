@@ -9,7 +9,7 @@
 
 | 阶段 | 天数 | 主题 | 状态 |
 |---|---|---|---|
-| Phase 1 | Day 1–5 | 基础设施与架构 | 🟡 1/5 |
+| Phase 1 | Day 1–5 | 基础设施与架构 | ✅ 5/5 |
 | Phase 2 | Day 6–12 | AI 核心引擎 | ⬜ 0/7 |
 | Phase 3 | Day 13–19 | 软件生产流水线 | ⬜ 0/7 |
 | Phase 4 | Day 20–25 | 团队化与产品化 | ⬜ 0/6 |
@@ -103,15 +103,24 @@ ADR-018 记录需求版本栈、软删除与状态机的取舍。
 **未做**：项目恢复 UI（V1.1）、需求 diff 视图（Day 13）、项目级成员权限（Day 20）、
 shadcn/ui 仍未引入（手写 Tailwind 已够用，等 Day 6 表格/对话框再评估）。
 
-### Day 5 — 开发环境与 Git ⬜
+### Day 5 — 开发环境与 Git ✅
 
-- [ ] M06 工作区：`ensure_workspace`、Git worktree 初始化
-- [ ] 文件读写接口（含路径越界校验）
-- [ ] 沙箱镜像 + 容器生命周期（经 deploy-service）
-- [ ] 项目目录挂载与资源限额
-- [ ] 前端文件树只读视图
+- [x] M06 工作区：`ensure_workspace`（幂等）、`git init -b main`、`.gitignore`、首个提交
+- [x] 文件读写接口（`tree/file/git status/log/commit/exec`，路径越界 → 400、`.git/` 拒绝、`O_NOFOLLOW`）
+- [x] 沙箱镜像 `aifactory/sandbox:0.1.0` + 独立 `sandbox` 服务（**不挂 docker.sock**、`internal` 网络、只被 backend 调用）
+- [x] 项目目录挂载（命名卷 `aif-workspaces`）与资源限额（`mem_limit 1g`、`pids_limit 256`、`read_only` + `tmpfs /tmp`、`cap_drop ALL`）
+- [x] 前端文件树只读视图 + 文件预览 + Git 状态/提交历史 + 提交表单（三语）
+- [x] 命令白名单 24 个、无 shell、`git` 禁网络与仓库外操作、输出 256KB 截断、120s 超时
+- [x] `scripts/check-workspace.ps1`（25 组断言）+ `scripts/check.ps1` 扩到 10 步
 
-**验收**：能在隔离容器内创建文件、执行命令、`git commit` 成功。
+**验收**：在隔离容器内创建文件、执行命令、`git commit` 成功 —— `check-workspace.ps1` 全绿；
+沙箱拒绝 `sh -c id`、`git push`、`git -c core.pager=sh log`（403），`cat /etc/passwd` 被路径校验拦下（400）。
+
+Day 5 实测：`check.ps1` 10 步全绿（五容器 healthy、三语 12 个页面、219 个 i18n key、8 条分层契约、
+认证、项目、工作区）。ADR-019 记录工作区路径推导、沙箱边界与白名单取舍。
+**未做**：文件编辑 UI（只读预览，Day 13 做编辑器）、diff 视图（Day 13）、
+分支/worktree 多开（V1.1）、沙箱内依赖缓存卷（Day 15 构建时再评估）、
+`--no-cache` 之外的镜像预热脚本（Docker 官方 → 华为云 SWR 的兜底已写进 README）。
 
 ---
 

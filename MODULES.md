@@ -240,28 +240,34 @@ async def bump_version(skill_id: UUID, content: str) -> SkillVersion
 
 **职责**：AI 真正动手改代码的地方 —— 文件系统 + Git + 沙箱。
 
-**拥有的表**
+**拥有的表**：Day 5 **无表**。工作区位置由 `team.slug + project.slug` 推导
+（`/workspaces/<team>/<project>`，命名卷 `aif-workspaces`，backend 与 sandbox 共享），
+不落库是刻意的：路径可重现，项目改名不需要迁移数据。
+`m06_workspaces` / `m06_file_changes` / `m06_sandbox_sessions` 推迟到需要「多分支并行工作区」
+「变更集回放」「沙箱会话审计」时再加（见 ADR-019 被否方案）。
 
-| 表 | 关键列 | 说明 |
-|---|---|---|
-| `m06_workspaces` | `id, project_id, branch, path, status, base_commit, created_at` | 工作区（= 一个 Git worktree） |
-| `m06_file_changes` | `id, workspace_id, run_id, path, change_type, patch, created_at` | 变更记录（供 diff 展示/回滚） |
-| `m06_sandbox_sessions` | `id, workspace_id, container_id, status, resource_limits(jsonb), started_at, ended_at` | 沙箱容器生命周期 |
-
-**对外接口**
+**对外接口**（Day 5 实际实现，`backend/app/modules/m06_workspace/service/workspace_service.py`）
 
 ```python
-async def ensure_workspace(project_id: UUID, branch: str) -> Workspace
-async def read_file(workspace_id: UUID, path: str) -> str
-async def write_file(workspace_id: UUID, path: str, content: str) -> None
-async def list_files(workspace_id: UUID, prefix: str = "") -> list[FileNode]
-async def exec_in_sandbox(workspace_id: UUID, argv: list[str], timeout: int) -> ExecResult
-async def git_commit(workspace_id: UUID, message: str) -> str
-async def diff(workspace_id: UUID, base: str, head: str) -> str
+async def ensure_workspace(session, principal, project_id) -> WorkspaceOut        # 幂等初始化
+async def get_workspace(session, principal, project_id) -> WorkspaceOut
+async def list_tree(session, principal, project_id, path="") -> TreeOut           # 递归 + 深度/条目上限
+async def read_file(session, principal, project_id, path) -> FileOut              # O_NOFOLLOW，≤1MB
+async def write_file(session, principal, project_id, path, content, commit_message=None)
+async def delete_file(session, principal, project_id, path) -> None
+async def git_status(session, principal, project_id) -> GitStatusOut
+async def git_log(session, principal, project_id, limit=20) -> GitLogOut
+async def commit(session, principal, project_id, message) -> CommitOut           # 无变更 → 422
+async def exec_command(session, principal, project_id, argv, timeout_seconds=30, env=None) -> ExecOut
 ```
 
-**规则**：所有 path 经 `resolve()` 后必须仍在 `WORKSPACE_ROOT/<project>` 内，否则 `WORKSPACE_PATH_ESCAPE`。
-命令执行走白名单（`ARCHITECTURE.md` §7.1-5）。
+**规则**
+1. 相对路径经 `normalize_relative` + `resolve_in_workspace`（realpath 必须在根内）；`..`/绝对路径/`.git/` → 400。
+2. 命令在 **独立 sandbox 容器**执行（`SANDBOX_URL`），backend **不持有 docker.sock**、不本地 `subprocess`。
+3. 白名单 24 个命令，无 `sh/bash`；`git` 另禁网络与仓库外操作（`push/fetch/clone/remote/-c/--exec-path/...`）。
+4. 限额：timeout ≤120s、argv ≤64、stdout/stderr 各 256KB、env 仅 10 个白名单键、读写 1MB/2MB。
+5. 沙箱不可达 → 503 `SANDBOX_UNAVAILABLE`，不降级。
+6. 归档项目写/exec → 409 `PROJECT_ARCHIVED`；权限 `project:read` / `project:write`。
 
 ---
 

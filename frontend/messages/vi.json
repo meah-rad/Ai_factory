@@ -123,7 +123,13 @@
     "TEAM_REQUIRED": "Hãy tạo hoặc tham gia một nhóm trước",
     "PROJECT_NOT_FOUND": "Không tìm thấy dự án",
     "PROJECT_SLUG_TAKEN": "Slug dự án này đã tồn tại trong nhóm",
-    "PROJECT_ARCHIVED": "Dự án đã lưu trữ; chỉ có thể xem hoặc khôi phục"
+    "PROJECT_ARCHIVED": "Dự án đã lưu trữ; chỉ có thể xem hoặc khôi phục",
+    "SANDBOX_UNAVAILABLE": "Hộp cát thực thi không khả dụng. Vui lòng thử lại sau.",
+    "WORKSPACE_PATH_ESCAPE": "Đường dẫn nằm ngoài không gian làm việc của dự án.",
+    "WORKSPACE_FILE_TOO_LARGE": "Tệp vượt quá giới hạn kích thước của không gian làm việc.",
+    "WORKSPACE_COMMAND_DENIED": "Lệnh này không nằm trong danh sách cho phép của hộp cát.",
+    "WORKSPACE_FILE_NOT_FOUND": "Không tìm thấy tệp trong không gian làm việc.",
+    "WORKSPACE_BINARY_FILE": "Không thể đọc tệp nhị phân dưới dạng văn bản."
   },
   "projects": {
     "title": "Dự án",
@@ -208,6 +214,38 @@
     "restored": "Đã khôi phục",
     "editName": "Đổi tên",
     "save": "Lưu",
-    "saving": "Đang lưu…"
+    "saving": "Đang lưu…",
+    "openWorkspace": "Mở không gian làm việc"
+  },
+  "workspace": {
+    "title": "Không gian phát triển",
+    "subtitle": "Nơi AI viết mã: cây tệp, xem trước, trạng thái Git và lịch sử.",
+    "backToProjects": "Dự án",
+    "backToProject": "Chi tiết dự án",
+    "loading": "Đang tải không gian làm việc…",
+    "loginRequired": "Cần đăng nhập để xem không gian làm việc.",
+    "goSignIn": "Đăng nhập",
+    "notInitialized": "Không gian làm việc chưa được khởi tạo",
+    "notInitializedHint": "Khởi tạo sẽ tạo thư mục, kho git, .gitignore và bản cam kết đầu tiên. Thao tác này là idempotent.",
+    "init": "Khởi tạo không gian",
+    "initializing": "Đang khởi tạo…",
+    "initialized": "Không gian làm việc đã sẵn sàng.",
+    "files": "Tệp",
+    "up": "Lên trên",
+    "emptyDir": "Thư mục trống",
+    "truncated": "Quá nhiều mục, danh sách đã bị cắt.",
+    "preview": "Nội dung tệp",
+    "noFileSelected": "Chọn một tệp ở bên trái để xem.",
+    "gitStatus": "Trạng thái Git",
+    "dirty": "Có thay đổi chưa cam kết",
+    "clean": "Cây làm việc sạch",
+    "nothingToCommit": "Không có gì để cam kết",
+    "commit": "Cam kết",
+    "commitPlaceholder": "Thông điệp cam kết, ví dụ feat: tạo CRUD khách hàng",
+    "committing": "Đang cam kết…",
+    "committed": "Đã cam kết {sha} ({count} tệp)",
+    "commits": "Lịch sử cam kết",
+    "noCommits": "Chưa có cam kết",
+    "branch": "Nhánh"
   }
 }

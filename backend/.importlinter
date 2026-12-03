@@ -38,6 +38,7 @@ type = forbidden
 source_modules =
     app.modules.m01_users.api
     app.modules.m02_projects.api
+    app.modules.m06_workspace.api
 forbidden_modules =
     app.modules.m01_users.repo
     app.modules.m02_projects.repo
@@ -61,3 +62,27 @@ source_modules =
     app.modules.m01_users
 forbidden_modules =
     app.modules.m02_projects
+
+[importlinter:contract:m06-layers]
+name = M06 内部分层：api → service → schemas
+type = layers
+layers =
+    app.modules.m06_workspace.api
+    app.modules.m06_workspace.service
+    app.modules.m06_workspace.schemas
+
+[importlinter:contract:m02-does-not-depend-on-m06]
+name = 依赖方向：M02 不得依赖 M06（工作区是项目的下游消费者）
+type = forbidden
+source_modules =
+    app.modules.m02_projects
+forbidden_modules =
+    app.modules.m06_workspace
+
+[importlinter:contract:m01-does-not-depend-on-m06]
+name = 依赖方向：M01 不得依赖 M06
+type = forbidden
+source_modules =
+    app.modules.m01_users
+forbidden_modules =
+    app.modules.m06_workspace

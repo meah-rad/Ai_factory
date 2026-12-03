@@ -10,3 +10,5 @@ redis~=5.2.1
 pyjwt~=2.10.1
 # 分层契约检查（backend/.importlinter），进镜像是因为自检要能在容器里跑
 import-linter~=2.1
+# 调 sandbox 的 /exec（Day 5）：httpx 同时被测试与未来 M03 的流式调用复用
+httpx~=0.28.1

@@ -123,7 +123,13 @@
     "TEAM_REQUIRED": "请先创建或加入一个团队",
     "PROJECT_NOT_FOUND": "项目不存在",
     "PROJECT_SLUG_TAKEN": "该团队下已存在同名项目标识",
-    "PROJECT_ARCHIVED": "项目已归档，只能查看或恢复"
+    "PROJECT_ARCHIVED": "项目已归档，只能查看或恢复",
+    "SANDBOX_UNAVAILABLE": "执行沙箱不可用，请稍后重试。",
+    "WORKSPACE_PATH_ESCAPE": "路径超出项目工作区范围。",
+    "WORKSPACE_FILE_TOO_LARGE": "文件超过工作区大小上限。",
+    "WORKSPACE_COMMAND_DENIED": "该命令不在沙箱白名单内。",
+    "WORKSPACE_FILE_NOT_FOUND": "工作区内不存在该文件。",
+    "WORKSPACE_BINARY_FILE": "二进制文件不能按文本读取。"
   },
   "projects": {
     "title": "项目",
@@ -208,6 +214,38 @@
     "restored": "已恢复",
     "editName": "改名",
     "save": "保存",
-    "saving": "保存中…"
+    "saving": "保存中…",
+    "openWorkspace": "打开工作区"
+  },
+  "workspace": {
+    "title": "开发工作区",
+    "subtitle": "AI 在这里写代码：文件树、内容预览、Git 状态与提交历史。",
+    "backToProjects": "项目",
+    "backToProject": "项目详情",
+    "loading": "加载工作区…",
+    "loginRequired": "查看工作区需要登录。",
+    "goSignIn": "去登录",
+    "notInitialized": "工作区还没有初始化",
+    "notInitializedHint": "初始化会创建目录、git 仓库、.gitignore，并生成首个提交。重复点击是安全的（幂等）。",
+    "init": "初始化工作区",
+    "initializing": "初始化中…",
+    "initialized": "工作区已就绪。",
+    "files": "文件",
+    "up": "上一级",
+    "emptyDir": "空目录",
+    "truncated": "条目过多，已截断显示。",
+    "preview": "文件内容",
+    "noFileSelected": "从左侧选择一个文件查看内容。",
+    "gitStatus": "Git 状态",
+    "dirty": "有未提交变更",
+    "clean": "工作区干净",
+    "nothingToCommit": "没有未提交的变更",
+    "commit": "提交",
+    "commitPlaceholder": "提交说明，例如 feat: 初始化客户管理 CRUD",
+    "committing": "提交中…",
+    "committed": "已提交 {sha}（{count} 个文件）",
+    "commits": "提交历史",
+    "noCommits": "还没有提交",
+    "branch": "分支"
   }
 }

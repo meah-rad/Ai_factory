@@ -136,6 +136,36 @@
 - **`backend/Dockerfile` 拉不到 `python:3.12-slim`**：本机镜像源 `docker.nju.edu.cn` 对 HEAD 返回
   `403 Forbidden`。改用本地已缓存的 `python:3.12-slim-bookworm`。
 
+### Added — Day 5（开发工作区与隔离沙箱）
+
+- **独立沙箱服务**（`sandbox/`，镜像 `aifactory/sandbox:0.1.0`）：FastAPI + `POST /exec`，
+  只接 `internal` 网络、不发布端口、`X-Sandbox-Token` 鉴权（`hmac.compare_digest`）、
+  容器加固（`read_only` + `tmpfs /tmp:64m` + `cap_drop ALL` + `no-new-privileges` + `mem_limit 1g` + `pids_limit 256`）。
+- **命令白名单 24 个**（无 `sh/bash`，`subprocess.run(shell=False)`）；`git` 额外禁
+  `push/fetch/pull/clone/remote/submodule/archive/...` 与 `-c/--config-env/--exec-path`；
+  参数里的绝对路径必须在根内；stdout/stderr 各 256KB 截断、120s 超时（超时 `exit_code=124`）。
+- **M06 工作区**（无新表）：`ensure_workspace`（幂等，`git init -b main` + `.gitignore` + 首个提交）、
+  `list_tree / read_file / write_file / delete_file / git_status / git_log / commit / exec_command`；
+  路径五道校验（`..`、绝对路径、realpath 越界、`.git/`、符号链接 `O_NOFOLLOW`）；读 1MB / 写 2MB 上限。
+- **接口**：`/api/v1/projects/{id}/workspace`（POST/GET）、`/tree`、`/file`（GET/PUT/DELETE）、
+  `/git/status`、`/git/log`、`/git/commit`、`/exec`；错误码
+  `WORKSPACE_PATH_ESCAPE` 400 / `WORKSPACE_COMMAND_DENIED` 403 / `WORKSPACE_FILE_NOT_FOUND` 404 /
+  `WORKSPACE_FILE_TOO_LARGE` 413 / `WORKSPACE_BINARY_FILE` 415 / `SANDBOX_UNAVAILABLE` 503。
+- **前端**：`/[locale]/projects/[id]/workspace`（文件树含折叠与静默父路径、文件预览、Git 状态、
+  提交表单、提交历史），项目详情页加「打开工作区」；词典新增 28 个 `workspace.*` key（三语 219 key）。
+- `scripts/check-workspace.ps1`（25 组断言）+ `scripts/check.ps1` 扩到 10 步（五容器、三语 12 页、8 条契约）。
+- `docs/architecture/ADR-019-workspace-sandbox.md`；截图 `docs/screenshots/day5-zh-workspace{,-file}.png` 等。
+- `docker-compose.yml` 新增命名卷 `aif-workspaces` 与 `sandbox` 服务；`.env(.example)` 增 `SANDBOX_TOKEN`。
+
+### Fixed — Day 5
+
+- **沙箱重建不是自动的**：改 `sandbox/app/executor.py` 后只 `up -d backend` 会让旧容器继续跑，
+  实测 `git push` 仍返回 200。守卫必须 `docker compose build sandbox && up -d sandbox` 才生效。
+- 前端工作区页两个编译错误：`@/lib/time` 不存在（`formatDateTime` 在 `lib/projects.ts`）、
+  `apiRequest` 的 `init` 是标准 `RequestInit`（body 需 `JSON.stringify`，库不做序列化）。
+- 文件树原先平铺渲染，目录与文件同等缩进导致「`app/main.py` 看起来像在 `routers/` 下」；
+  改为按 `path` 层级缩进 + 显示静默父路径前缀 + 目录可折叠。
+
 ## [0.1.0] - 2026-12-02 — Day 1：项目初始化与架构冻结
 
 ### Added

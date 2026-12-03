@@ -19,6 +19,7 @@ from app.api import health as health_api
 from app.api.router import api_router
 from app.core.config import get_settings
 from app.core.db import dispose_engine
+from app.core.sandbox_client import close_sandbox_client
 from app.core.errors import register_exception_handlers
 from app.core.logging import get_logger, new_request_id, request_id_ctx, setup_logging
 from app.core.redis import close_redis
@@ -38,6 +39,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
     logger.info("app_stopping")
 
+    await close_sandbox_client()
     await dispose_engine()
     await close_redis()
     logger.info("app_stopped")

@@ -15,7 +15,7 @@
 
 | 阶段 | 天 | 内容 | 状态 |
 |---|---|---|---|
-| Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | 🟡 进行中（Day 1–4 完成） |
+| Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | ✅ 已完成 |
 | Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具） | ⬜ 未开始 |
 | Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | ⬜ 未开始 |
 | Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ⬜ 未开始 |
@@ -63,11 +63,11 @@ docker compose ps
 curl -s http://localhost:8000/health | jq
 # {"status":"ok","checks":{"database":"ok","redis":"ok"},"version":"0.1.0"}
 
-# 一键自检（9 步：配置 / 容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理）
+# 一键自检（10 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 ```
 
-### 已经可用的接口（Day 4）
+### 已经可用的接口（Day 5）
 
 ```bash
 # 注册（首次启动没有任何账号，先注册一个 owner）
@@ -105,11 +105,31 @@ curl -s -X POST http://localhost:8000/api/v1/projects/<project_id>/requirements 
 curl -s -X PATCH http://localhost:8000/api/v1/projects/<project_id>/configs \
   -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>" \
   -H "Content-Type: application/json" -d '{"values":{"build.args":{"NODE_ENV":"production"}}}'
+
+# 初始化开发工作区（幂等：目录 + git init + .gitignore + 首个提交）
+curl -s -X POST http://localhost:8000/api/v1/projects/<project_id>/workspace \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+
+# 写文件（可选直接提交）
+curl -s -X PUT http://localhost:8000/api/v1/projects/<project_id>/workspace/file \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>" \
+  -H "Content-Type: application/json" \
+  -d '{"path":"app/main.py","content":"print(\"hello\")\n","commit_message":"feat: 入口"}'
+
+# 在沙箱里跑白名单命令（没有 shell；git push 会被拒绝）
+curl -s -X POST http://localhost:8000/api/v1/projects/<project_id>/workspace/exec \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>" \
+  -H "Content-Type: application/json" -d '{"argv":["git","status","--porcelain"]}'
 ```
 
 项目约定：需求是**版本栈**（只追加，`version` 自增），项目删除是**软删除**，归档后只读；
 另一个团队的项目一律 404。详见 [API_CONVENTIONS.md](API_CONVENTIONS.md) §9.0.1 与
 [ADR-018](docs/architecture/ADR-018-project-requirement-stack.md)。
+
+工作区约定：代码放在命名卷 `aif-workspaces` 的 `<team.slug>/<project.slug>`；所有命令在独立
+`sandbox` 容器里执行（backend 不持有 `docker.sock`、不在本地跑子进程），白名单外的命令一律 403，
+沙箱不可达时返回 503 而**不降级**。详见 [API_CONVENTIONS.md](API_CONVENTIONS.md) §9.0.2 与
+[ADR-019](docs/architecture/ADR-019-workspace-sandbox.md)。
 
 鉴权约定：access 15 分钟失效后用 `POST /api/v1/auth/refresh`（body `{"refresh_token":"..."}`）换新的一对；
 refresh 是**一次性**的，旧的重放会让整条会话链失效。详见 [API_CONVENTIONS.md](API_CONVENTIONS.md) §9 与
@@ -201,6 +221,19 @@ docker compose exec backend lint-imports
 
 # 单独跑认证与权限自检
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-auth.ps1
+
+# 单独跑项目管理 / 工作区与沙箱自检
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-project.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-workspace.ps1
+
+# 改了 sandbox 代码后必须重建并重启（up -d 不会替你换镜像）
+docker compose build sandbox && docker compose up -d sandbox
+```
+
+**镜像来源**：优先用本机已有镜像；确需拉取时先用 Docker Hub 官方仓库，失败再用华为云 SWR
+（`swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/...`）。`Dockerfile` 的 `FROM` 固定为
+本地存在的具体 tag（`python:3.12-slim-bookworm`、`node:22-bookworm-slim`），不用滚动 tag。
+见 [ADR-020](docs/architecture/ADR-020-image-source-policy.md)。
 
 # 本地（不走 Docker）跑后端
 cd backend && python -m venv .venv && .venv/Scripts/activate
