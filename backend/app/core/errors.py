@@ -147,9 +147,55 @@ class TeamRoleInsufficient(AppError):
     default_message = "当前角色无权执行该操作"
 
 
+class TeamRequired(AppError):
+    """没有可用团队：既没加入任何团队，也没有通过 X-Team-Id 指定。"""
+
+    code = "TEAM_REQUIRED"
+    status_code = 409
+    default_message = "请先创建或加入一个团队"
+
+
+class ProjectNotFound(AppError):
+    code = "PROJECT_NOT_FOUND"
+    status_code = 404
+    default_message = "项目不存在"
+
+
+class ProjectSlugTaken(AppError):
+    code = "PROJECT_SLUG_TAKEN"
+    status_code = 409
+    default_message = "该团队下已存在同名项目标识"
+
+
+class ProjectArchived(AppError):
+    code = "PROJECT_ARCHIVED"
+    status_code = 409
+    default_message = "项目已归档，只能查看或恢复"
+
+
 # ------------------------------ 装配 ------------------------------
 
 _ENVELOPE_KEYS = ("code", "message", "details", "request_id")
+
+
+def _clean_validation_errors(exc: RequestValidationError) -> list[dict[str, Any]]:
+    """把 pydantic 的错误压成可 JSON 序列化的最小结构。
+
+    为什么不能直接返回 `exc.errors()`：当字段校验器自己 `raise ValueError(...)` 时，
+    pydantic 会把**异常对象**放进 `ctx.error`，JSONResponse 序列化时抛 TypeError，
+    于是本该 422 的请求变成 500（Day 4 实测：未知 tech_stack 键 → 500）。
+    `input` 也可能包含不可序列化的对象，一并丢弃 —— 客户端只需要知道哪个字段错了。
+    """
+    cleaned: list[dict[str, Any]] = []
+    for err in exc.errors()[:10]:
+        cleaned.append(
+            {
+                "loc": [str(part) for part in err.get("loc", ())],
+                "type": str(err.get("type", "")),
+                "msg": str(err.get("msg", "")),
+            }
+        )
+    return cleaned
 
 
 def _envelope(
@@ -224,7 +270,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             code="VALIDATION_FAILED",
             message="请求参数不合法",
             status_code=422,
-            details={"errors": exc.errors()[:10]},
+            details={"errors": _clean_validation_errors(exc)},
         )
 
     @app.exception_handler(StarletteHTTPException)

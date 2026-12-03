@@ -102,6 +102,40 @@
 - 循环 import（`principal` ↔ `rbac`）导致 `ImportError: cannot import name 'Membership' from
   partially initialized module 'app.core.principal'`。
 
+### Added — Day 4（项目管理中心）
+
+- **M02 三表 + 迁移 `0003_create_m02_projects`**：`m02_projects`（`id, team_id, name, slug,
+  description, locale, locales jsonb, status, tech_stack jsonb, git_url, created_by, deleted_at`，
+  部分唯一索引 `(team_id, slug) WHERE deleted_at IS NULL`）、`m02_project_requirements`
+  （`version`、`raw_text`、`prd jsonb`、`source`，只追加）、`m02_project_configs`（`key` + `value jsonb`）。
+- **项目服务**（`backend/app/modules/m02_projects/`）：`active_team / list_projects / get_project /
+  create_project / update_project / archive_project / delete_project / list_requirements /
+  latest_requirement / append_requirement / get_configs / patch_configs / assert_project_in_team`；
+  状态机（`draft→active|archived`、`active→archived`、`archived→active`）、归档后写操作 409、
+  软删除用 `team:manage`、`tech_stack` 5 键白名单、slug 自动生成与冲突重试、`locales` 空回退。
+- **接口**：`GET/POST /api/v1/projects`、`GET/PATCH/DELETE /api/v1/projects/{id}`、
+  `GET/POST /api/v1/projects/{id}/requirements`、`GET .../requirements/latest`、
+  `GET/PATCH /api/v1/projects/{id}/configs`（`null` 删键）。
+- **错误码**：`TEAM_REQUIRED` 409、`PROJECT_NOT_FOUND` 404、`PROJECT_SLUG_TAKEN` 409、
+  `PROJECT_ARCHIVED` 409。
+- **前端项目中心**（三语）：`/[locale]/projects`（筛选 + 搜索 + 卡片）、`/projects/new`（需求、
+  项目语言、产出语言多选、技术栈、Git 地址）、`/projects/[id]`（概览改名、需求版本历史与追加、
+  配置行内编辑、归档/恢复、输入项目名确认删除）、`PageHeader`、`ProjectStatusBadge`、
+  `lib/projects.ts`；词典新增 83 个 `projects.*` key + `common.projects`（三语共 183 key）。
+- `scripts/check-project.ps1`（16 组断言）+ `scripts/check.ps1` 第 9 步；`FRONT` 检查加 `/{locale}/projects`。
+- `docs/architecture/ADR-018-project-requirement-stack.md`。
+- 截图：`docs/screenshots/day4-*.png`（中文列表/详情/需求版本栈/创建表单、英文创建表单、越南语列表）。
+
+### Fixed — Day 4
+
+- **`POST /projects` 500 `DetachedInstanceError`**：`TimestampMixin.updated_at` 用 `onupdate=func.now()`，
+  UPDATE 后该列在 ORM 里过期，session 关闭后序列化 `ProjectOut` 触发回读。改为
+  `default=utcnow, onupdate=utcnow`（Python 侧统一 UTC 时间源）。
+- **字段校验错误变 500**：pydantic 把 `ValueError` 异常对象放进 `ctx.error`，`JSONResponse` 序列化抛
+  `TypeError`。`_handle_validation` 改为只输出 `{loc, type, msg}` 的净化版本。
+- **`backend/Dockerfile` 拉不到 `python:3.12-slim`**：本机镜像源 `docker.nju.edu.cn` 对 HEAD 返回
+  `403 Forbidden`。改用本地已缓存的 `python:3.12-slim-bookworm`。
+
 ## [0.1.0] - 2026-12-02 — Day 1：项目初始化与架构冻结
 
 ### Added

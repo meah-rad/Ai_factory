@@ -9,7 +9,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import DateTime, MetaData, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -29,12 +29,27 @@ class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
+def utcnow() -> datetime:
+    """统一的时间来源（Python 侧默认值，见 `TimestampMixin` 的说明）。"""
+    return datetime.now(timezone.utc)
+
+
 class TimestampMixin:
-    """`created_at` 必填；`updated_at` 由 ORM 在 UPDATE 时刷新（DB 侧不设触发器）。"""
+    """`created_at` / `updated_at` 由 ORM 在 Python 侧赋值。
+
+    为什么不用 `onupdate=func.now()`（SQL 表达式）：值由数据库算出来，ORM 拿不到，
+    提交后该属性处于「已过期、需要回读」状态。`expire_on_commit=False` 只能阻止
+    提交时统一过期，阻止不了这种单列的过期，于是在 session 关闭后序列化模型就会抛
+    `DetachedInstanceError`（Day 4 实测撞到：POST /projects 500）。
+    Python 侧默认值在 flush 前就已写入对象，序列化永远不需要回读。
+    """
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
+        DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+        server_default=func.now(),
     )
     updated_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True, onupdate=func.now()
+        DateTime(timezone=True), nullable=True, default=utcnow, onupdate=utcnow
     )

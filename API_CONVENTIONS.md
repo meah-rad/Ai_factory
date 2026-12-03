@@ -189,6 +189,7 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | M01 | `AUTH_EMAIL_TAKEN` | 409 | 邮箱已注册 |
 | M01 | `TEAM_MEMBER_EXISTS` | 409 | 成员已存在 |
 | M01 | `TEAM_ROLE_INSUFFICIENT` | 403 | 角色不足 |
+| M01 | `TEAM_REQUIRED` | 409 | 当前用户不属于任何团队（先建团队再用项目等团队级资源） |
 | M02 | `PROJECT_NOT_FOUND` | 404 | |
 | M02 | `PROJECT_SLUG_TAKEN` | 409 | 团队内 slug 重复 |
 | M02 | `PROJECT_ARCHIVED` | 409 | 已归档，不可写 |
@@ -250,6 +251,28 @@ Authorization: Bearer <access_token>
 - `X-Team-Id` 指向非本人团队 → 404（不作为 403，避免探测团队是否存在）；格式非法 → 422。
 - 登录失败 10 次（同一邮箱或同一 IP，15 分钟窗口）→ 429 `RATE_LIMITED` + `Retry-After`；
   计数在 Redis，Redis 不可用时 **fail-open**（宁可放过也不把所有人锁在门外）。
+
+### 9.0.1 已落地的项目接口（Day 4，ADR-018）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/projects` | 团队内项目列表；`?status=draft\|active\|archived`、`?q=` 按名称/slug 模糊；按 `updated_at` 倒序 |
+| POST | `/api/v1/projects` | 201；可带 `requirement`（等价于「创建 + 追加第 1 版」），带需求时直接 `active` |
+| GET | `/api/v1/projects/{id}` | 详情（含 `tech_stack`、`locales`、`status`） |
+| PATCH | `/api/v1/projects/{id}` | 改名/描述/技术栈/Git 地址/状态；`git_url: ""` 表示清空 |
+| DELETE | `/api/v1/projects/{id}` | 204，**软删除**（`team:manage`） |
+| GET | `/api/v1/projects/{id}/requirements` | 需求版本栈，版本倒序 |
+| GET | `/api/v1/projects/{id}/requirements/latest` | 最新一版（Agent 上下文入口） |
+| POST | `/api/v1/projects/{id}/requirements` | 201，追加需求（`project:write`） |
+| GET | `/api/v1/projects/{id}/configs` | 项目配置 `{project_id, values}` |
+| PATCH | `/api/v1/projects/{id}/configs` | `{"values": {...}}` 覆盖；**值为 `null` 表示删除该键** |
+
+- 团队来自 `X-Team-Id`（或 `Principal.active_team_id`），路由**不接受 `team_id` 参数**；
+  另一团队的项目一律 404 `PROJECT_NOT_FOUND`，不是 403。
+- 无团队时访问项目接口 → 409 `TEAM_REQUIRED`。
+- 状态机：`draft→active|archived`、`active→archived`、`archived→active`；非法流转与未知 `tech_stack` 键 → 422 `VALIDATION_FAILED`。
+- 归档项目只读：改名称/需求/配置 → 409 `PROJECT_ARCHIVED`。
+- 需求版本 `version = 当前条数 + 1`，只追加不覆盖；`raw_text` 保留用户原话（1–20000 字）。
 
 | 权限 | owner | admin | member | viewer |
 |---|---|---|---|---|

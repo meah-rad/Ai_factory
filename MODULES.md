@@ -107,18 +107,42 @@ async def translate(mapping: Mapping[str, str], locale: str, *, key=None) -> str
 | `m02_project_requirements` | `id, project_id, version, raw_text, prd(jsonb), source, created_by` | 需求与 PRD，**只追加不改写**（迭代靠新版本） |
 | `m02_project_configs` | `id, project_id, key, value(jsonb)` | 项目级配置（模型、Skill、构建参数） |
 
-**状态**：`draft → active → archived`（`archived` 只读）。
+**状态**：`draft → active → archived`，允许 `draft→archived` 与 `archived→active`（恢复）；`archived→draft` 非法。
+`archived` 对**写操作**一律 409 `PROJECT_ARCHIVED`（改名称、追加需求、改配置都拒绝）。
 
-**对外接口**
+**对外接口**（`backend/app/modules/m02_projects/service/project_service.py`）
 
 ```python
-async def get_project(project_id: UUID, team_id: UUID) -> Project
-async def assert_project_in_team(project_id: UUID, team_id: UUID) -> None
-async def latest_requirement(project_id: UUID) -> Requirement | None
-async def append_requirement(project_id: UUID, raw_text: str, prd: dict | None) -> Requirement
+async def active_team(principal: Principal) -> UUID                       # 无团队 → TEAM_REQUIRED
+async def list_projects(principal, *, status=None, query=None) -> list[Project]
+async def get_project(principal, project_id) -> Project
+async def create_project(principal, payload: ProjectCreateIn) -> Project
+async def update_project(principal, project_id, payload: ProjectPatchIn) -> Project
+async def archive_project(principal, project_id) -> Project
+async def delete_project(principal, project_id) -> None                   # 软删除，team:manage
+async def list_requirements(principal, project_id) -> list[Requirement]   # 版本倒序
+async def latest_requirement(principal, project_id) -> Requirement | None
+async def append_requirement(principal, project_id, payload) -> Requirement
+async def get_configs(principal, project_id) -> dict[str, Any]
+async def patch_configs(principal, project_id, values: dict) -> dict[str, Any]  # value=null 删除键
+async def assert_project_in_team(session, project_id, team_id) -> None    # 供 M03/M06/M08/M11
 ```
 
-**关键规则**：`slug` 在团队内唯一；项目删除是软删除，且只有 `owner/admin` 可删。
+**关键规则**
+
+- 团队来自 `Principal.active_team_id`，路由**不接收 `team_id`**；仓储层只有
+  `get(project_id, team_id)` 一个签名 —— 另一个团队的项目返回 404 `PROJECT_NOT_FOUND`（不是 403）。
+- `slug` 在团队内唯一（**部分唯一索引 `WHERE deleted_at IS NULL`**）：删除后名字可复用；
+  创建时由名称生成 ascii slug + `-<4hex>`，冲突重试 5 次。
+- 需求只追加：`version = 当前条数 + 1`；`raw_text` 存用户原话（1–20000 字），`prd` 由 Day 6 的 Planner 填。
+- 创建时带 `requirement` 等价于「建项目 + 追加 v1」，且草稿期落需求自动转 `active`。
+- `tech_stack` 白名单 5 键（`frontend/backend/database/runtime/notes`），未知键 422。
+- `locales` 为空时回退 `[locale]`；每个语言都过 `assert_locale`（422 `LOCALE_UNSUPPORTED`）。
+- 删除是软删除且用 `team:manage`（V1.0 无 `project:delete`，破坏性操作提到管理员级）；
+  归档/恢复/改状态走 PATCH，非法流转 422 并在 `details` 带 `from/to`。
+
+**验收（Day 4）**：两团队互不可见；归档后写操作全部 409；需求 v1→v2 历史可回看；
+`scripts/check-project.ps1` 覆盖 16 组断言。
 
 ---
 

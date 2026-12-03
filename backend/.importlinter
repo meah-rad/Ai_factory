@@ -20,7 +20,7 @@ forbidden_modules =
     app.modules
 ; 例外：models_loader 是 Alembic 的元数据收集点，必须 import 各模块 models
 ignore_imports =
-    app.core.models_loader -> app.modules.m01_users.models.*
+    app.core.models_loader -> app.modules.*.models.*
 
 [importlinter:contract:m01-layers]
 name = M01 内部分层：api → service → repo → schemas → models
@@ -37,7 +37,27 @@ name = HTTP 层不得直接访问仓储层
 type = forbidden
 source_modules =
     app.modules.m01_users.api
+    app.modules.m02_projects.api
 forbidden_modules =
     app.modules.m01_users.repo
+    app.modules.m02_projects.repo
 ; 只禁直接 import：api → deps → repo 属于依赖注入的装配点，不算 HTTP 层越界
 allow_indirect_imports = True
+
+[importlinter:contract:m02-layers]
+name = M02 内部分层：api → service → repo → schemas → models
+type = layers
+layers =
+    app.modules.m02_projects.api
+    app.modules.m02_projects.service
+    app.modules.m02_projects.repo
+    app.modules.m02_projects.schemas
+    app.modules.m02_projects.models
+
+[importlinter:contract:m01-does-not-depend-on-m02]
+name = 依赖方向：M01 不得反向依赖 M02（否则模块边界失效）
+type = forbidden
+source_modules =
+    app.modules.m01_users
+forbidden_modules =
+    app.modules.m02_projects

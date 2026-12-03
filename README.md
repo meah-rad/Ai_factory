@@ -15,7 +15,7 @@
 
 | 阶段 | 天 | 内容 | 状态 |
 |---|---|---|---|
-| Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | 🟡 进行中（Day 1–3 完成） |
+| Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | 🟡 进行中（Day 1–4 完成） |
 | Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具） | ⬜ 未开始 |
 | Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | ⬜ 未开始 |
 | Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ⬜ 未开始 |
@@ -63,11 +63,11 @@ docker compose ps
 curl -s http://localhost:8000/health | jq
 # {"status":"ok","checks":{"database":"ok","redis":"ok"},"version":"0.1.0"}
 
-# 一键自检（8 步：配置 / 容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限）
+# 一键自检（9 步：配置 / 容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 ```
 
-### 已经可用的接口（Day 3）
+### 已经可用的接口（Day 4）
 
 ```bash
 # 注册（首次启动没有任何账号，先注册一个 owner）
@@ -87,7 +87,29 @@ curl -s -X POST http://localhost:8000/api/v1/teams \
 
 # 我是谁 + 我的团队（前端团队切换器的数据源）
 curl -s http://localhost:8000/api/v1/auth/me -H "Authorization: Bearer <access_token>"
+
+# 建项目（可带第一版需求；team 来自 X-Team-Id 头）
+curl -s -X POST http://localhost:8000/api/v1/projects \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"客户管理系统","locale":"zh-CN","locales":["zh-CN","en","vi"],
+       "tech_stack":{"frontend":"Next.js","backend":"FastAPI"},
+       "requirement":"支持客户新增、查询、修改、删除"}'
+
+# 追加一版需求（只追加，不改写历史）
+curl -s -X POST http://localhost:8000/api/v1/projects/<project_id>/requirements \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>" \
+  -H "Content-Type: application/json" -d '{"raw_text":"补充：列表要能导出 CSV"}'
+
+# 项目配置（值为 null 表示删除该键）
+curl -s -X PATCH http://localhost:8000/api/v1/projects/<project_id>/configs \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>" \
+  -H "Content-Type: application/json" -d '{"values":{"build.args":{"NODE_ENV":"production"}}}'
 ```
+
+项目约定：需求是**版本栈**（只追加，`version` 自增），项目删除是**软删除**，归档后只读；
+另一个团队的项目一律 404。详见 [API_CONVENTIONS.md](API_CONVENTIONS.md) §9.0.1 与
+[ADR-018](docs/architecture/ADR-018-project-requirement-stack.md)。
 
 鉴权约定：access 15 分钟失效后用 `POST /api/v1/auth/refresh`（body `{"refresh_token":"..."}`）换新的一对；
 refresh 是**一次性**的，旧的重放会让整条会话链失效。详见 [API_CONVENTIONS.md](API_CONVENTIONS.md) §9 与

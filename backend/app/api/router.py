@@ -14,6 +14,7 @@ from app.api import health
 from app.modules.m01_users.api import auth as m01_auth
 from app.modules.m01_users.api import i18n as m01_i18n
 from app.modules.m01_users.api import teams as m01_teams
+from app.modules.m02_projects.api import projects as m02_projects
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -24,10 +25,12 @@ api_router.include_router(m01_i18n.router)
 # Day 3：M01 认证与团队
 api_router.include_router(m01_auth.router)
 api_router.include_router(m01_teams.router)
+# Day 4：M02 项目管理中心
+api_router.include_router(m02_projects.router)
 
 # ---- 业务模块（按 Day 顺序逐个接入）----
 # Day 3 : M01 用户与组织（/auth、/teams）
-# Day 4 : M02 项目
+# Day 4 : M02 项目（已完成 -> 见上方 include）
 # Day 7 : M03 Agent / M04 模型
 # Day 10: M05 Skill
 # Day 13: M06 工作区

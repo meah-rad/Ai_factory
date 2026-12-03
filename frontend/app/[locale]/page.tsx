@@ -96,6 +96,12 @@ export default async function HomePage() {
           <span className="rounded-full border border-border px-2.5 py-1 font-mono text-muted-foreground">
             {health?.environment ?? "unknown"}
           </span>
+          <Link
+            href="/projects"
+            className="px-1 text-muted-foreground transition-colors hover:text-foreground"
+          >
+            {tCommon("projects")}
+          </Link>
           <AccountMenu />
           <LocaleSwitcher />
         </div>

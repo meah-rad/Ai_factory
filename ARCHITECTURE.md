@@ -66,6 +66,7 @@
 | ADR-15 | 多语言 | **语言注册表（`m01_locales`）+ 字段映射（`*_i18n jsonb`）**，`/zh\|/en\|/vi` 路径前缀；后端只返回错误码 | 加语言 = 插一行 + 一份词典，零代码；见 `docs/architecture/ADR-015-i18n-multilingual.md` |
 | ADR-16 | 应用使用分析 | **新增 M11**：Traefik access log 零侵入采集 + 日聚合 + 透明潜力评分 | 见 `docs/architecture/ADR-016-app-usage-analytics.md` |
 | ADR-17 | 会话与认证 | **access 15min（HS256，不含 roles）+ refresh 7d 一次性轮换（存 sha256）+ family 复用检测**；RBAC 收口 `core/rbac.py`，团队隔离落仓储层 | 短 access 限暴露窗口；令牌里不带角色避免降级后 15 分钟越权；见 `docs/architecture/ADR-017-auth-session.md` |
+| ADR-18 | 项目中心 | **需求是版本栈（只追加）+ 项目软删除（部分唯一索引）+ 显式状态机（归档只读）+ 配置 KV（`null` 删键）** | 需求是历史事实，改写会让「为什么做这个功能」无法追溯；`project_id` 是 M03/M06/M08/M11 的外键，物理删除会留下悬空引用；见 `docs/architecture/ADR-018-project-requirement-stack.md` |
 
 > ADR-15 与 ADR-16 是 Day 1 结束时由需求方追加的范围，两条都改变了「V1.0 不做」清单，
 > 因此以独立 ADR 文件记录背景、选项与代价，而不是直接改结论。

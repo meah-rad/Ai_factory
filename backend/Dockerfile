@@ -1,7 +1,7 @@
 # FastAPI 后端镜像
 # 说明：不安装 curl —— 健康检查用 python stdlib 实现，减少镜像体积与构建期网络依赖
 
-FROM python:3.12-slim AS runtime
+FROM python:3.12-slim-bookworm AS runtime
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \

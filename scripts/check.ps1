@@ -104,7 +104,12 @@ try {
             if ($login.StatusCode -ne 200) { throw "/$code/login HTTP $($login.StatusCode)" }
             $register = Invoke-WebRequest -Uri "http://localhost:3000/$code/register" -UseBasicParsing -TimeoutSec 20
             if ($register.StatusCode -ne 200) { throw "/$code/register HTTP $($register.StatusCode)" }
-            Write-Host "    /$code、/$code/login、/$code/register OK（$($item.english_name)）"
+            $projects = Invoke-WebRequest -Uri "http://localhost:3000/$code/projects" -UseBasicParsing -TimeoutSec 20
+            if ($projects.StatusCode -ne 200) { throw "/$code/projects HTTP $($projects.StatusCode)" }
+            if (-not $projects.Content.Contains([string]$messages.projects.subtitle)) { throw "/$code/projects 未渲染该语言词典内容" }
+            $newProject = Invoke-WebRequest -Uri "http://localhost:3000/$code/projects/new" -UseBasicParsing -TimeoutSec 20
+            if ($newProject.StatusCode -ne 200) { throw "/$code/projects/new HTTP $($newProject.StatusCode)" }
+            Write-Host "    /$code、/$code/login、/$code/register、/$code/projects OK（$($item.english_name)）"
         }
         if (-not $defaultCode) { throw '快照缺少 default_locale' }
     }
@@ -124,6 +129,11 @@ try {
     Test-Step '认证与权限' {
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-auth.ps1')
         if ($LASTEXITCODE -ne 0) { throw "check-auth.ps1 退出码 $LASTEXITCODE" }
+    }
+
+    Test-Step '项目管理' {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-project.ps1')
+        if ($LASTEXITCODE -ne 0) { throw "check-project.ps1 退出码 $LASTEXITCODE" }
     }
 }
 finally {
