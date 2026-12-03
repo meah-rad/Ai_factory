@@ -169,10 +169,19 @@ Day 5 实测：`check.ps1` 10 步全绿（五容器 healthy、三语 12 个页�
 **未做**：运行中改图（V1.0 建图后结构固定）、条件边与失败分支、拖拽式图编辑器。
 **验收**：✅ 复杂需求拆成多子任务并按依赖顺序执行，可暂停/恢复、可重试单节点、单节点超时归因 `STEP_TIMEOUT`。
 
-### Day 10 — Skill 中心 ⬜
-- [ ] SKILL.md 规范解析、元数据、分类
-- [ ] 版本不可变、启用/禁用、绑定 Agent
-**验收**：Agent 能按配置加载指定 Skill 并影响输出。
+### Day 10 — Skill 中心 ✅
+- [x] SKILL.md 规范解析、元数据、分类
+- [x] 版本不可变、启用/禁用、绑定 Agent
+**实测**（`scripts/check-skills.ps1`，26 组断言 + 1 次真实模型执行）：
+- 同一份 SKILL.md 重复导入 → 409 `SKILL_VERSION_CONFLICT`；发布 v2 后 `current_version=2`，
+  `GET .../versions/1` 的原文仍是旧内容（不可变）；复用 semver / 同内容 / key 不匹配分别 409/409/422。
+- 绑定不存在的 slug 建 Agent → 422 并给出 `details.missing_skills`；跨团队读 → 404 `SKILL_NOT_FOUND`，
+  另一团队可用同名 slug 独立导入。
+- 真实 glm 调用：绑定 Skill 的 Agent 输出首行出现 `SKILL-OK`（正文要求），`run.skills[0]` 记录
+  `slug/version=2/injected=true`，`tokens=193, latency=3385ms`；停用后 preview 注入字符数归零。
+- 三语 415 key；`/skills` 前端页面通过三语渲染检查；`alembic check` 无漂移（head `0009`）。
+**未做**：项目级绑定（`m05_project_skills`）、Skill 间依赖、内容安全扫描、语义化升版校验（只防重复不判语义）。
+**验收**：✅ Agent 能按配置加载指定 Skill 并影响输出。
 
 ### Day 11 — 工具调用 ⬜
 - [ ] 文件读写、命令执行、Git 操作、测试/构建命令

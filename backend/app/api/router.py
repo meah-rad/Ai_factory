@@ -16,6 +16,7 @@ from app.modules.m01_users.api import i18n as m01_i18n
 from app.modules.m01_users.api import teams as m01_teams
 from app.modules.m02_projects.api import projects as m02_projects
 from app.modules.m04_models.api import providers as m04_providers
+from app.modules.m05_skills.api import skills as m05_skills
 from app.modules.m03_agents.api import agents as m03_agents
 from app.modules.m03_agents.api import graphs as m03_graphs
 from app.modules.m06_workspace.api import workspace as m06_workspace
@@ -37,6 +38,8 @@ api_router.include_router(m06_workspace.router)
 api_router.include_router(m03_agents.router)
 api_router.include_router(m03_graphs.router)
 api_router.include_router(m04_providers.router)
+# Day 10：M05 Skill 中心（SKILL.md 导入 / 不可变版本 / 绑定预览）
+api_router.include_router(m05_skills.router)
 
 # ---- 业务模块（按 Day 顺序逐个接入）----
 # Day 3 : M01 用户与组织（/auth、/teams）

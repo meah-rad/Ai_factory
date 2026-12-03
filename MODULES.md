@@ -282,23 +282,42 @@ async def usage_summary(principal, *, since_hours, provider_id=None, session) ->
 
 **职责**：可移植的能力包（`SKILL.md` + 资源），让 Agent 懂特定领域规范。
 
-**拥有的表**
+**拥有的表**（Day 10 实际实现，ADR-025）
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
-| `m05_skills` | `id, team_id, key(uniq/team), name, name_i18n, category, description, description_i18n, is_enabled, deleted_at` | Skill 主体；`*_i18n` 为 `jsonb` 语言映射（ADR-015） |
-| `m05_skill_versions` | `id, skill_id, version(semver), manifest(jsonb), content(text), checksum, created_by` | 不可变版本快照 |
-| `m05_project_skills` | `project_id, skill_id, version_id, enabled` | 项目级绑定（绑定到具体版本，可回退） |
+| `m05_skills` | `id, team_id, slug(uniq/team), name, category, description, enabled, current_version, created_by, created_at, updated_at` | Skill 身份；`slug` 即 SKILL.md 的 `key`，Agent 绑定用它 |
+| `m05_skill_versions` | `id, skill_id, version(int, uniq/skill), manifest(jsonb), content(text), checksum(uniq/skill), created_by, created_at` | 不可变版本快照；`manifest` 是 front-matter 解析结果，`checksum=sha256(原文)` |
 
-**对外接口**
+原计划的 `name_i18n/description_i18n`、`deleted_at` 与 `m05_project_skills` 在 Day 10 **未实现**：
+
+- Skill 文案属于「内容」而非界面，强行多语言会让「同一 key 的不同语言算不算同一版本」无法回答；
+- 停用（`enabled=false`）已覆盖「不想再用」且不会让 Agent 绑定悬空，故不做删除；
+- 项目级绑定需要先定「项目覆盖 Agent」的优先级规则，留到有真实用例时再加。
+
+**对外接口**（`backend/app/modules/m05_skills/service/skill_service.py`）
 
 ```python
-async def resolve_for_project(project_id: UUID) -> list[ResolvedSkill]   # 给 Agent 拼上下文
-async def import_from_path(path: str, team_id: UUID) -> Skill
-async def bump_version(skill_id: UUID, content: str) -> SkillVersion
+async def list_skills(session, *, team_id, category=None, enabled=None, q=None, limit=100) -> SkillListOut
+async def get_skill(session, *, team_id, skill_id) -> SkillOut
+async def validate_content(content: str) -> SkillValidateOut              # 只解析，不落库
+async def import_skill(session, *, team_id, user_id, content, enabled=True) -> SkillOut
+async def publish_version(session, *, team_id, user_id, skill_id, content) -> SkillVersionDetailOut
+async def set_enabled(session, *, team_id, skill_id, enabled) -> SkillOut
+async def resolve_for_run(session, *, team_id, slugs) -> BindingResolution  # 缺失 fail-closed、停用跳过
+async def assert_bindable(session, *, team_id, slugs) -> None               # 绑定时的存在性 + 预算校验
+def render_prompt(items: list[ResolvedSkill]) -> str                       # Agent 注入用
 ```
 
-**规则**：版本内容不可变（编辑 = 新版本）；项目绑定的是**版本 ID**而非 skill_id，保证可复现。
+**规则**
+
+1. **版本不可变**：编辑 = 发布新版本（`max+1`），同一 Skill 内 semver 与 checksum 都不能重复。
+2. **key 稳定**：Agent 绑定 `slug`；改展示名（name/category/description）不产生新版本，只有内容/启停走接口。
+3. **绑定在 Agent 版本上**：`m03_agent_versions.skills` 存 slug 列表；缺失 → 422 `VALIDATION_FAILED`
+   （`details.missing_skills`），运行时缺失 → 409 `SKILL_UNAVAILABLE`。
+4. **注入有预算**：正文合计上限 16000 字符（`MAX_AGENT_SKILL_CHARS`），超限拒绝；停用的 Skill 不注入，
+   但运行快照里保留 `enabled=false, injected=false`。
+5. **审计**：每次运行把 Skill 快照写进 `m03_agent_runs.input.skills`，事后改 Skill 不影响历史解释。
 
 ---
 

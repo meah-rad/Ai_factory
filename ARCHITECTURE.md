@@ -72,8 +72,8 @@
 | ADR-21 | 模型接入 | **只做 OpenAI 兼容适配器 + AES-256-GCM 加密存 Key（根密钥由 HKDF 从 `SECRET_KEY` 派生）+ 多地址故障转移 + 以上游 `usage` 计量** | 两家供应商同协议，多协议抽象在 V1.0 没有收益；JWT 与字段加密共用原始密钥会让一处泄漏变成两处失守；实测网关域名含一个 TLS 立即 EOF 的坏 IP，默认客户端 100% 失败；见 `docs/architecture/ADR-021-model-provider-access.md` |
 | ADR-22 | Agent 定义与版本 | **定义（`m03_agents`）与行为快照（`m03_agent_versions`）分表，行为字段变了才追加版本；运行时锁定版本；四角色模板是只读常量** | 运行记录要能归因到具体 prompt 才可复现；整行复制会让改名也产生版本；不预置模板数据，因为模板必须引用团队自己的供应商与模型；见 `docs/architecture/ADR-022-agent-definition-versioning.md` |
 | ADR-23 | 多 Agent 流水线 | **线性四角色链（Day 9 起由 ADR-24 的通用 DAG 取代）、后台 `asyncio` 执行 + 202 + 轮询、步骤存 Agent 快照、每步有限重试、重启只标中断；推理模型的预算不足在 `complete()` 内做一次上限 8192 的升级重试** | 分钟级任务装不进同步 HTTP（Day 7 已被 Next 代理掐断）；快照让历史记录不被后来的 prompt 改动篡改；预算升级收口在一处，避免每个调用方各自处理「只有推理没有正文」；见 `docs/architecture/ADR-023-pipeline-orchestration.md` |
-| ADR-24 | 任务编排（DAG） | **一张图 = 节点（
-ode_key）+ 依赖边 + 事件流；四角色流水线只是线性 DAG 模板；暂停靠循环重读状态、取消只在节点边界生效、step_timeout_seconds 与 max_parallelism 按图配置；重启只标中断不续跑** | seq 表达不了「等两个前驱都完成」、单步超时与单节点重试；两套调度会让重试/恢复/权限各写两遍；暂停时取消协程需要重建任务语义，中断在跑的模型调用还会留下半截计费；见 `docs/architecture/ADR-024-task-graph-orchestration.md` |
+| ADR-24 | 任务编排（DAG） | **一张图 = 节点（node_key）+ 依赖边 + 事件流；四角色流水线只是线性 DAG 模板；暂停靠循环重读状态、取消只在节点边界生效、step_timeout_seconds 与 max_parallelism 按图配置；重启只标中断不续跑** | seq 表达不了「等两个前驱都完成」、单步超时与单节点重试；两套调度会让重试/恢复/权限各写两遍；暂停时取消协程需要重建任务语义，中断在跑的模型调用还会留下半截计费；见 `docs/architecture/ADR-024-task-graph-orchestration.md` |
+| ADR-25 | Skill 中心 | **SKILL.md（YAML front-matter + 正文）为唯一真相；整数版本只增、semver/checksum 不重复；不做 i18n/软删，只停用；绑定在 Agent 版本上，执行时把 Skill 正文注入 system prompt 并把快照写入 run；缺失 fail-closed、停用跳过、总预算 16000 字符** | 自由文本无法回答「上次用的是哪一版」；版本不可变让每次 run 可复现；停用代替删除避免绑定悬空；按字符而非 token 计价才能在三处（API/UI/执行前）用同一把尺子；见 `docs/architecture/ADR-025-skill-center.md` |
 
 > ADR-15 与 ADR-16 是 Day 1 结束时由需求方追加的范围，两条都改变了「V1.0 不做」清单，
 > 因此以独立 ADR 文件记录背景、选项与代价，而不是直接改结论。

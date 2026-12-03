@@ -14,3 +14,5 @@ import-linter~=2.1
 httpx~=0.28.1
 # API Key 字段级加密（AES-256-GCM，Day 6）；用 cryptography 而不是自拼 XOR，密文必须带认证
 cryptography~=44.0.0
+# SKILL.md 的 front-matter 解析（Day 10）：用标准 YAML 解析器，不手搓缩进规则
+pyyaml~=6.0.2

@@ -44,9 +44,11 @@ from app.modules.m03_agents.schemas.agent import (
     RunIn,
     RunListOut,
     RunOut,
+    RunSkillOut,
 )
 from app.modules.m04_models.repo import provider_repo
 from app.modules.m04_models.service import provider_service
+from app.modules.m05_skills.service import skill_service
 
 BEHAVIOR_FIELDS = (
     "system_prompt",
@@ -169,6 +171,10 @@ async def create_agent(*, principal: Principal, payload: AgentCreateIn) -> Agent
         if existing is not None:
             raise AgentNameExists(details={"name": payload.name.strip()})
 
+        skills = _version_fields(payload)["skills"]
+        # Day 10：skills 不再是自由文本，必须指向本团队已导入的 Skill
+        await skill_service.assert_bindable(session, team_id=team_id, slugs=skills)
+
         try:
             agent = await agent_repo.create(
                 session,
@@ -194,7 +200,7 @@ async def create_agent(*, principal: Principal, payload: AgentCreateIn) -> Agent
             temperature=payload.temperature,
             max_tokens=payload.max_tokens,
             max_steps=payload.max_steps,
-            skills=_version_fields(payload)["skills"],
+            skills=skills,
             tools=_version_fields(payload)["tools"],
             created_by=principal.user_id,
         )
@@ -244,6 +250,9 @@ async def update_agent(
         merged = _version_fields(payload, base)
         changed = {key: value for key, value in merged.items() if base.get(key) != value}
         if changed:
+            await skill_service.assert_bindable(
+                session, team_id=team_id, slugs=merged["skills"]
+            )
             next_version = await agent_repo.max_version(session, agent_id=agent.id) + 1
             await agent_repo.add_version(
                 session,
@@ -300,8 +309,13 @@ def _extract_json(content: str) -> Any:
     return json.loads(text)
 
 
-def _messages_for(version: AgentVersion, user_input: str) -> list[dict[str, str]]:
+def _messages_for(
+    version: AgentVersion, user_input: str, skill_prompt: str = ""
+) -> list[dict[str, str]]:
     system = version.system_prompt
+    if skill_prompt:
+        # Skill 正文放在 system prompt 之后、输出要求之前：规范先于格式，格式最后强调
+        system = f"{system}\n\n{skill_prompt}"
     if version.output_schema:
         schema_text = json.dumps(version.output_schema, ensure_ascii=False)
         system = (
@@ -316,6 +330,14 @@ def _messages_for(version: AgentVersion, user_input: str) -> list[dict[str, str]
 
 def _run_out(run: AgentRun) -> RunOut:
     output = run.output or {}
+    raw_skills = (run.input or {}).get("skills") or []
+    skills: list[RunSkillOut] = []
+    for item in raw_skills:
+        if isinstance(item, dict):
+            try:
+                skills.append(RunSkillOut(**item))
+            except TypeError:  # 旧数据的字段可能不全：宁可少显示，也不要 500
+                continue
     return RunOut(
         id=run.id,
         agent_id=run.agent_id,
@@ -330,6 +352,7 @@ def _run_out(run: AgentRun) -> RunOut:
         error_code=run.error_code,
         error_message=run.error_message,
         created_at=run.created_at,
+        skills=skills,
     )
 
 
@@ -363,6 +386,23 @@ async def execute_agent(
         if agent.provider_id is None:
             raise AgentProviderMissing(details={"agent": agent.name})
         version = _current_version_obj(agent)
+        # Day 10：Skill 在执行时解析并锁定版本；缺 Skill 直接失败，不静默跳过
+        bindings = await skill_service.resolve_for_run(
+            session, team_id=team_id, slugs=list(version.skills)
+        )
+        skill_prompt = skill_service.render_prompt(bindings.items)
+        skill_snapshot = [
+            {
+                "slug": item.slug,
+                "name": item.name,
+                "version": item.version,
+                "semver": item.semver,
+                "enabled": item.enabled,
+                "injected": item.enabled,
+                "checksum": item.checksum,
+            }
+            for item in bindings.items
+        ]
         # 复制出快照：异步调用期间 ORM 对象可能过期
         snapshot = {
             "id": agent.id,
@@ -371,7 +411,7 @@ async def execute_agent(
             "provider_id": agent.provider_id,
             "version": version.version,
         }
-        messages = _messages_for(version, user_input)
+        messages = _messages_for(version, user_input, skill_prompt)
         temperature = version.temperature
         max_tokens = version.max_tokens
         output_schema = version.output_schema
@@ -381,7 +421,7 @@ async def execute_agent(
         "agent_id": snapshot["id"],
         "agent_version": snapshot["version"],
         "project_id": project_id,
-        "input": {"text": user_input},
+        "input": {"text": user_input, "skills": skill_snapshot},
     }
 
     started = time.perf_counter()

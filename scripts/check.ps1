@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 <#
-    一键自检：验证 Day 1–9 验收标准
+    一键自检：验证 Day 1–10 验收标准
       1) docker compose 配置语法
       2) 五个服务容器全部 running（且 healthy）
       3) 文档一致性（ADR 文件存在、MODULES 含 M11、无陈旧 M01–M10 引用）
@@ -15,6 +15,7 @@
      11) 模型接入与计量（两供应商/密钥加密/连接测试/Token 计量/团队隔离）
      12) Agent 框架（模板/版本不可变/结构化执行/启停/团队隔离）
      13) 任务编排（DAG）（四角色协作/状态流转/有限重试/取消/团队隔离）
+     14) Skill 中心（SKILL.md 解析/不可变版本/启停/绑定 Agent/注入执行/团队隔离）
 
     用法： powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
            （本机只有 Windows PowerShell 5.1，没有 pwsh 7）
@@ -123,7 +124,10 @@ try {
             $graphsPage = Invoke-WebRequest -Uri "http://localhost:3000/$code/graphs" -UseBasicParsing -TimeoutSec 20
             if ($graphsPage.StatusCode -ne 200) { throw "/$code/graphs HTTP $($graphsPage.StatusCode)" }
             if (-not $graphsPage.Content.Contains([string]$messages.graphs.title)) { throw "/$code/graphs 未渲染该语言词典内容" }
-            Write-Host "    /$code、/$code/login、/$code/register、/$code/projects、/$code/settings/providers、/$code/settings/agents、/$code/graphs OK（$($item.english_name)）"
+            $skillsPage = Invoke-WebRequest -Uri "http://localhost:3000/$code/settings/skills" -UseBasicParsing -TimeoutSec 20
+            if ($skillsPage.StatusCode -ne 200) { throw "/$code/settings/skills HTTP $($skillsPage.StatusCode)" }
+            if (-not $skillsPage.Content.Contains([string]$messages.skills.title)) { throw "/$code/settings/skills 未渲染该语言词典内容" }
+            Write-Host "    /$code、/$code/login、/$code/register、/$code/projects、/$code/settings/providers、/$code/settings/agents、/$code/settings/skills、/$code/graphs OK（$($item.english_name)）"
         }
         if (-not $defaultCode) { throw '快照缺少 default_locale' }
     }
@@ -169,6 +173,11 @@ try {
     Test-Step '任务编排（DAG）' {
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-graph.ps1')
         if ($LASTEXITCODE -ne 0) { throw "check-graph.ps1 退出码 $LASTEXITCODE" }
+    }
+
+    Test-Step 'Skill 中心' {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-skills.ps1')
+        if ($LASTEXITCODE -ne 0) { throw "check-skills.ps1 退出码 $LASTEXITCODE" }
     }
 }finally {
     Pop-Location

@@ -206,8 +206,11 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | M04 | `MODEL_PROVIDER_NAME_EXISTS` | 409 | 同团队内供应商名称重复 |
 | M04 | `MODEL_PROVIDER_DISABLED` | 409 | 供应商已停用，不能调用 |
 | M04 | `MODEL_PROVIDER_ERROR` | 502 | 上游返回错误（`details.upstream_status` / `upstream_code`） |
-| M05 | `SKILL_MANIFEST_INVALID` | 422 | SKILL.md 解析失败 |
-| M05 | `SKILL_VERSION_CONFLICT` | 409 | 版本内容被改（应新建版本） |
+| M05 | `SKILL_MANIFEST_INVALID` | 422 | SKILL.md 解析失败（缺 front-matter、key/semver 非法、字段超限） |
+| M05 | `SKILL_VERSION_CONFLICT` | 409 | 版本冲突：内容被改（应新建版本）/ semver 复用 / 同一内容重复发布，`details.reason` 区分 |
+| M05 | `SKILL_NOT_FOUND` | 404 | Skill 或指定版本不存在，或不属于当前团队 |
+| M05 | `SKILL_PROMPT_TOO_LARGE` | 422 | 绑定的 Skill 正文合计超过注入预算（16000 字符），`details` 给出 `prompt_chars/limit` |
+| M05 | `SKILL_UNAVAILABLE` | 409 | 运行前解析失败：绑定的 Skill 已被移除（fail-closed；停用不是错误，会被跳过并标注） |
 | M06 | `WORKSPACE_PATH_ESCAPE` | 400 | 路径越界（`..`、绝对路径、符号链接逃逸） |
 | M06 | `WORKSPACE_COMMAND_DENIED` | 403 | 命令不在沙箱白名单，或被拒绝的 git 子命令/选项 |
 | M06 | `WORKSPACE_FILE_TOO_LARGE` | 413 | 超过读写上限（读 1MB / 写 2MB） |
@@ -374,7 +377,31 @@ Authorization: Bearer <access_token>
 - 后端重启时 `running/paused/pending` 的图被标记 `failed`（`GRAPH_INTERRUPTED`），**V1.0 不自动续跑**（避免双倍计费）。
 - 对终态调用 `pause`/`cancel`、对非失败节点 `retry` → 409 `GRAPH_INVALID_STATE`。
 
+### 9.0.6 已落地的 Skill 接口（Day 10，ADR-025）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/skills?category=&enabled=&q=&limit=` | 团队内 Skill 列表（含当前版本），`q` 匹配 slug/name/description |
+| POST | `/api/v1/skills` | **201**；`{content, enabled?}`，`content` 是完整 SKILL.md；同 key 同内容 → 409，key 冲突但内容不同也 409（请走新版本） |
+| POST | `/api/v1/skills/validate` | 只解析不落库；返回 `manifest/body_chars/checksum`，失败 422 |
+| GET | `/api/v1/skills/{id}` | 详情 + 当前版本元数据（不含正文） |
+| PATCH | `/api/v1/skills/{id}` | `{enabled}`；技能内容不可改，改内容请发新版本 |
+| GET | `/api/v1/skills/{id}/versions` | 版本历史（倒序） |
+| POST | `/api/v1/skills/{id}/versions` | **201**；发布新版本；key 必须与 Skill 一致，semver/checksum 不可重复 |
+| GET | `/api/v1/skills/{id}/versions/{version}` | 指定版本详情，**含完整 SKILL.md 原文** |
+| POST | `/api/v1/skills/preview` | `{slugs[]}` → 渲染后的注入文本、`prompt_chars`、`missing`、`over_limit` |
+
+- 读需要 `project:read`，导入/发布/启停需要 `skill:write`；跨团队一律 404 `SKILL_NOT_FOUND`。
+- **版本不可变**：`m05_skill_versions` 只追加，整数 `version=max+1`；semver 与 checksum 在同一 Skill 内唯一。
+- **内容寻址**：`checksum=sha256(原文)`，用于「内容没变就不要发新版本」的判定与审计。
+- Agent 的 `skills[]` 存 slug；绑定校验在创建/更新时（422 带 `missing_skills`），运行时再解析一次
+  （缺失 409 `SKILL_UNAVAILABLE`，停用跳过）。注入按 `Agent.system_prompt → Skill 段 → output_schema 要求`
+  顺序拼接，总预算 16000 字符，超限 422 `SKILL_PROMPT_TOO_LARGE`。
+- 每次运行把 Skill 快照写进 `m03_agent_runs.input.skills`，并通过 `RunOut.skills` 返回
+  （`slug/name/version/semver/enabled/injected/checksum`），事后再改 Skill 不影响历史解释。
+
 ### 9.1 团队权限矩阵（落地于 `backend/app/core/rbac.py`）
+
 
 | 权限 | owner | admin | member | viewer |
 |---|---|---|---|---|

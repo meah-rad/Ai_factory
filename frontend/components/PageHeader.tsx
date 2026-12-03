@@ -52,6 +52,12 @@ export function PageHeader() {
           {t("agents")}
         </Link>
         <Link
+          href="/settings/skills"
+          className="text-muted-foreground transition-colors hover:text-foreground"
+        >
+          {t("skills")}
+        </Link>
+        <Link
           href="/graphs"
           className="text-muted-foreground transition-colors hover:text-foreground"
         >

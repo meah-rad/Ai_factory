@@ -26,13 +26,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 检查项（任何一项失败即以非 0 退出码结束，便于接 CI）：
 
 1. docker compose 配置语法正确
-2. 四个服务容器全部运行且 healthy
+2. 五个服务容器全部运行且 healthy
 3. **文档一致性**：ADR-015 / ADR-016 文件存在、`MODULES.md` 含 M11 契约、
    `ARCHITECTURE.md` 已登记 ADR-16、架构/模块/接口/README/ROADMAP 中不再有 `M01–M10` 陈旧引用
 4. `/health` 返回 200 且 database / redis 均为 ok
 5. **前端三语页面**：`/` 必须 307 到默认语言；注册表里每种语言的首页与登录页都要 200、
    `<html lang>` 正确、且渲染出该国词典里的文案（语言清单从快照读，加语言后自动多测一种）
 6. **语言资源一致性**（调用 `check-i18n.ps1`）
+7. **后端分层契约**（`import-linter`，必须 `13 kept, 0 broken`）
+8. **认证与权限**（`check-auth.ps1`）
+9. **项目管理**（`check-project.ps1`）
+10. **开发工作区与沙箱**（`check-workspace.ps1`）
+11. **模型接入与计量**（`check-models.ps1`，真实调用）
+12. **Agent 框架**（`check-agents.ps1`，真实调用）
+13. **任务编排 DAG**（`check-graph.ps1`，真实跑图）
+14. **Skill 中心**（`check-skills.ps1`，真实调用一次模型）
 
 ## sync-locales.ps1
 
@@ -112,6 +120,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-graph.ps1
 每节点 `total_tokens>0`；`running` 时暂停 → `paused`、恢复 → 继续到 `succeeded`；
 终态暂停/取消 → 409 `GRAPH_INVALID_STATE`；已成功节点重试 → 409；跨团队 404 `GRAPH_NOT_FOUND`；
 他人团队列表为 0；删除 204 后 404。
+
+## check-skills.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-skills.ps1
+```
+
+需要 `.secrets/providers.local.json`（会真实调用一次模型，约 10–20 秒）。断言：
+非法 SKILL.md → 422 `SKILL_MANIFEST_INVALID`；导入 v1 → 201 且 `current_version=1`；
+同内容重复导入 → 409；发布 v2 后 `current_version=2`、`GET .../versions/1` 原文不变；
+semver 复用 / 同内容 → 409；key 不匹配 → 422；preview 字符数 > 0；停用后 preview 归零、启用恢复；
+绑定不存在的 slug 建 Agent → 422；绑定后真实执行，输出首行出现 skill 正文要求的 `SKILL-OK`，
+`run.skills[0].injected=true` 且版本正确；跨团队 404 `SKILL_NOT_FOUND`；另一团队可用同名 slug 独立导入。
+
+> 临时账号/团队/Skill 都带随机后缀，不会污染已有数据；Skill 不提供删除，测试数据保留是刻意的
+> （版本历史本身就是审计对象）。
 
 ## 常见坑记录
 

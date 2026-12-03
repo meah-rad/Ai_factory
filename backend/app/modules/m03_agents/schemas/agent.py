@@ -118,6 +118,18 @@ class RunIn(BaseModel):
     project_id: uuid.UUID | None = None
 
 
+class RunSkillOut(BaseModel):
+    """本次执行实际解析到的 Skill（含未启用而被跳过的那些）。"""
+
+    slug: str
+    name: str
+    version: int
+    semver: str = ""
+    enabled: bool
+    injected: bool
+    checksum: str = ""
+
+
 class RunOut(BaseModel):
     id: uuid.UUID
     agent_id: uuid.UUID
@@ -132,6 +144,7 @@ class RunOut(BaseModel):
     error_code: str | None = None
     error_message: str | None = None
     created_at: datetime
+    skills: list[RunSkillOut] = Field(default_factory=list)
 
 
 class RunListOut(BaseModel):

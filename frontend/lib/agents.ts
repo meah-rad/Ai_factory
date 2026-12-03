@@ -36,6 +36,16 @@ export interface AgentList {
   has_more: boolean;
 }
 
+export interface RunSkill {
+  slug: string;
+  name: string;
+  version: number;
+  semver: string;
+  enabled: boolean;
+  injected: boolean;
+  checksum: string;
+}
+
 export interface AgentRun {
   id: string;
   agent_id: string;
@@ -50,6 +60,8 @@ export interface AgentRun {
   error_code: string | null;
   error_message: string | null;
   created_at: string;
+  /** Day 10：本次执行实际解析到的 Skill 及是否注入。 */
+  skills: RunSkill[];
 }
 
 export interface RunList {

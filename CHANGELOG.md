@@ -278,6 +278,34 @@
 - **`check-pipeline.ps1` 自检自身写错**：缺角色用例把 A 的 token 配 B 的 team → 404 噪声；
   增加「未创建成功就退出」的守卫。
 
+### Added — Day 10（Skill 中心）
+
+- **SKILL.md 解析器**（`skill_parser.py`）：YAML front-matter（`key/name/version/category/description/tags/tools`）
+  + 正文；校验 key 形态、semver、tags/tools 上限、单文件 64KB；`checksum=sha256(原文)`。纯函数，
+  `POST /skills/validate` 直接复用。
+- **迁移 0009**：`m05_skills`（团队内 slug 唯一、启停、`current_version`）+
+  `m05_skill_versions`（整数版本只增、`manifest/content/checksum`、semver 与 checksum 各自唯一）。
+- **接口 `/api/v1/skills`**（ADR-025）：导入（同 key 同内容 → 409）、发布新版本（semver 复用/同内容 → 409，
+  key 不匹配 → 422）、列表/详情/版本历史/停用启用、只校验、注入预览（渲染后的 prompt + 字符数）。
+  权限 `project:read` / `skill:write`，跨团队 404。
+- **Agent 绑定 Skill**：`m03_agent_versions.skills` 改为必须指向本团队已导入的 Skill（缺失 422
+  `VALIDATION_FAILED`）；执行时解析 enabled Skill、注入 system prompt（预算 16000 字符），
+  run 里存快照并通过 `RunOut.skills` 返回（`slug/name/version/semver/enabled/injected/checksum`）。
+  缺失 → 409 `SKILL_UNAVAILABLE`（fail-closed），停用 → 跳过但标注。
+- **前端 `/[locale]/settings/skills`**：导入/校验、版本历史与原文、发布新版本、启停、注入预览；
+  Agent 页新增「绑定 Skill」多选与运行结果的注入徽章。三语 415 key。
+- `scripts/check-skills.ps1`：26 组断言 + 真实模型执行（输出首行 `SKILL-OK` 证明注入生效）；
+  `check.ps1` 扩到 14 步。
+
+### Fixed — Day 10
+
+- **PowerShell 5.1 把无 BOM 的 UTF-8 脚本按 GBK 解析**：中文紧邻引号时吞掉引号，报
+  `You must provide a value expression following the '/' operator`。`scripts/*.ps1` 统一改写为 UTF-8 with BOM。
+- **`alembic check` 报三处漂移**：`m05_*` 模型漏了 `server_default=gen_random_uuid()`，
+  `SkillVersion.created_at` 漏了 `DateTime(timezone=True)`；补齐后 `No new upgrade operations`。
+- **`check-agents.ps1` 仍给 Agent 绑 `skills=@('prd')`**：Day 10 起绑定要校验存在性，改为空列表，
+  绑定场景由 `check-skills.ps1` 覆盖。
+
 ### Added — Day 9（任务编排引擎：DAG）
 
 - **通用 DAG 编排取代线性流水线**（ADR-024）：`m03_task_graphs`（图，含 `max_parallelism=1–8`、

@@ -15,6 +15,7 @@ import {
   type TemplateList,
 } from "@/lib/agents";
 import type { Provider, ProviderList } from "@/lib/models";
+import type { Skill, SkillList } from "@/lib/skills";
 import { readSession } from "@/lib/session";
 
 type Phase = "loading" | "anonymous" | "ready" | "error";
@@ -35,6 +36,7 @@ export default function AgentsPage() {
   const [agents, setAgents] = useState<Agent[]>([]);
   const [templates, setTemplates] = useState<AgentTemplate[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
+  const [skills, setSkills] = useState<Skill[]>([]);
   const [selected, setSelected] = useState<Agent | null>(null);
   const [runs, setRuns] = useState<AgentRun[]>([]);
 
@@ -46,6 +48,9 @@ export default function AgentsPage() {
   const [temperature, setTemperature] = useState("0.3");
   const [maxTokens, setMaxTokens] = useState("2048");
   const [outputSchema, setOutputSchema] = useState("");
+  const [skillSlugs, setSkillSlugs] = useState<string[]>([]);
+  const [bindSlugs, setBindSlugs] = useState<string[]>([]);
+  const [bindingSaved, setBindingSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const [runInput, setRunInput] = useState("");
@@ -66,14 +71,16 @@ export default function AgentsPage() {
       return;
     }
     try {
-      const [agentList, templateList, providerList] = await Promise.all([
+      const [agentList, templateList, providerList, skillList] = await Promise.all([
         apiRequest<AgentList>("/agents", {}, { auth: true }),
         apiRequest<TemplateList>("/agents/templates", {}, { auth: true }),
         apiRequest<ProviderList>("/providers", {}, { auth: true }),
+        apiRequest<SkillList>("/skills?enabled=true&limit=200", {}, { auth: true }),
       ]);
       setAgents(agentList.items);
       setTemplates(templateList.items);
       setProviders(providerList.items.filter((item) => item.enabled));
+      setSkills(skillList.items);
       const first = providerList.items.find((item) => item.enabled);
       if (first) {
         setProviderId((current) => current || first.id);
@@ -145,6 +152,9 @@ export default function AgentsPage() {
 
   useEffect(() => {
     void loadRuns(selected);
+    // 切换 Agent 时把绑定表单重置为它的当前版本
+    setBindSlugs(selected?.version.skills ?? []);
+    setBindingSaved(false);
   }, [selected, loadRuns]);
 
   async function handleCreate() {
@@ -170,12 +180,14 @@ export default function AgentsPage() {
             temperature: Number(temperature),
             max_tokens: Number(maxTokens),
             max_steps: 8,
+            skills: skillSlugs,
           }),
         },
         { auth: true },
       );
       setAgents((current) => [...current, created]);
       setSelected(created);
+      setSkillSlugs([]);
       setRunResult(null);
     } catch (err) {
       const code = (err as { code?: string }).code ?? "UNKNOWN";
@@ -212,6 +224,31 @@ export default function AgentsPage() {
       const updated = await apiRequest<Agent>(`/agents/${agent.id}`, { method: "PATCH", body: JSON.stringify({ enabled: !agent.enabled }) }, { auth: true });
       setAgents((current) => current.map((item) => (item.id === updated.id ? updated : item)));
       setSelected((current) => (current?.id === updated.id ? updated : current));
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function toggleSkill(list: string[], slug: string): string[] {
+    return list.includes(slug) ? list.filter((item) => item !== slug) : [...list, slug];
+  }
+
+  async function handleSaveBinding() {
+    if (!selected) return;
+    setBusy(true);
+    setError(null);
+    setBindingSaved(false);
+    try {
+      const updated = await apiRequest<Agent>(
+        `/agents/${selected.id}`,
+        { method: "PATCH", body: JSON.stringify({ skills: bindSlugs }) },
+        { auth: true },
+      );
+      setAgents((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+      setSelected(updated);
+      setBindingSaved(true);
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -442,6 +479,38 @@ export default function AgentsPage() {
               />
               <p className="mt-1 text-[11px] text-muted-foreground">{t("outputSchemaHint")}</p>
             </div>
+            <div>
+              <label className={labelClass}>{t("bindTitle")}</label>
+              {skills.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-border p-3 text-[11px] text-muted-foreground">
+                  {t("skillsEmpty")}
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {skills.map((skill) => {
+                    const active = skillSlugs.includes(skill.slug);
+                    return (
+                      <button
+                        key={skill.id}
+                        type="button"
+                        onClick={() => setSkillSlugs((current) => toggleSkill(current, skill.slug))}
+                        className={`rounded-lg border px-2.5 py-1 text-[11px] ${
+                          active
+                            ? "border-primary/60 bg-primary/10 text-foreground"
+                            : "border-border text-muted-foreground"
+                        }`}
+                      >
+                        {skill.name}
+                        <span className="ml-1 font-mono text-muted-foreground">
+                          v{skill.current_version}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <p className="mt-1 text-[11px] text-muted-foreground">{t("bindHint")}</p>
+            </div>
             <button
               type="button"
               disabled={busy || !providerId || !model || !prompt.trim()}
@@ -464,6 +533,54 @@ export default function AgentsPage() {
               <p className="text-xs text-muted-foreground">
                 {t("runningVersion", { version: selected.current_version, model: selected.model })}
               </p>
+              <div className="space-y-2 rounded-lg border border-border bg-background/60 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs text-muted-foreground">{t("bindTitle")}</p>
+                  {bindingSaved ? (
+                    <span className="text-[11px] text-emerald-300">{t("bindingSaved")}</span>
+                  ) : null}
+                </div>
+                {skills.length === 0 ? (
+                  <p className="text-[11px] text-muted-foreground">{t("skillsEmpty")}</p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {skills.map((skill) => {
+                      const active = bindSlugs.includes(skill.slug);
+                      return (
+                        <button
+                          key={skill.id}
+                          type="button"
+                          onClick={() => {
+                            setBindingSaved(false);
+                            setBindSlugs((current) => toggleSkill(current, skill.slug));
+                          }}
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] ${
+                            active
+                              ? "border-primary/60 bg-primary/10 text-foreground"
+                              : "border-border text-muted-foreground"
+                          }`}
+                        >
+                          {skill.name}
+                          <span className="ml-1 font-mono text-muted-foreground">
+                            v{skill.current_version}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleSaveBinding()}
+                    className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium disabled:opacity-50"
+                  >
+                    {busy ? t("bindSaving") : t("bindSave")}
+                  </button>
+                  <p className="text-[11px] text-muted-foreground">{t("bindHint")}</p>
+                </div>
+              </div>
               <textarea
                 className={`${inputClass} h-28 text-sm`}
                 placeholder={t("runPlaceholder")}
@@ -488,6 +605,24 @@ export default function AgentsPage() {
                       latency: runResult.latency_ms,
                     })}
                   </p>
+                  {runResult.skills.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <span className="text-muted-foreground">{t("runSkills")}</span>
+                      {runResult.skills.map((skill) => (
+                        <span
+                          key={skill.slug}
+                          className={`rounded-full border px-2 py-0.5 ${
+                            skill.injected
+                              ? "border-emerald-500/40 text-emerald-300"
+                              : "border-border text-muted-foreground"
+                          }`}
+                        >
+                          {skill.name} v{skill.version} ·{" "}
+                          {skill.injected ? t("injected") : t("skipped")}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
                   {runResult.data ? (
                     <pre className="max-h-72 overflow-auto rounded-lg bg-muted/10 p-3 text-xs">
                       {JSON.stringify(runResult.data, null, 2)}

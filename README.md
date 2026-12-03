@@ -16,7 +16,7 @@
 | 阶段 | 天 | 内容 | 状态 |
 |---|---|---|---|
 | Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | ✅ 已完成 |
-| Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具） | 🟡 进行中（Day 9 ✅） |
+| Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具） | 🟡 进行中（Day 10 ✅） |
 | Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | ⬜ 未开始 |
 | Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ⬜ 未开始 |
 | Phase 5 | Day 26–30 | 稳定性、安全与正式验收 | ⬜ 未开始 |
@@ -63,11 +63,11 @@ docker compose ps
 curl -s http://localhost:8000/health | jq
 # {"status":"ok","checks":{"database":"ok","redis":"ok"},"version":"0.1.0"}
 
-# 一键自检（13 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 任务编排（DAG））
+# 一键自检（14 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 任务编排（DAG） / Skill 中心）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 ```
 
-### 已经可用的接口（Day 9）
+### 已经可用的接口（Day 10）
 
 ```bash
 # 注册（首次启动没有任何账号，先注册一个 owner）
@@ -226,6 +226,37 @@ curl -s -X POST http://localhost:8000/api/v1/graphs/<id>/nodes/<node_id>/retry \
 - **暂停不打断在跑的节点**，恢复靠执行循环重读状态；**取消也不打断模型调用**（避免半截计费）。
 - 后端重启会把 `running/paused/pending` 的图标成 `failed(GRAPH_INTERRUPTED)`，V1.0 不自动续跑——重启时无法确认上一次调用是否已计费。
 
+### 使用 Skill（Day 10）
+
+界面在 `/<locale>/settings/skills`：贴一份 `SKILL.md` 先校验再导入，右侧能看到版本历史、
+任一版本原文、发布新版本、启停与「注入预览」（渲染后的完整 prompt 与字符数）。
+在 Agent 页勾选已启用的 Skill 即可绑定；用 `check-skills.ps1` 验证时，Skill 正文要求首行输出
+`SKILL-OK`，运行结果的 `skills[]` 会记录实际注入的版本与 checksum。
+
+```bash
+# 导入（content 是完整 SKILL.md，含 --- front-matter）
+curl -s -X POST http://localhost:8000/api/v1/skills \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>" \
+  -H "Content-Type: application/json" \
+  -d '{"content":"---\nkey: prd-writer\nname: PRD Writer\nversion: 1.0.0\ncategory: product\ndescription: 把一句话写成可验收的 PRD\ntags: [prd]\ntools: []\n---\n\n# 工作方式\n\n先复述目标，再列验收标准。\n"}'
+
+# 发布新版本（内容不可变；semver 与 checksum 不能重复）
+curl -s -X POST http://localhost:8000/api/v1/skills/<skill_id>/versions \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>" \
+  -H "Content-Type: application/json" \
+  -d '{"content":"<新的 SKILL.md，version 改成 1.1.0>"}'
+
+# 绑定到 Agent（行为字段变化会追加新版本）
+curl -s -X PATCH http://localhost:8000/api/v1/agents/<agent_id> \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>" \
+  -H "Content-Type: application/json" \
+  -d '{"skills":["prd-writer"]}'
+```
+
+- 版本不可变：改内容必须发新版本，`GET /skills/{id}/versions/{n}` 永远返回当时那份原文。
+- 执行时把 enabled 的 Skill 正文注入 system prompt（预算 16000 字符）；缺失 409 `SKILL_UNAVAILABLE`，
+  停用则跳过并在结果里标 `injected=false`。详见 [ADR-025](docs/architecture/ADR-025-skill-center.md)。
+
 ## 3. 仓库结构
 
 ```
@@ -306,6 +337,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-auth.ps1
 
 # 单独跑模型供应商自检（凭据从 .secrets/providers.local.json 读取）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-models.ps1
+
+# 单独跑 Skill 中心自检（含一次真实模型调用）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-skills.ps1
 
 # 单独跑项目管理 / 工作区与沙箱自检
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-project.ps1

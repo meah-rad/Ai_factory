@@ -317,6 +317,46 @@ class GraphInterrupted(AppError):
     default_message = "任务图因后端重启而中断，请重新发起"
 
 
+# ------------------------------ M05 Skill 中心（Day 10） ------------------------------
+
+
+class SkillNotFound(AppError):
+    code = "SKILL_NOT_FOUND"
+    status_code = 404
+    default_message = "Skill 不存在"
+
+
+class SkillManifestInvalid(AppError):
+    """SKILL.md 本身不合法（front-matter 缺失、字段类型错、超长等）。"""
+
+    code = "SKILL_MANIFEST_INVALID"
+    status_code = 422
+    default_message = "SKILL.md 不符合规范"
+
+
+class SkillVersionConflict(AppError):
+    """版本不可变：同名导入、同内容重复发布、semver 复用都落在这里。"""
+
+    code = "SKILL_VERSION_CONFLICT"
+    status_code = 409
+    default_message = "Skill 版本冲突"
+
+
+class SkillPromptTooLarge(AppError):
+    """绑定的 Skill 正文总量超过注入上限，避免把上下文窗口吃光。"""
+
+    code = "SKILL_PROMPT_TOO_LARGE"
+    status_code = 422
+    default_message = "绑定的 Skill 内容超过注入上限"
+
+
+class SkillUnavailable(AppError):
+    """Agent 绑定的 slug 在本团队已不存在：执行时 fail-closed，不静默跳过。"""
+
+    code = "SKILL_UNAVAILABLE"
+    status_code = 409
+    default_message = "Agent 绑定的 Skill 不可用"
+
 
 
 # ------------------------------ 装配 ------------------------------
