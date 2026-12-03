@@ -16,7 +16,7 @@
 | 阶段 | 天 | 内容 | 状态 |
 |---|---|---|---|
 | Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | ✅ 已完成 |
-| Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具） | 🟡 进行中（Day 7 ✅） |
+| Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具） | 🟡 进行中（Day 8 ✅） |
 | Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | ⬜ 未开始 |
 | Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ⬜ 未开始 |
 | Phase 5 | Day 26–30 | 稳定性、安全与正式验收 | ⬜ 未开始 |
@@ -63,11 +63,11 @@ docker compose ps
 curl -s http://localhost:8000/health | jq
 # {"status":"ok","checks":{"database":"ok","redis":"ok"},"version":"0.1.0"}
 
-# 一键自检（12 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架）
+# 一键自检（13 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 多 Agent 流水线）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 ```
 
-### 已经可用的接口（Day 7）
+### 已经可用的接口（Day 8）
 
 ```bash
 # 注册（首次启动没有任何账号，先注册一个 owner）
@@ -160,10 +160,11 @@ curl -s "http://localhost:8000/api/v1/providers/usage?since_hours=24" \
 - 只支持 **OpenAI 兼容**接口（`/models`、`/chat/completions`）。
 - 本机验收用的两个 Key 存在 `.secrets/providers.local.json`（已被 `.gitignore` 忽略，**不要提交、不要贴进文档或截图**）。
 - `SECRET_KEY` 更换会让已存 Key 全部不可解，必须重填。
-- 上游域名解析出多个 IP 时会逐个尝试（含一个坏 IP 也能通）；若解析结果里**没有**可用节点
-  （例：`api.a6api.vip` 只解析到一个丢包的 IP），用供应商的「固定 IP（可选）」字段 `resolve_ips`
-  跳过 DNS、直连指定地址（SNI 与证书校验不变，清空即恢复 DNS）。推理模型请给足 `max_tokens`，
-  否则只有推理没有正文。详见 [ADR-021](docs/architecture/ADR-021-model-provider-access.md)。
+- 上游域名解析出多个 IP 时会逐个尝试（含一个坏 IP 也能通）；若解析结果里**没有**可用节点，
+  先用供应商的「固定 IP（可选）」字段 `resolve_ips` 跳过 DNS、直连指定地址（SNI 与证书校验不变，
+  清空即恢复 DNS）—— 但先确认主机名是否正确：本机验收的网关 `api.a6api.vip` 是旧入口，
+  正确入口是 `https://a6api.vip/v1`。推理模型请给足 `max_tokens`，否则只有推理没有正文。
+  详见 [ADR-021](docs/architecture/ADR-021-model-provider-access.md)。
 
 ### 配置 Agent（Day 7）
 
@@ -190,6 +191,35 @@ curl -s -X POST http://localhost:8000/api/v1/agents/<agent_id>/run \
   （推理模型很常见，`glm-5.3-flash` 实测 4000 仍可能截断）。
 - 每次执行（成功或失败）都写 `m03_agent_runs` 并计入 M04 用量，所以 `/providers/usage` 能看到 Agent 花了多少。
   详见 [ADR-022](docs/architecture/ADR-022-agent-definition-versioning.md)。
+
+### 跑一条流水线（Day 8）
+
+界面在 `/<locale>/pipelines`：左侧写需求、点「启动四角色流水线」，右侧会每 4 秒刷新一次进度，
+可以看到每一步是谁、用哪个模型、花了多少 token、用了多久，以及这一步的输出。
+
+```bash
+# 按角色自动组链（团队里每个角色的第一个启用 Agent）
+curl -s -X POST http://localhost:8000/api/v1/pipelines/from-template \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>" \
+  -H "Content-Type: application/json" \
+  -d '{"input":"做一个客户信息管理系统，支持新增、查询、修改、删除","max_attempts":2}'
+# → 202 {"id":"...","status":"pending","steps":[{...},{...},{...},{...}]}
+
+# 轮询（执行在后端进行，不占用这次 HTTP 请求）
+curl -s http://localhost:8000/api/v1/pipelines/<pipeline_id> \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+
+# 取消（在步骤边界生效：正在生成的那一步会跑完）
+curl -s -X POST http://localhost:8000/api/v1/pipelines/<pipeline_id>/cancel \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+```
+
+- **执行是异步的**：接口返回 202 后就结束了，执行在后端后台任务里；页面刷新不会中断它，
+  但**后端重启会**把它标记为 `failed(PIPELINE_INTERRUPTED)`（V1.0 不自动续跑）。
+- 每步存的是 **Agent 快照**（名称/角色/版本/模型），所以事后改 prompt 不会让历史记录失真。
+- 推理模型（如 `glm-5.3-flash`）做编码时容易「预算不够只出推理」，平台会自动把预算翻倍重试一次（上限 8192）；
+  仍失败就把编码类角色换成更快的模型（本机实测 `gpt-6-sol` 完成编码步骤约 23 秒，`glm` 要约 3 分钟且易 504）。
+  详见 [ADR-023](docs/architecture/ADR-023-pipeline-orchestration.md)。
 
 ### 停止 / 清理
 

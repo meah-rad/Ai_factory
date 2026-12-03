@@ -286,6 +286,38 @@ class AgentOutputInvalid(AppError):
     default_message = "模型输出不符合该 Agent 的结构化约束"
 
 
+# ------------------------------ M03 流水线（Day 8） ------------------------------
+
+
+class PipelineNotFound(AppError):
+    code = "PIPELINE_NOT_FOUND"
+    status_code = 404
+    default_message = "流水线不存在"
+
+
+class PipelineInvalidState(AppError):
+    """取消只能作用于 pending/running —— 已结束的流水线再取消说明调用方状态错乱。"""
+
+    code = "PIPELINE_INVALID_STATE"
+    status_code = 409
+    default_message = "流水线当前状态不允许该操作"
+
+
+class PipelineRoleMissing(AppError):
+    code = "PIPELINE_ROLE_MISSING"
+    status_code = 409
+    default_message = "团队缺少该角色可用的 Agent"
+
+
+class PipelineInterrupted(AppError):
+    """进程重启留下的 running 流水线。V1.0 不续跑，但必须让人知道是被中断的。"""
+
+    code = "PIPELINE_INTERRUPTED"
+    status_code = 409
+    default_message = "流水线因后端重启而中断，请重新发起"
+
+
+
 
 # ------------------------------ 装配 ------------------------------
 

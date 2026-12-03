@@ -239,7 +239,44 @@
 - `apiRequest(path, init, {auth})` 的第三个参数是选项，把 `auth: true` 写进 `init` 会被 TS 拒绝；
   `PageHeader` 是具名导出（`{ PageHeader }`），默认导入会让 `next build` 直接失败。
 
+### Added — Day 8（多 Agent 流水线）
 
+- **M03 两张表**：`m03_pipelines`（`status ∈ pending/running/succeeded/failed/cancelled`、
+  `max_attempts` 1–5、`started_at/finished_at`、`output`）、`m03_pipeline_steps`
+  （`seq` + `uq(pipeline_id,seq)`、**Agent 快照** `agent_name/role/agent_version/model`、
+  `attempts`、每步 tokens/latency/输出）；迁移 `0007`。
+- **后台执行**：`POST /api/v1/pipelines` 与 `/pipelines/from-template` 落库即返回 **202**，
+  `asyncio.create_task` 在后台跑；前端 4 秒轮询，页面不会被分钟级请求卡住。
+- **四角色链路**：按 `planner→architect→coder→tester` 取每角色第一个启用 Agent；
+  缺角色 → 409 `PIPELINE_ROLE_MISSING`（`details.missing` 列出缺谁）。
+- **失败重试与归因**：每步 `max_attempts` 次、退避 2s/5s/10s；失败信息形如
+  「第 3 步（Pipe-coder）失败：上游返回 504」，`attempts` 在 UI 上可见。
+- **取消与重启**：`POST /{id}/cancel` 在步骤边界生效；启动时 `recover()` 把
+  `running/pending` 标记为 `failed(PIPELINE_INTERRUPTED)`。
+- **接口**：`/api/v1/pipelines`（列表/创建/模板创建/详情/取消）；错误码
+  `PIPELINE_NOT_FOUND` 404 / `PIPELINE_INVALID_STATE` 409 / `PIPELINE_ROLE_MISSING` 409 /
+  `PIPELINE_INTERRUPTED` 409。
+- **前端** `/[locale]/pipelines`：新建 + 最近列表 + 详情时间线（每步状态/版本/模型/tokens/耗时、
+  可折叠输出、最终输出、取消按钮）；导航加「流水线」；词典新增 `pipelines.*` 23 key + 4 个错误码
+  （三语 343 key）。
+- `scripts/check-pipeline.ps1`（缺角色 409 / 创建即取消 202 / 四步顺序与 tokens / 终态取消 409 /
+  跨团队 404 / 团队隔离）+ `scripts/check.ps1` 扩到 13 步。
+- `docs/architecture/ADR-023-pipeline-orchestration.md`；截图 `docs/screenshots/day8-*-pipelines.png`。
+
+### Fixed — Day 8
+
+- **`get_session()` 被当成上下文管理器**：它是给 FastAPI 用的依赖生成器，`async with get_session()`
+  直接 `TypeError: 'async_generator' object does not support the asynchronous context manager protocol`，
+  `POST /pipelines/from-template` 稳定 500。改用 `get_session_factory()()`。
+- **推理模型预算不足**：`glm-5.3-flash` 在 `max_tokens=4000` 时编码步骤仍只返回 `reasoning_content`，
+  流水线失败。现在 `provider_service.complete()` 对「只有推理、没有正文」做**一次**预算翻倍重试（上限 8192），
+  每次失败尝试都记一行 M04 用量，成本可见。
+- **网关对长生成返回 504**：编码步骤 `max_tokens=8000` 触发上游 504。演示与文档改为
+  「规划类用推理模型、编码类用更快的模型」，并在 README 写明。
+- **截图脚本两个坑**：`localStorage` 写在 `about:blank` 上，导航后页面读不到会话（必须先进同源页面）；
+  CDP 会先推事件，`Page.captureScreenshot` 必须读到 `id` 匹配的那条响应，否则拿到 0 字节。
+- **`check-pipeline.ps1` 自检自身写错**：缺角色用例把 A 的 token 配 B 的 team → 404 噪声；
+  增加「未创建成功就退出」的守卫。
 
 ### Added
 

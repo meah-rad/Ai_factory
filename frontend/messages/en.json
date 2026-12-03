@@ -11,7 +11,8 @@
     "projects": "Projects",
     "models": "Models",
     "agents": "Agents",
-    "delete": "Delete"
+    "delete": "Delete",
+    "pipelines": "Pipelines"
   },
   "home": {
     "badge": "Day 3 done · accounts and teams are live",
@@ -141,7 +142,11 @@
     "AGENT_NAME_EXISTS": "An agent with this name already exists in the team.",
     "AGENT_DISABLED": "This agent is disabled and cannot run.",
     "AGENT_PROVIDER_MISSING": "The provider this agent references was deleted; pick another one.",
-    "AGENT_OUTPUT_INVALID": "The model output does not match the schema (it may have been truncated)."
+    "AGENT_OUTPUT_INVALID": "The model output does not match the schema (it may have been truncated).",
+    "PIPELINE_NOT_FOUND": "Pipeline not found",
+    "PIPELINE_INVALID_STATE": "The pipeline is not in a state that allows this action",
+    "PIPELINE_ROLE_MISSING": "The team is missing an agent for that role",
+    "PIPELINE_INTERRUPTED": "The pipeline was interrupted by a backend restart; start it again"
   },
   "projects": {
     "title": "Projects",
@@ -343,6 +348,38 @@
       "coder": "Coder",
       "tester": "Tester",
       "custom": "Custom"
+    }
+  },
+  "pipelines": {
+    "title": "Multi-agent pipelines",
+    "subtitle": "Chain Planner → Architect → Coder → Tester: every step is a real model call, traceable, retryable and cancellable.",
+    "badge": "Day 8 · four roles",
+    "newTitle": "New pipeline",
+    "newHint": "Chains by role, using the first enabled agent of each role in the team.",
+    "inputPlaceholder": "e.g. Build a customer management system with create, read, update and delete.",
+    "start": "Start four-role pipeline",
+    "starting": "Starting…",
+    "runtimeHint": "A full pipeline usually takes 1–3 minutes; progress refreshes automatically.",
+    "listTitle": "Recent pipelines",
+    "empty": "No pipelines yet",
+    "tokensShort": "{tokens} tokens",
+    "selectHint": "Pick a pipeline on the left to see every step.",
+    "stepCount": "{count} steps",
+    "tokenTotal": "{tokens} tokens",
+    "cancel": "Cancel",
+    "cancelling": "Cancelling…",
+    "attempts": "attempt {count}",
+    "showOutput": "Show this step's output",
+    "finalOutput": "Final output (last step)",
+    "loginRequired": "Sign in to view pipelines.",
+    "missingRoles": "The team has no agent for these roles: {roles}. Create them on the Agents page first.",
+    "status": {
+      "pending": "Queued",
+      "running": "Running",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "skipped": "Skipped"
     }
   }
 }

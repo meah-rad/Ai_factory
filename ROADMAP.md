@@ -10,7 +10,7 @@
 | 阶段 | 天数 | 主题 | 状态 |
 |---|---|---|---|
 | Phase 1 | Day 1–5 | 基础设施与架构 | ✅ 5/5 |
-| Phase 2 | Day 6–12 | AI 核心引擎 | 🟡 2/7 |
+| Phase 2 | Day 6–12 | AI 核心引擎 | 🟡 3/7 |
 | Phase 3 | Day 13–19 | 软件生产流水线 | ⬜ 0/7 |
 | Phase 4 | Day 20–25 | 团队化与产品化 | ⬜ 0/6 |
 | Phase 5 | Day 26–30 | 稳定性、安全与验收 | ⬜ 0/5 |
@@ -147,10 +147,18 @@ Day 5 实测：`check.ps1` 10 步全绿（五容器 healthy、三语 12 个页�
 **实测**：glm-5.3-flash 跑 Planner，`tasks=9`、`tokens=4085`、`latency≈65s`，JSON 正确解析出 `summary` + `tasks`。
 **未做**：工具循环（`max_steps` 已入库但只执行单轮）、Tool calls 协议、流式、运行中途取消（Day 8–9 随调度一起做）。
 
-### Day 8 — 多 Agent 调度 ⬜
-- [ ] Planner / Architect / Coder / Tester 四个内置 Agent
-- [ ] 任务分配、状态流转、结果传递、失败重试、运行日志
-**验收**：一个需求能被 4 个 Agent 按流程协作完成。
+### Day 8 — 多 Agent 调度 ✅
+- [x] Planner / Architect / Coder / Tester 四个内置 Agent（模板只读，实例入库）
+- [x] 任务分配、状态流转、结果传递、失败重试、运行日志
+
+**实测**（`scripts/check-pipeline.ps1` 转正后每天跑）：
+- 四角色链 `planner → architect → coder → tester` 全部 `succeeded`，一次约 2 分钟、`tokens≈8.3k`。
+- 每步都有 `attempts`、`started_at/finished_at`、tokens、输出；落 `m03_pipeline_steps`。
+- 缺角色 → 409 `PIPELINE_ROLE_MISSING`（`details.missing` 指明缺哪个）；
+  新建后立刻取消 → 202 且 `status=cancelled`；终态再取消 → 409 `PIPELINE_INVALID_STATE`；
+  跨团队 → 404；他人团队列表 → 0 条。
+
+**未做**：DAG 与并行（Day 9）、工具调用（Day 11）、流式、步骤级人工确认。
 
 ### Day 9 — 任务编排引擎 ⬜
 - [ ] 任务 DAG 建模与环检测、依赖就绪调度

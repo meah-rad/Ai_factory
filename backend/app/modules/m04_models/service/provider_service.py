@@ -45,6 +45,10 @@ from app.modules.m04_models.service.adapter import (
     ProviderRequestError,
 )
 
+# 推理模型预算升级的上限：再高就会让单次调用变得又慢又贵，且超出多数网关的
+# max_tokens 限制。一次升级拿不到正文，就应当让调用方缩小输出结构，而不是继续翻倍。
+_ESCALATION_CAP_TOKENS = 8192
+
 
 def _active_team(principal: Principal) -> uuid.UUID:
     """与 M02 的 `active_team` 同义；M04 不依赖 M02，故本地保留一份。"""
@@ -332,36 +336,47 @@ async def complete(
         )
 
     client = _client(provider)
-    started = time.perf_counter()
-    try:
-        result = await client.chat(
-            model=model,
-            messages=messages,
-            temperature=temperature,
-            max_tokens=max_tokens,
-        )
-    except ProviderRequestError as exc:
-        latency_ms = int((time.perf_counter() - started) * 1000)
-        await _record_usage(
-            team_id=team_id,
-            provider_id=provider.id,
-            project_id=project_id,
-            model=model,
-            prompt_tokens=0,
-            completion_tokens=0,
-            total_tokens=0,
-            latency_ms=latency_ms,
-            status="error",
-            error_code=exc.upstream_code or "MODEL_PROVIDER_ERROR",
-        )
-        raise ModelProviderError(
-            exc.message,
-            details={
-                "upstream_status": exc.upstream_status,
-                "upstream_code": exc.upstream_code,
-                "provider": provider.name,
-            },
-        ) from exc
+    # 推理模型把预算花光只会留下 reasoning_content，表现为「上游没吐正文」。
+    # 这不是供应商故障，放大一档预算就能拿到正文，因此在这里做**一次**有限的升级重试，
+    # 而不是把「调大 max_tokens」变成每个调用方的责任（Agent、流水线、以后的任务编排都会踩）。
+    budget = max_tokens
+    escalated = False
+    while True:
+        started = time.perf_counter()
+        try:
+            result = await client.chat(
+                model=model,
+                messages=messages,
+                temperature=temperature,
+                max_tokens=budget,
+            )
+            break
+        except ProviderRequestError as exc:
+            latency_ms = int((time.perf_counter() - started) * 1000)
+            await _record_usage(
+                team_id=team_id,
+                provider_id=provider.id,
+                project_id=project_id,
+                model=model,
+                prompt_tokens=0,
+                completion_tokens=0,
+                total_tokens=0,
+                latency_ms=latency_ms,
+                status="error",
+                error_code=exc.upstream_code or "MODEL_PROVIDER_ERROR",
+            )
+            if exc.reasoning_only and not escalated and budget < _ESCALATION_CAP_TOKENS:
+                escalated = True
+                budget = min(budget * 2, _ESCALATION_CAP_TOKENS)
+                continue
+            raise ModelProviderError(
+                exc.message,
+                details={
+                    "upstream_status": exc.upstream_status,
+                    "upstream_code": exc.upstream_code,
+                    "provider": provider.name,
+                },
+            ) from exc
 
     event = await _record_usage(
         team_id=team_id,

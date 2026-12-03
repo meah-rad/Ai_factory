@@ -71,6 +71,7 @@
 | ADR-20 | 镜像来源 | **优先本地已有镜像 → Docker Hub 官方 → 华为云 SWR** | 本机镜像源（nju）对 HEAD 返回 403，拉取即失败；基线镜像固定为本地已有 tag（如 `python:3.12-slim-bookworm`），避免每次构建都依赖外网 |
 | ADR-21 | 模型接入 | **只做 OpenAI 兼容适配器 + AES-256-GCM 加密存 Key（根密钥由 HKDF 从 `SECRET_KEY` 派生）+ 多地址故障转移 + 以上游 `usage` 计量** | 两家供应商同协议，多协议抽象在 V1.0 没有收益；JWT 与字段加密共用原始密钥会让一处泄漏变成两处失守；实测网关域名含一个 TLS 立即 EOF 的坏 IP，默认客户端 100% 失败；见 `docs/architecture/ADR-021-model-provider-access.md` |
 | ADR-22 | Agent 定义与版本 | **定义（`m03_agents`）与行为快照（`m03_agent_versions`）分表，行为字段变了才追加版本；运行时锁定版本；四角色模板是只读常量** | 运行记录要能归因到具体 prompt 才可复现；整行复制会让改名也产生版本；不预置模板数据，因为模板必须引用团队自己的供应商与模型；见 `docs/architecture/ADR-022-agent-definition-versioning.md` |
+| ADR-23 | 多 Agent 流水线 | **线性四角色链（Day 9 再扩 DAG）、后台 `asyncio` 执行 + 202 + 轮询、步骤存 Agent 快照、每步有限重试、重启只标中断；推理模型的预算不足在 `complete()` 内做一次上限 8192 的升级重试** | 分钟级任务装不进同步 HTTP（Day 7 已被 Next 代理掐断）；快照让历史记录不被后来的 prompt 改动篡改；预算升级收口在一处，避免每个调用方各自处理「只有推理没有正文」；见 `docs/architecture/ADR-023-pipeline-orchestration.md` |
 
 > ADR-15 与 ADR-16 是 Day 1 结束时由需求方追加的范围，两条都改变了「V1.0 不做」清单，
 > 因此以独立 ADR 文件记录背景、选项与代价，而不是直接改结论。

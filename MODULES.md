@@ -161,7 +161,17 @@ async def assert_project_in_team(session, project_id, team_id) -> None    # 供 
 > 不用 `current_version_id` 外键：循环外键会让建表顺序与删除语义复杂化，整数版本号 + 唯一约束等价。
 > 行为字段（prompt/schema/温度/上限/tools/skills）变化才追加版本；改名、换供应商、启停不产生版本。
 
-**Day 8 待落地的表（任务编排）**
+**Day 8 已落地的表（流水线）**
+
+| 表 | 关键列 | 说明 |
+|---|---|---|
+| `m03_pipelines` | `id, team_id, project_id, name(120), status, input_text, output(jsonb), error_code, error_message, max_attempts(1–5), created_by, started_at, finished_at` | 一次四角色协作；`status ∈ pending/running/succeeded/failed/cancelled` |
+| `m03_pipeline_steps` | `id, pipeline_id, seq, agent_id, agent_name, role, agent_version, model, status, attempts, input_text, output(jsonb), prompt/completion/total_tokens, latency_ms, error_*, started_at, finished_at` + `uq(pipeline_id,seq)` | **存 Agent 快照**，事后改 Agent 不影响历史 |
+
+> 不用外键指向「当前 Agent」的行为字段：历史记录要能回答「这四步当时用的是哪个 prompt、哪个模型」。
+> Day 9 的 DAG 会新增节点表与边表，`seq` 表达的顺序届时演化为依赖关系；本 ADR 的重试/快照/异步语义保持不变。
+
+**Day 9 待落地的表（通用任务编排）**
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
@@ -192,7 +202,17 @@ async def run_agent(principal, session, agent_id: UUID, payload: RunIn) -> Agent
 async def list_runs(principal, session, agent_id: UUID, limit: int) -> list[AgentRun]
 ```
 
-Task 相关（Day 8）：`create_task_graph / start_task / transition / get_task_snapshot`。
+Task 相关（Day 9）：`create_task_graph / start_task / transition / get_task_snapshot`。
+
+**对外接口（Day 8 已实现的流水线签名，`backend/app/modules/m03_agents/service/pipeline_service.py`）**
+
+```python
+async def list_pipelines(principal, session, *, status=None, limit=50) -> list[PipelineOut]
+async def get_pipeline(principal, session, pipeline_id: UUID) -> PipelineOut
+async def create_pipeline(principal, session, payload: PipelineCreateIn) -> PipelineOut   # 202 + 后台执行
+async def create_from_template(principal, session, payload: PipelineFromTemplateIn) -> PipelineOut
+async def cancel_pipeline(principal, session, pipeline_id: UUID) -> PipelineOut
+```
 
 **关键规则**
 
@@ -201,6 +221,10 @@ Task 相关（Day 8）：`create_task_graph / start_task / transition / get_task
 - `output_schema` 非空时要求「只输出 JSON」，平台去围栏后解析；解析失败 → 422 `AGENT_OUTPUT_INVALID`；
   `finish_reason=length` 单独归因并提示调大 `max_tokens`（推理模型很常见）。
 - 每次执行都计入 M04 用量（失败记 `status=error`，token 记 0），并写 `m03_agent_runs`。
+- **流水线异步**：`POST` 返回 202 与初始快照，执行在后台 `asyncio` 任务里；前端 4 秒轮询详情。
+- 每步最多 `max_attempts` 次（默认 2，退避 2s/5s/10s），重试同一步、不回退已成功步骤。
+- 后端重启时 `running/pending` 的流水线标记 `failed(PIPELINE_INTERRUPTED)`，V1.0 不自动续跑。
+- 推理模型「只有 reasoning_content」由 M04 `complete()` 做一次预算翻倍重试（上限 8192），流水线层不必重复处理。
 - 权限：管理 `model:admin`、执行 `project:write`、读 `project:read`；跨团队一律 404。
 
 **状态机**：见 `ARCHITECTURE.md` §5.2。**所有状态变更必须走 `transition()`**，禁止直接 UPDATE。

@@ -42,6 +42,9 @@ class ProviderRequestError(Exception):
         self.message = message
         self.upstream_status = upstream_status
         self.upstream_code = upstream_code
+        # 推理模型把预算全花在 reasoning_content 上、正文字段为空：
+        # 这不是「上游坏了」，而是「预算不够」，调用方可以按需放大预算重试。
+        self.reasoning_only = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,10 +181,12 @@ class OpenAICompatibleClient:
                 message.get("reasoning_content") if isinstance(message, dict) else None
             )
             if reasoning:
-                raise ProviderRequestError(
+                error = ProviderRequestError(
                     "上游只返回了推理内容、没有正文（推理模型请调大 max_tokens）",
                     upstream_code=str(finish_reason or "no_content"),
                 )
+                error.reasoning_only = True
+                raise error
             raise ProviderRequestError("上游响应里没有文本内容")
 
         usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}

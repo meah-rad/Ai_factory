@@ -341,11 +341,19 @@ async def _record_run(**fields: Any) -> AgentRun:
         return run
 
 
-async def run_agent(*, principal: Principal, agent_id: uuid.UUID, payload: RunIn) -> RunOut:
-    team_id = _active_team(principal)
-    # 执行 Agent 会花团队的钱，按「开发动作」要求 member 及以上，与调用模型一致。
-    require_permission(principal, "project:write", team_id=team_id)
+async def execute_agent(
+    *,
+    team_id: uuid.UUID,
+    agent_id: uuid.UUID,
+    user_input: str,
+    project_id: uuid.UUID | None = None,
+) -> RunOut:
+    """执行一次 Agent，**不做权限校验**。
 
+    调用方必须先确认「这个团队有权调用这个 Agent」。对外接口走 `run_agent`，
+    流水线执行器在创建时已校验过权限，因此可以直接调这里 —— 否则后台任务
+    还得伪造一个 Principal 才能跑，等于把 RBAC 变成装饰。
+    """
     async with get_session_factory()() as session:
         agent = await agent_repo.get(session, agent_id=agent_id, team_id=team_id)
         if agent is None:
@@ -363,7 +371,7 @@ async def run_agent(*, principal: Principal, agent_id: uuid.UUID, payload: RunIn
             "provider_id": agent.provider_id,
             "version": version.version,
         }
-        messages = _messages_for(version, payload.input)
+        messages = _messages_for(version, user_input)
         temperature = version.temperature
         max_tokens = version.max_tokens
         output_schema = version.output_schema
@@ -372,8 +380,8 @@ async def run_agent(*, principal: Principal, agent_id: uuid.UUID, payload: RunIn
         "team_id": team_id,
         "agent_id": snapshot["id"],
         "agent_version": snapshot["version"],
-        "project_id": payload.project_id,
-        "input": {"text": payload.input},
+        "project_id": project_id,
+        "input": {"text": user_input},
     }
 
     started = time.perf_counter()
@@ -385,7 +393,7 @@ async def run_agent(*, principal: Principal, agent_id: uuid.UUID, payload: RunIn
             messages=messages,
             temperature=temperature,
             max_tokens=max_tokens,
-            project_id=payload.project_id,
+            project_id=project_id,
         )
     except ModelProviderError as exc:
         latency_ms = int((time.perf_counter() - started) * 1000)
@@ -457,6 +465,18 @@ async def run_agent(*, principal: Principal, agent_id: uuid.UUID, payload: RunIn
         error_message=None,
     )
     return _run_out(run)
+
+
+async def run_agent(*, principal: Principal, agent_id: uuid.UUID, payload: RunIn) -> RunOut:
+    team_id = _active_team(principal)
+    # 执行 Agent 会花团队的钱，按「开发动作」要求 member 及以上，与调用模型一致。
+    require_permission(principal, "project:write", team_id=team_id)
+    return await execute_agent(
+        team_id=team_id,
+        agent_id=agent_id,
+        user_input=payload.input,
+        project_id=payload.project_id,
+    )
 
 
 async def list_runs(

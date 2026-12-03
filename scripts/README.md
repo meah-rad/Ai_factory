@@ -96,6 +96,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-agents.ps1
 > `max_tokens` 用的是 **8000**：`glm-5.3-flash` 是推理模型，4000 仍可能被截断（截断时接口返回
 > 422 `AGENT_OUTPUT_INVALID` 且 `details.hint` 说明是长度问题，不是「模型不会输出 JSON」）。
 
+## check-pipeline.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-pipeline.ps1
+```
+
+需要 `.secrets/providers.local.json`（真实跑一条四角色流水线，**约 2 分钟**，日期不同会受供应商延迟影响）。
+断言：空团队 `from-template` → 409 `PIPELINE_ROLE_MISSING`（`details.missing` 非空）、
+创建后立刻取消 → 202 且 `cancelled`、四角色链路 → 202 且 4 步 `pending`、
+轮询到 `succeeded`、角色顺序 `planner→architect→coder→tester`、每步 `total_tokens>0` 且有输出、
+`attempts>=1`、`started_at/finished_at` 非空、最终 `output` 非空、终态取消 409 `PIPELINE_INVALID_STATE`、
+跨团队 404 `PIPELINE_NOT_FOUND`、他人团队列表为 0。
+
+> 编码类角色默认用 `gpt-6-sol`（约 23 秒），规划类用 `glm-5.3-flash`：把两者都设成推理模型时，
+> 长生成容易撞上网关的 504。放开 `max_tokens` 也不一定有用 —— 平台会做一次预算翻倍重试（上限 8192），
+> 但网关自己的超时不在我们控制内。
+
 ## 常见坑记录
 
 - `docker compose build ... 2>&1 | Select-Object -Last 3` 在 5.1 下会因 docker 往 stderr 写进度而

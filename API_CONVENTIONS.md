@@ -198,9 +198,10 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | M03 | `AGENT_DISABLED` | 409 | Agent 已停用，不能执行 |
 | M03 | `AGENT_PROVIDER_MISSING` | 409 | Agent 引用的供应商已被删除，需重新指定 |
 | M03 | `AGENT_OUTPUT_INVALID` | 422 | 模型输出不满足 `output_schema`，或被 `max_tokens` 截断（`details.hint`） |
-| M03 | `TASK_INVALID_TRANSITION` | 409 | 状态机非法迁移（Day 8） |
-| M03 | `AGENT_BUDGET_EXCEEDED` | 422 | 步数/token/超时超限（Day 8） |
-| M03 | `TASK_DEPENDENCY_UNMET` | 409 | 依赖未完成（Day 8） |
+| M03 | `PIPELINE_NOT_FOUND` | 404 | 流水线不存在，或不属于当前团队 |
+| M03 | `PIPELINE_INVALID_STATE` | 409 | 状态机不允许该操作（如对终态取消） |
+| M03 | `PIPELINE_ROLE_MISSING` | 409 | 团队缺少某个角色的启用 Agent（`details.missing`） |
+| M03 | `PIPELINE_INTERRUPTED` | 409 | 流水线因后端重启被标记中断，需重新发起 |
 | M04 | `MODEL_PROVIDER_NOT_FOUND` | 404 | 供应商不存在，或不属于当前团队 |
 | M04 | `MODEL_PROVIDER_NAME_EXISTS` | 409 | 同团队内供应商名称重复 |
 | M04 | `MODEL_PROVIDER_DISABLED` | 409 | 供应商已停用，不能调用 |
@@ -349,6 +350,22 @@ Authorization: Bearer <access_token>
   而不是笼统地说「模型不会输出 JSON」。
 - 每次执行（成功或失败）都写 `m03_agent_runs`，并计入 M04 用量（失败也记一行，`status=error`）。
 
+### 9.0.5 已落地的流水线接口（Day 8，ADR-023）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/pipelines?status=&limit=` | 团队内流水线列表（含 `steps` 与 `total_tokens`） |
+| POST | `/api/v1/pipelines` | **202**；`{project_id?, name?, input, steps[{agent_id}], max_attempts}`，按给定顺序串成链 |
+| POST | `/api/v1/pipelines/from-template` | **202**；`{input, max_attempts}`，按 `planner→architect→coder→tester` 取每角色第一个启用 Agent |
+| GET | `/api/v1/pipelines/{id}` | 详情：状态、每步状态/尝试次数/tokens/耗时/输出、最终输出 |
+| POST | `/api/v1/pipelines/{id}/cancel` | **202**；`pending/running` → `cancelled`（在步骤边界生效） |
+
+- 建与执行需要 `project:write`；读需要 `project:read`；跨团队一律 404 `PIPELINE_NOT_FOUND`。
+- **异步语义**：接口返回 202 与初始快照，执行在后台进行；前端每 4 秒轮询详情，直到 `succeeded/failed/cancelled`。
+- 步骤存的是 **Agent 快照**（`agent_name/role/agent_version/model`），事后改 Agent 不会让历史记录失真。
+- 每一步失败会按 `max_attempts` 退避重试（2s/5s/10s）；仍失败则流水线 `failed`，`error_message` 指明是第几步、哪个 Agent。
+- 后端重启时，`running/pending` 的流水线被标记为 `failed`（`PIPELINE_INTERRUPTED`），**V1.0 不自动续跑**。
+- 对终态调用 `cancel` → 409 `PIPELINE_INVALID_STATE`。
 
 ### 9.1 团队权限矩阵（落地于 `backend/app/core/rbac.py`）
 
@@ -367,7 +384,7 @@ Authorization: Bearer <access_token>
 > `/apps/{id}/scorecard` 的 grade 字段，不能看逐日明细。权限判定函数收 `scope`
 > （`summary` / `detail`），viewer 传 `detail` 返回 403 `FORBIDDEN`。
 
-### 9.1 多语言（i18n）约定
+### 9.2 多语言（i18n）约定
 
 **语言是数据，不是枚举**（ADR-015）：支持哪些语言由 `m01_locales` 注册表决定，代码不写死清单。
 

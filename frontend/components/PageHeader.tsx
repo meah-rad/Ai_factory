@@ -51,6 +51,12 @@ export function PageHeader() {
         >
           {t("agents")}
         </Link>
+        <Link
+          href="/pipelines"
+          className="text-muted-foreground transition-colors hover:text-foreground"
+        >
+          {t("pipelines")}
+        </Link>
         <AccountMenu />
         <LocaleSwitcher />
       </nav>
