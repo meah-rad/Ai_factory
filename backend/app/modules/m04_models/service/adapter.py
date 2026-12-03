@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
+import httpcore
 
 from app.modules.m04_models.service.transport import AddressFailoverTransport
 
@@ -51,6 +52,7 @@ class ChatResult:
     total_tokens: int
     usage_estimated: bool
     latency_ms: int
+    finish_reason: str | None = None
     raw_usage: dict[str, Any] = field(default_factory=dict)
 
 
@@ -70,10 +72,14 @@ class OpenAICompatibleClient:
         base_url: str,
         api_key: str,
         timeout: httpx.Timeout | None = None,
+        resolve_ips: str | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self._api_key = api_key
         self._timeout = timeout or _DEFAULT_TIMEOUT
+        self._resolve_ips = [
+            part.strip() for part in (resolve_ips or "").split(",") if part.strip()
+        ]
 
     def _headers(self) -> dict[str, str]:
         return {
@@ -88,7 +94,8 @@ class OpenAICompatibleClient:
         url = f"{self.base_url}{path}"
         try:
             async with httpx.AsyncClient(
-                timeout=self._timeout, transport=AddressFailoverTransport()
+                timeout=self._timeout,
+                transport=AddressFailoverTransport(override_addresses=self._resolve_ips),
             ) as client:
                 response = await client.request(
                     method, url, headers=self._headers(), json=payload
@@ -97,7 +104,13 @@ class OpenAICompatibleClient:
             raise ProviderRequestError("上游请求超时", upstream_status=None) from exc
         except httpx.HTTPError as exc:
             raise ProviderRequestError(
-                f"无法连接上游：{exc.__class__.__name__}"
+                f"无法连接上游：{exc.__class__.__name__}（{exc}）"
+            ) from exc
+        except httpcore.HTTPError as exc:
+            # 自建的故障转移传输层直接把 httpcore 异常抛上来，httpx 不会再包装一次；
+            # 这里兜底，避免任何链路异常变成平台的 500。
+            raise ProviderRequestError(
+                f"上游连接异常：{exc.__class__.__name__}（{exc}）"
             ) from exc
 
         if response.status_code >= 400:
@@ -157,13 +170,13 @@ class OpenAICompatibleClient:
             raise ProviderRequestError("上游响应缺少 `choices`")
         message = choices[0].get("message") if isinstance(choices[0], dict) else None
         content = (message or {}).get("content") if isinstance(message, dict) else None
+        finish_reason: str | None = choices[0].get("finish_reason")
         if not isinstance(content, str) or not content.strip():
             # 推理模型（如 glm-5.x 的思考模式）会把 max_tokens 先花在 reasoning_content 上，
             # 预算太小就会「只有推理、没有正文」。这不是协议错误，必须让调用方看懂原因。
             reasoning = (
                 message.get("reasoning_content") if isinstance(message, dict) else None
             )
-            finish_reason = choices[0].get("finish_reason")
             if reasoning:
                 raise ProviderRequestError(
                     "上游只返回了推理内容、没有正文（推理模型请调大 max_tokens）",
@@ -189,6 +202,7 @@ class OpenAICompatibleClient:
             total_tokens=total_tokens,
             usage_estimated=estimated,
             latency_ms=latency_ms,
+            finish_reason=str(finish_reason) if finish_reason else None,
             raw_usage=usage,
         )
 

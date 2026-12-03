@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import uuid
 from datetime import datetime
 from typing import Any, Literal
@@ -13,6 +14,26 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 _BASE_URL_PATTERN = r"^https?://[^\s]+$"
+
+
+def _normalize_ips(raw: str | None) -> str | None:
+    """把「, 或空格分隔的 IP 列表」规范化；非法地址直接拒绝，不静默丢弃。"""
+
+    if raw is None:
+        return None
+    parts = [part.strip() for part in raw.replace(";", ",").replace(" ", ",").split(",")]
+    seen: list[str] = []
+    for part in parts:
+        if not part:
+            continue
+        try:
+            address = ipaddress.ip_address(part)
+        except ValueError as exc:
+            raise ValueError(f"不是合法的 IP 地址：{part}") from exc
+        text = str(address)
+        if text not in seen:
+            seen.append(text)
+    return ",".join(seen) or None
 
 
 class ModelSpec(BaseModel):
@@ -25,6 +46,7 @@ class ProviderCreateIn(BaseModel):
     name: str = Field(min_length=1, max_length=64)
     kind: Literal["openai_compatible"] = "openai_compatible"
     base_url: str = Field(pattern=_BASE_URL_PATTERN, max_length=255)
+    resolve_ips: str | None = Field(default=None, max_length=255)
     api_key: str = Field(min_length=8, max_length=512)
     models: list[ModelSpec] = Field(default_factory=list, max_length=64)
     enabled: bool = True
@@ -34,10 +56,16 @@ class ProviderCreateIn(BaseModel):
     def _strip_trailing_slash(cls, v: str) -> str:
         return v.rstrip("/")
 
+    @field_validator("resolve_ips")
+    @classmethod
+    def _check_ips(cls, v: str | None) -> str | None:
+        return _normalize_ips(v)
+
 
 class ProviderPatchIn(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=64)
     base_url: str | None = Field(default=None, pattern=_BASE_URL_PATTERN, max_length=255)
+    resolve_ips: str | None = Field(default=None, max_length=255)
     api_key: str | None = Field(default=None, min_length=8, max_length=512)
     models: list[ModelSpec] | None = Field(default=None, max_length=64)
     enabled: bool | None = None
@@ -46,6 +74,11 @@ class ProviderPatchIn(BaseModel):
     @classmethod
     def _strip_trailing_slash(cls, v: str | None) -> str | None:
         return v.rstrip("/") if v else v
+
+    @field_validator("resolve_ips")
+    @classmethod
+    def _check_ips(cls, v: str | None) -> str | None:
+        return _normalize_ips(v)
 
 
 class ProviderOut(BaseModel):
@@ -56,6 +89,7 @@ class ProviderOut(BaseModel):
     name: str
     kind: str
     base_url: str
+    resolve_ips: str | None = None
     models: list[ModelSpec]
     enabled: bool
     api_key_last4: str

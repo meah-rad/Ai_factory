@@ -96,6 +96,10 @@ foreach ($spec in $providersSpec) {
         api_key  = [string]$spec.api_key
         models   = @(@{ id = [string]$spec.model })
     }
+    # 可选：供应商 DNS 不可靠时固定可用 IP（等价于 hosts 记录）
+    if ($spec.PSObject.Properties.Name -contains 'resolve_ips' -and $spec.resolve_ips) {
+        $payload.resolve_ips = [string]$spec.resolve_ips
+    }
     $r = Req POST '/providers' $payload $ctxA.headers
     Expect ("创建供应商 {0}" -f $spec.name) $r.code 201
 

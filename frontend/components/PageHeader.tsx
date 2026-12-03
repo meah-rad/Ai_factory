@@ -45,6 +45,12 @@ export function PageHeader() {
         >
           {t("models")}
         </Link>
+        <Link
+          href="/settings/agents"
+          className="text-muted-foreground transition-colors hover:text-foreground"
+        >
+          {t("agents")}
+        </Link>
         <AccountMenu />
         <LocaleSwitcher />
       </nav>

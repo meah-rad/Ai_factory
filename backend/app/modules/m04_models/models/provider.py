@@ -62,6 +62,9 @@ class Provider(Base, TimestampMixin):
         String(32), nullable=False, server_default="openai_compatible"
     )
     base_url: Mapped[str] = mapped_column(String(255), nullable=False)
+    #: 可选的固定地址（逗号分隔的 IP）。等价于给这个域名写一条 hosts 记录：
+    #: 有些第三方网关的 DNS 会解析到不可达的节点，而实际可用的节点 IP 稳定不变。
+    resolve_ips: Mapped[str | None] = mapped_column(String(255), nullable=True)
     api_key_cipher: Mapped[str] = mapped_column(String(512), nullable=False)
     api_key_last4: Mapped[str] = mapped_column(String(8), nullable=False)
     models: Mapped[list[dict[str, Any]]] = mapped_column(

@@ -193,10 +193,14 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | M02 | `PROJECT_NOT_FOUND` | 404 | |
 | M02 | `PROJECT_SLUG_TAKEN` | 409 | 团队内 slug 重复 |
 | M02 | `PROJECT_ARCHIVED` | 409 | 已归档，不可写 |
-| M03 | `TASK_INVALID_TRANSITION` | 409 | 状态机非法迁移 |
-| M03 | `AGENT_BUDGET_EXCEEDED` | 422 | 步数/token/超时超限 |
-| M03 | `AGENT_RUN_FAILED` | 500 | 执行失败（细节在 run 里） |
-| M03 | `TASK_DEPENDENCY_UNMET` | 409 | 依赖未完成 |
+| M03 | `AGENT_NOT_FOUND` | 404 | Agent 不存在，或不属于当前团队 |
+| M03 | `AGENT_NAME_EXISTS` | 409 | 同团队内 Agent 名称重复 |
+| M03 | `AGENT_DISABLED` | 409 | Agent 已停用，不能执行 |
+| M03 | `AGENT_PROVIDER_MISSING` | 409 | Agent 引用的供应商已被删除，需重新指定 |
+| M03 | `AGENT_OUTPUT_INVALID` | 422 | 模型输出不满足 `output_schema`，或被 `max_tokens` 截断（`details.hint`） |
+| M03 | `TASK_INVALID_TRANSITION` | 409 | 状态机非法迁移（Day 8） |
+| M03 | `AGENT_BUDGET_EXCEEDED` | 422 | 步数/token/超时超限（Day 8） |
+| M03 | `TASK_DEPENDENCY_UNMET` | 409 | 依赖未完成（Day 8） |
 | M04 | `MODEL_PROVIDER_NOT_FOUND` | 404 | 供应商不存在，或不属于当前团队 |
 | M04 | `MODEL_PROVIDER_NAME_EXISTS` | 409 | 同团队内供应商名称重复 |
 | M04 | `MODEL_PROVIDER_DISABLED` | 409 | 供应商已停用，不能调用 |
@@ -305,7 +309,7 @@ Authorization: Bearer <access_token>
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/v1/providers` | 团队内供应商列表；**只回 `api_key_last4`，永不明文** |
-| POST | `/api/v1/providers` | 201；`{name, kind, base_url, api_key, models[], enabled}`，Key 加密入库 |
+| POST | `/api/v1/providers` | 201；`{name, kind, base_url, api_key, models[], enabled, resolve_ips?}`，Key 加密入库 |
 | GET | `/api/v1/providers/{id}` | 详情（权限 `project:read`） |
 | PATCH | `/api/v1/providers/{id}` | 改名/换 Base URL/换 Key/改模型清单/启停（`model:admin`） |
 | DELETE | `/api/v1/providers/{id}` | 204（`model:admin`）；用量记录保留 |
@@ -320,6 +324,33 @@ Authorization: Bearer <access_token>
 - **路由顺序**：`GET /providers/usage` 必须注册在 `GET /providers/{provider_id}` 之前，否则 `usage` 会被当成 UUID 解析。
 - 密钥密文格式 `v1.<nonce>.<ct>`（AES-256-GCM，根密钥由 `SECRET_KEY` 经 HKDF 派生）；
   `SECRET_KEY` 一旦更换，已存 Key 全部不可解，必须重填。
+- 可选字段 `resolve_ips`（逗号分隔 IP）：**填了就跳过 DNS，只连这些地址**，SNI/证书仍按原域名。
+  用于「网关 DNS 解析到不可达节点」的情况（实测 `api.a6api.vip` 换过一次 DNS，旧记录可用）。
+  非法 IP → 422 `VALIDATION_FAILED`；PATCH 传空串表示清除、回到系统 DNS。
+
+### 9.0.4 已落地的 Agent 接口（Day 7，ADR-022）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/agents/templates` | 四个内置角色模板（`planner/architect/coder/tester`），**只读常量，不预置数据** |
+| GET | `/api/v1/agents` | 团队内 Agent 列表（含当前版本 `version`） |
+| POST | `/api/v1/agents` | 201；`{name, role, provider_id, model, system_prompt, output_schema?, temperature, max_tokens, max_steps, skills[], tools[]}`，同时创建 version 1 |
+| GET | `/api/v1/agents/{id}` | 详情 + 当前版本 |
+| PATCH | `/api/v1/agents/{id}` | 元数据与启停；**行为字段（prompt/schema/temperature/max_tokens/max_steps/skills/tools）有变化才追加新版本** |
+| DELETE | `/api/v1/agents/{id}` | 204；运行记录随 Agent 级联删除 |
+| GET | `/api/v1/agents/{id}/versions` | 版本历史（不可变，只追加） |
+| POST | `/api/v1/agents/{id}/run` | `{input, project_id?}` → `{status, text, data, prompt_tokens, completion_tokens, total_tokens, latency_ms, agent_version}` |
+| GET | `/api/v1/agents/{id}/runs?limit=` | 最近运行记录（含失败） |
+
+- 管理（建/改/删）需要 `model:admin`；执行需要 `project:write`；读需要 `project:read`；跨团队一律 404 `AGENT_NOT_FOUND`。
+- **运行时锁版本**：执行开始时取快照，跑的过程中改 Agent 不影响本次执行；`agent_version` 记录在运行行上。
+- 结构化输出：`output_schema` 非空时要求模型只输出 JSON，平台去除 ``` 围栏后解析；失败 → 422 `AGENT_OUTPUT_INVALID`。
+- `finish_reason == "length"` **单独归因**（推理模型常见）：`details.hint` 提示调大该 Agent 的 `max_tokens`，
+  而不是笼统地说「模型不会输出 JSON」。
+- 每次执行（成功或失败）都写 `m03_agent_runs`，并计入 M04 用量（失败也记一行，`status=error`）。
+
+
+### 9.1 团队权限矩阵（落地于 `backend/app/core/rbac.py`）
 
 | 权限 | owner | admin | member | viewer |
 |---|---|---|---|---|

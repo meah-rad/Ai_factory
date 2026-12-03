@@ -16,6 +16,7 @@ from app.modules.m01_users.api import i18n as m01_i18n
 from app.modules.m01_users.api import teams as m01_teams
 from app.modules.m02_projects.api import projects as m02_projects
 from app.modules.m04_models.api import providers as m04_providers
+from app.modules.m03_agents.api import agents as m03_agents
 from app.modules.m06_workspace.api import workspace as m06_workspace
 
 api_router = APIRouter(prefix="/api/v1")
@@ -32,6 +33,7 @@ api_router.include_router(m02_projects.router)
 # Day 5：M06 开发工作区（文件树 / 读写 / Git / 沙箱命令）
 api_router.include_router(m06_workspace.router)
 # Day 6：M04 模型接入（供应商 CRUD / 连接测试 / 对话 / 用量）
+api_router.include_router(m03_agents.router)
 api_router.include_router(m04_providers.router)
 
 # ---- 业务模块（按 Day 顺序逐个接入）----

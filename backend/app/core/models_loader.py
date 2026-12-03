@@ -18,4 +18,5 @@ def import_all_models() -> None:
     from app.modules.m01_users.models import token  # noqa: F401
     from app.modules.m01_users.models import user  # noqa: F401
     from app.modules.m02_projects.models import project  # noqa: F401
+    from app.modules.m03_agents.models import agent  # noqa: F401
     from app.modules.m04_models.models import provider  # noqa: F401

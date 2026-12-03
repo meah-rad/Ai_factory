@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import time
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -60,6 +61,7 @@ def _to_out(provider: Provider) -> ProviderOut:
         name=provider.name,
         kind=provider.kind,
         base_url=provider.base_url,
+        resolve_ips=provider.resolve_ips,
         models=[ModelSpec.model_validate(item) for item in provider.models],
         enabled=provider.enabled,
         api_key_last4=provider.api_key_last4,
@@ -77,7 +79,11 @@ def _client(provider: Provider) -> OpenAICompatibleClient:
             "API Key 无法解密（SECRET_KEY 可能已更换），请在供应商设置里重新填写",
             details={"reason": "secret_unreadable"},
         ) from exc
-    return OpenAICompatibleClient(base_url=provider.base_url, api_key=api_key)
+    return OpenAICompatibleClient(
+        base_url=provider.base_url,
+        api_key=api_key,
+        resolve_ips=provider.resolve_ips,
+    )
 
 
 def _models_payload(models: list[ModelSpec]) -> list[dict[str, Any]]:
@@ -140,6 +146,7 @@ async def create_provider(
                 name=name,
                 kind=payload.kind,
                 base_url=payload.base_url,
+                resolve_ips=payload.resolve_ips,
                 api_key_cipher=encrypt_secret(payload.api_key.strip()),
                 api_key_last4=mask_secret(payload.api_key.strip()),
                 models=_models_payload(payload.models),
@@ -179,6 +186,9 @@ async def update_provider(
                 provider.name = new_name
         if payload.base_url is not None:
             provider.base_url = payload.base_url
+        if payload.resolve_ips is not None:
+            # 空串 = 清除固定地址，回到系统 DNS
+            provider.resolve_ips = payload.resolve_ips or None
         if payload.api_key is not None:
             api_key = payload.api_key.strip()
             provider.api_key_cipher = encrypt_secret(api_key)
@@ -274,15 +284,37 @@ async def test_provider(
 # ------------------------------ 对话 ------------------------------
 
 
-async def chat(
-    *,
-    principal: Principal,
-    provider_id: uuid.UUID,
-    payload: ChatIn,
-) -> dict[str, Any]:
-    team_id = _active_team(principal)
-    require_permission(principal, "project:write", team_id=team_id)
+@dataclass(frozen=True, slots=True)
+class Completion:
+    """一次模型调用的结果（含计量信息），供 M03 Agent 等内部模块复用。"""
 
+    provider_name: str
+    model: str
+    content: str
+    prompt_tokens: int
+    completion_tokens: int
+    total_tokens: int
+    latency_ms: int
+    usage_event_id: int
+    usage_estimated: bool
+    finish_reason: str | None = None
+
+
+async def complete(
+    *,
+    team_id: uuid.UUID,
+    provider_id: uuid.UUID,
+    model: str,
+    messages: list[dict[str, str]],
+    temperature: float = 0.2,
+    max_tokens: int = 1024,
+    project_id: uuid.UUID | None = None,
+) -> Completion:
+    """供应商无关的一次补全。
+
+    **不做权限校验**（调用方负责）：M03 的 Agent 执行器已经校验过团队与权限，
+    再校验一次只会让「谁有权执行 Agent」这件事出现两个真相。
+    """
     async with get_session_factory()() as session:
         provider = await provider_repo.get(
             session, provider_id=provider_id, team_id=team_id
@@ -293,7 +325,7 @@ async def chat(
         raise ModelProviderDisabled(details={"provider": provider.name})
 
     allowed = [item["id"] for item in provider.models]
-    if allowed and payload.model not in allowed:
+    if allowed and model not in allowed:
         raise ValidationFailed(
             "该供应商未配置此模型",
             details={"field": "model", "allowed": allowed},
@@ -303,18 +335,18 @@ async def chat(
     started = time.perf_counter()
     try:
         result = await client.chat(
-            model=payload.model,
-            messages=[{"role": m.role, "content": m.content} for m in payload.messages],
-            temperature=payload.temperature,
-            max_tokens=payload.max_tokens,
+            model=model,
+            messages=messages,
+            temperature=temperature,
+            max_tokens=max_tokens,
         )
     except ProviderRequestError as exc:
         latency_ms = int((time.perf_counter() - started) * 1000)
         await _record_usage(
             team_id=team_id,
             provider_id=provider.id,
-            project_id=payload.project_id,
-            model=payload.model,
+            project_id=project_id,
+            model=model,
             prompt_tokens=0,
             completion_tokens=0,
             total_tokens=0,
@@ -334,8 +366,8 @@ async def chat(
     event = await _record_usage(
         team_id=team_id,
         provider_id=provider.id,
-        project_id=payload.project_id,
-        model=payload.model,
+        project_id=project_id,
+        model=model,
         prompt_tokens=result.prompt_tokens,
         completion_tokens=result.completion_tokens,
         total_tokens=result.total_tokens,
@@ -343,17 +375,49 @@ async def chat(
         status="ok",
         error_code=None,
     )
+    return Completion(
+        provider_name=provider.name,
+        model=model,
+        content=result.content,
+        prompt_tokens=result.prompt_tokens,
+        completion_tokens=result.completion_tokens,
+        total_tokens=result.total_tokens,
+        latency_ms=result.latency_ms,
+        usage_event_id=event.id,
+        usage_estimated=result.usage_estimated,
+        finish_reason=result.finish_reason,
+    )
+
+
+async def chat(
+    *,
+    principal: Principal,
+    provider_id: uuid.UUID,
+    payload: ChatIn,
+) -> dict[str, Any]:
+    team_id = _active_team(principal)
+    require_permission(principal, "project:write", team_id=team_id)
+
+    completion = await complete(
+        team_id=team_id,
+        provider_id=provider_id,
+        model=payload.model,
+        messages=[{"role": m.role, "content": m.content} for m in payload.messages],
+        temperature=payload.temperature,
+        max_tokens=payload.max_tokens,
+        project_id=payload.project_id,
+    )
     return {
-        "provider": provider.name,
-        "model": payload.model,
-        "content": result.content,
+        "provider": completion.provider_name,
+        "model": completion.model,
+        "content": completion.content,
         "usage": TokenUsage(
-            prompt_tokens=result.prompt_tokens,
-            completion_tokens=result.completion_tokens,
-            total_tokens=result.total_tokens,
+            prompt_tokens=completion.prompt_tokens,
+            completion_tokens=completion.completion_tokens,
+            total_tokens=completion.total_tokens,
         ),
-        "latency_ms": result.latency_ms,
-        "usage_event_id": event.id,
+        "latency_ms": completion.latency_ms,
+        "usage_event_id": completion.usage_event_id,
     }
 
 

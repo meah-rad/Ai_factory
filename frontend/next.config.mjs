@@ -13,6 +13,16 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
 
+  // Agent 单次执行要几十秒（推理模型实测 50–70s），Next 的 rewrite 代理默认会在
+  // 30s 左右以 `socket hang up / ECONNRESET` 断开，浏览器只看到 500。
+  // 这里放宽到 3 分钟；Day 8 起执行改为异步任务，请求本身就变短了。
+  experimental: {
+    proxyTimeout: 180_000,
+  },
+  httpAgentOptions: {
+    timeout: 180_000,
+  },
+
   // 同源代理：浏览器访问 /api/v1/* → 后端，避免 CORS 与 cookie 跨域问题
   // （生产环境由 Traefik 在同一域名下分流，路径保持不变）
   async rewrites() {

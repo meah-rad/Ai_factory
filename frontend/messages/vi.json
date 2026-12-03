@@ -9,7 +9,9 @@
     "language": "Ngôn ngữ",
     "switchLanguage": "Đổi ngôn ngữ",
     "projects": "Dự án",
-    "models": "Mô hình"
+    "models": "Mô hình",
+    "agents": "Tác nhân",
+    "delete": "Xóa"
   },
   "home": {
     "badge": "Hoàn thành Ngày 3 · tài khoản và đội nhóm đã hoạt động",
@@ -134,7 +136,12 @@
     "MODEL_PROVIDER_NOT_FOUND": "Không tìm thấy nhà cung cấp mô hình.",
     "MODEL_PROVIDER_NAME_EXISTS": "Đã tồn tại nhà cung cấp cùng tên.",
     "MODEL_PROVIDER_DISABLED": "Nhà cung cấp này đã bị tắt.",
-    "MODEL_PROVIDER_ERROR": "Nhà cung cấp trả về lỗi. Kiểm tra key, model ID và số dư."
+    "MODEL_PROVIDER_ERROR": "Nhà cung cấp trả về lỗi. Kiểm tra key, model ID và số dư.",
+    "AGENT_NOT_FOUND": "Không tìm thấy tác nhân, hoặc tác nhân thuộc nhóm khác.",
+    "AGENT_NAME_EXISTS": "Đã có tác nhân cùng tên trong nhóm.",
+    "AGENT_DISABLED": "Tác nhân này đã tắt nên không thể chạy.",
+    "AGENT_PROVIDER_MISSING": "Nhà cung cấp mà tác nhân tham chiếu đã bị xóa; hãy chọn lại.",
+    "AGENT_OUTPUT_INVALID": "Đầu ra của mô hình không khớp lược đồ (có thể bị cắt do max_tokens)."
   },
   "projects": {
     "title": "Dự án",
@@ -288,6 +295,54 @@
     "keyNotice": "Chỉ hỗ trợ endpoint tương thích OpenAI (/v1/chat/completions).",
     "created": "Đã lưu nhà cung cấp. Hãy bấm “Kiểm tra kết nối”.",
     "goLogin": "Đăng nhập",
-    "refresh": "Làm mới"
+    "refresh": "Làm mới",
+    "fieldResolveIps": "IP cố định (tùy chọn)",
+    "fieldResolveIpsHint": "Một số cổng bên thứ ba phân giải DNS tới nút không truy cập được. Điền vào đây sẽ bỏ qua DNS và kết nối trực tiếp địa chỉ đã chỉ định (giống bản ghi hosts); tên miền và xác thực TLS không đổi.",
+    "pinnedIps": "IP cố định: {ips}"
+  },
+  "agents": {
+    "title": "Tác nhân",
+    "subtitle": "Định nghĩa và chạy tác nhân: gắn mô hình với lời nhắc và cấu trúc đầu ra.",
+    "badge": "Day 7",
+    "listTitle": "Tác nhân trong nhóm",
+    "empty": "Chưa có tác nhân nào",
+    "emptyHint": "Chọn một mẫu bên phải để tạo tác nhân đầu tiên.",
+    "createTitle": "Tạo từ mẫu",
+    "template": "Mẫu",
+    "templateHint": "Mẫu chỉ là điểm khởi đầu — hãy sửa lời nhắc cho phù hợp.",
+    "name": "Tên",
+    "provider": "Nhà cung cấp",
+    "noProvider": "Chưa cấu hình nhà cung cấp",
+    "model": "Mô hình",
+    "temperature": "Nhiệt độ",
+    "maxTokens": "max_tokens",
+    "systemPrompt": "Lời nhắc hệ thống",
+    "outputSchema": "Lược đồ đầu ra (JSON Schema)",
+    "outputSchemaHint": "Để trống nếu chỉ cần văn bản; nếu có, tác nhân buộc trả về JSON.",
+    "create": "Tạo tác nhân",
+    "creating": "Đang tạo…",
+    "runTitle": "Chạy tác nhân",
+    "runTitleWith": "Chạy {name}",
+    "runPlaceholder": "Nhập yêu cầu hoặc nhiệm vụ…",
+    "run": "Chạy",
+    "running": "Đang chạy…",
+    "runningVersion": "Phiên bản v{version} · {model}",
+    "runMeta": "v{version} · {tokens} token · {latency} ms",
+    "history": "Lần chạy gần đây",
+    "selectAgent": "Chọn một tác nhân ở trên để chạy.",
+    "enabled": "Đang bật",
+    "disabled": "Đã tắt",
+    "enable": "Bật",
+    "disable": "Tắt",
+    "loginRequired": "Đăng nhập để quản lý tác nhân.",
+    "schemaInvalid": "Lược đồ đầu ra không phải JSON hợp lệ.",
+    "outputInvalid": "Mô hình không trả về JSON đúng lược đồ; nếu bị cắt do max_tokens, hãy tăng giới hạn.",
+    "role": {
+      "planner": "Lập kế hoạch",
+      "architect": "Kiến trúc",
+      "coder": "Lập trình",
+      "tester": "Kiểm thử",
+      "custom": "Tùy chỉnh"
+    }
   }
 }

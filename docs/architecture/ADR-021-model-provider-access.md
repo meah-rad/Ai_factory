@@ -48,12 +48,23 @@ plaintext  --AES-256-GCM(random 12B nonce)--> "v1.<b64url(nonce)>.<b64url(cipher
 - 用 `anyio.getaddrinfo` 拿全部地址（进程内缓存 60s）；
 - 逐个 IP 用 `httpcore.AsyncConnectionPool` + `_PinnedBackend` 直连；
 - **TLS 仍按原 hostname 做 SNI 与证书校验**（只替换 TCP 目标，不改 TLS 身份）；
-- 仅对 `ConnectError` / `ConnectTimeout` 换下一个地址；HTTP 层错误照常返回（4xx 是业务错误，不该换 IP 重试）；
+- 仅对链路级异常换下一个地址：`NetworkError`（含 `ConnectError`/`ReadError`/`WriteError`）、`ProtocolError`（含 `RemoteProtocolError` —— TLS 握手后对端直接断开，正是坏节点的典型表现）、`TimeoutException`；HTTP 层错误照常返回（4xx 是业务错误，不该换 IP 重试）；
 - 手工补 `Host` 头 —— `httpcore` 直连时不会自动加，会报 `Missing mandatory Host: header`。
 
+**补充（Day 7 实测修正）**：只捕获 `ConnectError`/`ConnectTimeout` 是不够的。坏节点表现为「TCP 能连、TLS 建立后立刻断开」，抛的是 `httpcore.RemoteProtocolError: Server disconnected without sending a response.`；而且它没有被 httpx 包装，直接冒成平台 500。修法两层：
+
+1. 传输层把 `ProtocolError` 也当作该地址不可用，继续试下一个 IP；
+2. 适配器兜底捕获 `httpcore.HTTPError` → `ProviderRequestError`，**任何链路异常都不允许变成 500**（平台 5xx 只能表示平台自身故障）。
+
+**还有一个 DNS 每天都在变的情况**：`api.a6api.vip` 后来只解析到 `183.192.65.101`（443 直接被丢包），可用的 `172.80.127.126` 已不在解析结果里 —— 换 IP 也救不回来。于是增加供应商级可选字段 `resolve_ips`（逗号分隔的 IP）：填了就完全跳过 DNS，只连这些地址，SNI 与证书校验仍用原域名。语义等价于给这个域名写一条 hosts 记录，但**存在数据库里、按团队配置、可随时清除**，比改宿主机 hosts 可审计得多。
+
+- 界面入口：模型供应商页「固定 IP（可选）」，卡片上以琥珀色标注「固定 IP：x.x.x.x」，提醒运维「这里写死了一个地址」；
+- 校验：非法 IP 直接 422，不静默丢弃；
+- 清除：提交空串即回到系统 DNS。
+
 **被否**：
-- 在 hosts 里写死好 IP：运维脆弱、换 IP 就崩；
-- 让用户自己填 IP：把网络问题推给用户；
+- 在宿主机 hosts 里写死好 IP：运维脆弱、换 IP 就崩、重建环境就丢（「放进供应商配置、可选、可清除」的 `resolve_ips` 才是接受的形态）；
+- **强制**用户填 IP：默认仍走 DNS + 自动故障转移，`resolve_ips` 只在自动切换救不回来时才用；
 - 失败重试整条请求 3 次：坏 IP 仍在列表首位，重试仍全失败（实测如此）；
 - 换用 aiohttp + 自己写 TLS：证书校验要自己实现，风险更高。
 

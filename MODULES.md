@@ -150,16 +150,25 @@ async def assert_project_in_team(session, project_id, team_id) -> None    # 供 
 
 **职责**：把「一个需求」变成「一串按依赖执行、可恢复、可审计的 Agent 运行」。
 
-**拥有的表**
+**Day 7 已落地的表（Agent 定义与执行）**
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
-| `m03_agents` | `id, team_id, name, role, model_id, system_prompt, skills(jsonb), tools(jsonb), is_builtin` | Agent 定义 |
+| `m03_agents` | `id, team_id, name(64), role, description, provider_id, model(128), current_version, enabled, created_by` + `uq(team_id,name)` | 身份与当前版本号；`role ∈ planner/architect/coder/tester/custom` |
+| `m03_agent_versions` | `id, agent_id, version, system_prompt(text), output_schema(jsonb), temperature, max_tokens, max_steps, skills(jsonb), tools(jsonb)` + `uq(agent_id,version)` | 行为字段快照，**只追加不改写** |
+| `m03_agent_runs` | `id, team_id, agent_id, agent_version, project_id, status(ok\|error), input(jsonb), output(jsonb), prompt/completion/total_tokens, latency_ms, error_code, error_message, created_at` | 每次执行一行（含失败），前端可视化数据源 |
+
+> 不用 `current_version_id` 外键：循环外键会让建表顺序与删除语义复杂化，整数版本号 + 唯一约束等价。
+> 行为字段（prompt/schema/温度/上限/tools/skills）变化才追加版本；改名、换供应商、启停不产生版本。
+
+**Day 8 待落地的表（任务编排）**
+
+| 表 | 关键列 | 说明 |
+|---|---|---|
 | `m03_tasks` | `id, project_id, team_id, parent_id, title, goal, status, priority, depends_on_count, budget(jsonb)` | 任务 |
 | `m03_task_edges` | `parent_id, child_id` | DAG 边 |
 | `m03_task_events` | `id(bigserial), task_id, from_status, to_status, reason, actor, created_at` | 状态机审计（只追加） |
-| `m03_agent_runs` | `id, task_id, agent_id, status, started_at, finished_at, tokens_in, tokens_out, cost_usd, error_code` | 一次执行 |
-| `m03_agent_run_steps` | `id(bigserial), run_id, seq, kind(tool/llm/observation), payload(jsonb), duration_ms` | 执行细节，前端可视化数据源 |
+| `m03_agent_run_steps` | `id(bigserial), run_id, seq, kind(tool/llm/observation), payload(jsonb), duration_ms` | 工具循环细节 |
 
 **内置四类 Agent**
 
@@ -170,14 +179,29 @@ async def assert_project_in_team(session, project_id, team_id) -> None    # 供 
 | `coder` | 子任务 + 技术方案 + Skill | 代码变更（文件级 patch） |
 | `tester` | 代码 + 测试命令 | 测试结果 + 失败归因 + 修复建议 |
 
-**对外接口**
+**对外接口（Day 7 已实现的签名）**
 
 ```python
-async def create_task_graph(project_id: UUID, tasks: list[TaskSpec]) -> list[UUID]
-async def start_task(task_id: UUID) -> None                    # 入队 q_agent
-async def transition(task_id: UUID, to: TaskStatus, reason: str) -> None   # 唯一状态变更入口
-async def get_task_snapshot(task_id: UUID) -> TaskSnapshot
+async def list_agents(principal, session) -> list[Agent]
+async def get_agent(principal, session, agent_id: UUID) -> Agent
+async def create_agent(principal, session, payload: AgentCreateIn) -> Agent
+async def update_agent(principal, session, agent_id: UUID, payload: AgentPatchIn) -> Agent
+async def delete_agent(principal, session, agent_id: UUID) -> None
+async def list_versions(principal, session, agent_id: UUID) -> list[AgentVersion]
+async def run_agent(principal, session, agent_id: UUID, payload: RunIn) -> AgentRun
+async def list_runs(principal, session, agent_id: UUID, limit: int) -> list[AgentRun]
 ```
+
+Task 相关（Day 8）：`create_task_graph / start_task / transition / get_task_snapshot`。
+
+**关键规则**
+
+- **运行时锁版本**：`run_agent` 先取快照（agent id/name/model/provider/version），执行期间改 Agent 不影响本次；`agent_version` 写进运行行。
+- 模板（planner/architect/coder/tester）是**只读常量**，不预置数据 —— 模板要引用团队各自的供应商与模型。
+- `output_schema` 非空时要求「只输出 JSON」，平台去围栏后解析；解析失败 → 422 `AGENT_OUTPUT_INVALID`；
+  `finish_reason=length` 单独归因并提示调大 `max_tokens`（推理模型很常见）。
+- 每次执行都计入 M04 用量（失败记 `status=error`，token 记 0），并写 `m03_agent_runs`。
+- 权限：管理 `model:admin`、执行 `project:write`、读 `project:read`；跨团队一律 404。
 
 **状态机**：见 `ARCHITECTURE.md` §5.2。**所有状态变更必须走 `transition()`**，禁止直接 UPDATE。
 
@@ -193,7 +217,7 @@ async def get_task_snapshot(task_id: UUID) -> TaskSnapshot
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
-| `m04_providers` | `id, team_id, name(64), kind, base_url, api_key_cipher, api_key_last4, models(jsonb), enabled, created_by` + `uq(team_id,name)` | 供应商 + 加密后的密钥；`models` 存 `[{id, display_name, context_window}]`，不单独建模型表（V1.0 一个供应商几个模型，够用） |
+| `m04_providers` | `id, team_id, name(64), kind, base_url, resolve_ips, api_key_cipher, api_key_last4, models(jsonb), enabled, created_by` + `uq(team_id,name)` | 供应商 + 加密后的密钥；`models` 存 `[{id, display_name, context_window}]`，不单独建模型表（V1.0 一个供应商几个模型，够用）；`resolve_ips` 可选固定地址（域名 DNS 不可靠时跳过解析） |
 | `m04_usage_events` | `id(bigserial), team_id, provider_id, project_id?, model, prompt_tokens, completion_tokens, total_tokens, latency_ms, status(ok\|error), error_code, created_at` | 用量流水（只追加，含失败） |
 
 > Day 6 只落地这两张表。原计划的 `m04_models`（独立模型表 + 价格）、`task_id`、`cost_usd` 推迟：

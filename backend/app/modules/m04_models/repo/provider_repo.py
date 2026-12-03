@@ -51,12 +51,14 @@ async def create(
     models: list[dict[str, Any]],
     enabled: bool,
     created_by: uuid.UUID,
+    resolve_ips: str | None = None,
 ) -> Provider:
     provider = Provider(
         team_id=team_id,
         name=name,
         kind=kind,
         base_url=base_url,
+        resolve_ips=resolve_ips,
         api_key_cipher=api_key_cipher,
         api_key_last4=api_key_last4,
         models=models,

@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 <#
-    一键自检：验证 Day 1–6 验收标准
+    一键自检：验证 Day 1–7 验收标准
       1) docker compose 配置语法
       2) 五个服务容器全部 running（且 healthy）
       3) 文档一致性（ADR 文件存在、MODULES 含 M11、无陈旧 M01–M10 引用）
@@ -11,6 +11,9 @@
       8) 认证与权限（注册/登录/刷新轮换与复用检测/团队隔离/RBAC/限流）
       9) 项目管理（需求版本栈/状态机/软删除/跨团队隔离）
      10) 开发工作区与沙箱（文件读写/路径防护/Git/命令白名单/归档只读）
+
+     11) 模型接入与计量（两供应商/密钥加密/连接测试/Token 计量/团队隔离）
+     12) Agent 框架（模板/版本不可变/结构化执行/启停/团队隔离）
 
     用法： powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
            （本机只有 Windows PowerShell 5.1，没有 pwsh 7）
@@ -150,6 +153,11 @@ try {
     Test-Step '模型接入与计量' {
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-models.ps1')
         if ($LASTEXITCODE -ne 0) { throw "check-models.ps1 退出码 $LASTEXITCODE" }
+    }
+
+    Test-Step 'Agent 框架' {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-agents.ps1')
+        if ($LASTEXITCODE -ne 0) { throw "check-agents.ps1 退出码 $LASTEXITCODE" }
     }
 }
 finally {

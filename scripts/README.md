@@ -72,13 +72,29 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-i18n.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-models.ps1
 ```
 
-凭据从仓库根的 `.secrets/providers.local.json` 读取（`{ "providers": [{ "name", "base_url", "api_key", "model" }] }`），
+凭据从仓库根的 `.secrets/providers.local.json` 读取（`{ "providers": [{ "name", "base_url", "api_key", "model", "resolve_ips"? }] }`），
 该目录已被 `.gitignore` 忽略，**脚本本身不含任何真实 Key**。缺少文件时脚本直接报错退出，
 而不是静默跳过 —— 否则「模型接入没验证」会伪装成「自检通过」。
+可选的 `resolve_ips`（逗号分隔 IP）会原样传给接口：供应商域名解析到不可达节点时，
+用它固定可用地址（等价于 hosts 记录，SNI 与证书校验不变）。
 
 断言：两个供应商创建成功且只回 `****abcd`、响应里不出现明文 Key、连接测试 `ok`、真实调用返回非空正文、
 token 计量 > 0 且写了用量事件、`/providers/usage` 随调用增长并按模型分组、跨团队 404、
 换 Key 后只暴露新尾 4 位、停用后调用 409 `MODEL_PROVIDER_DISABLED`、删除后 404。
+
+## check-agents.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-agents.ps1
+```
+
+需要 `.secrets/providers.local.json`（会真实调用一次模型，约 60 秒）。断言：四个模板、创建 201 且版本为 1、
+同名 409 `AGENT_NAME_EXISTS`、结构化执行 `status=ok` 且 `data` 非空、token > 0、改行为字段 → 版本 2、
+只改元数据不产生版本、运行记录非空、跨团队 404、他人团队列表为空、停用后执行 409 `AGENT_DISABLED`、
+删除后 404。
+
+> `max_tokens` 用的是 **8000**：`glm-5.3-flash` 是推理模型，4000 仍可能被截断（截断时接口返回
+> 422 `AGENT_OUTPUT_INVALID` 且 `details.hint` 说明是长度问题，不是「模型不会输出 JSON」）。
 
 ## 常见坑记录
 
@@ -91,3 +107,8 @@ token 计量 > 0 且写了用量事件、`/providers/usage` 随调用增长并�
 - `ProviderOut.api_key_last4` 返回的是**脱敏字符串** `****UHcy`，不是裸的 4 位；断言时要拼前缀。
 - 前端新增页面后必须 `docker compose build frontend && up -d frontend`：`up -d` 在镜像未变时
   不会重建容器，路由会一直是 404（`.next/server/app` 里没有该目录就是没编进去）。
+- **长耗时的后端调用不要只靠前端代理验证**：Agent 一次执行 50–70s，Next 的 rewrite 代理会
+  `socket hang up (ECONNRESET)` 并给浏览器 500，而后端日志是 200 —— 已用
+  `experimental.proxyTimeout` 放宽到 3 分钟；怀疑「后端 500」时先看 `docker compose logs frontend`。
+- 前端 `apiRequest(path, init, { auth })`：`auth` 是**第三个参数**，写进 `init` 会被 TS 拒绝
+  （`'auth' does not exist in type 'RequestInit'`）；`body` 要自己 `JSON.stringify`。

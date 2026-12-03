@@ -1,0 +1,474 @@
+"""M03 服务层：Agent 定义、不可变版本、单轮执行。
+
+三条不变式
+----------
+1. **行为变更必须产生新版本**：`system_prompt / tools / skills / 采样参数` 的任何改动都追加
+   `m03_agent_versions` 一行，并把 `current_version` 指向它；旧版本永不修改。
+2. **执行时锁定版本**：运行时只在内存里用"加载到的那个版本"，并把版本号写进运行记录；
+   执行过程中别人改 Agent 不影响本次结果。
+3. **成败都记运行记录**：包括上游报错（token 记 0 并带错误码），否则 Day 21 的成本统计会漏账。
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+import uuid
+from typing import Any
+
+from sqlalchemy.exc import IntegrityError
+
+from app.core.db import get_session_factory, transaction
+from app.core.errors import (
+    AgentDisabled,
+    AgentNameExists,
+    AgentNotFound,
+    AgentOutputInvalid,
+    AgentProviderMissing,
+    ModelProviderError,
+    ModelProviderNotFound,
+    TeamRequired,
+    ValidationFailed,
+)
+from app.core.principal import Principal
+from app.core.rbac import require_permission
+from app.modules.m03_agents.models.agent import Agent, AgentRun, AgentVersion
+from app.modules.m03_agents.repo import agent_repo
+from app.modules.m03_agents.schemas.agent import (
+    AgentCreateIn,
+    AgentListOut,
+    AgentOut,
+    AgentPatchIn,
+    AgentVersionOut,
+    RunIn,
+    RunListOut,
+    RunOut,
+)
+from app.modules.m04_models.repo import provider_repo
+from app.modules.m04_models.service import provider_service
+
+BEHAVIOR_FIELDS = (
+    "system_prompt",
+    "output_schema",
+    "temperature",
+    "max_tokens",
+    "max_steps",
+    "skills",
+    "tools",
+)
+
+_JSON_FENCE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$", re.IGNORECASE)
+
+
+def _active_team(principal: Principal) -> uuid.UUID:
+    team_id = principal.active_team_id
+    if team_id is None:
+        raise TeamRequired()
+    return team_id
+
+
+def _version_out(version: AgentVersion) -> AgentVersionOut:
+    return AgentVersionOut(
+        version=version.version,
+        system_prompt=version.system_prompt,
+        output_schema=version.output_schema,
+        temperature=version.temperature,
+        max_tokens=version.max_tokens,
+        max_steps=version.max_steps,
+        skills=list(version.skills),
+        tools=list(version.tools),
+        created_at=version.created_at,
+    )
+
+
+def _current_version_obj(agent: Agent) -> AgentVersion:
+    for item in agent.versions:
+        if item.version == agent.current_version:
+            return item
+    raise ValidationFailed(
+        "Agent 的当前版本不存在（数据不一致）",
+        details={"agent_id": str(agent.id), "current_version": agent.current_version},
+    )
+
+
+def _agent_out(agent: Agent) -> AgentOut:
+    return AgentOut(
+        id=agent.id,
+        team_id=agent.team_id,
+        name=agent.name,
+        role=agent.role,
+        description=agent.description,
+        provider_id=agent.provider_id,
+        model=agent.model,
+        current_version=agent.current_version,
+        enabled=agent.enabled,
+        created_at=agent.created_at,
+        updated_at=agent.updated_at,
+        version=_version_out(_current_version_obj(agent)),
+    )
+
+
+def _version_fields(payload: AgentCreateIn | AgentPatchIn, base: dict[str, Any] | None = None) -> dict[str, Any]:
+    """把请求里的行为字段叠加到 `base`（当前版本）上，只取真正有值的键。"""
+    merged: dict[str, Any] = dict(base or {})
+    for name in BEHAVIOR_FIELDS:
+        value = getattr(payload, name, None)
+        if value is None:
+            continue
+        if name in ("skills", "tools"):
+            seen: list[str] = []
+            for item in value:
+                cleaned = item.strip()
+                if cleaned and cleaned not in seen:
+                    seen.append(cleaned)
+            merged[name] = seen
+        else:
+            merged[name] = value
+    return merged
+
+
+async def _assert_provider(session: Any, *, team_id: uuid.UUID, provider_id: uuid.UUID) -> None:
+    provider = await provider_repo.get(session, provider_id=provider_id, team_id=team_id)
+    if provider is None:
+        raise ModelProviderNotFound(details={"provider_id": str(provider_id)})
+
+
+# ------------------------------ 定义 ------------------------------
+
+
+async def list_agents(
+    *, principal: Principal, role: str | None = None, enabled: bool | None = None
+) -> AgentListOut:
+    team_id = _active_team(principal)
+    require_permission(principal, "project:read", team_id=team_id)
+    async with get_session_factory()() as session:
+        agents = await agent_repo.list_for_team(
+            session, team_id=team_id, role=role, enabled=enabled
+        )
+        return AgentListOut(items=[_agent_out(a) for a in agents])
+
+
+async def get_agent(*, principal: Principal, agent_id: uuid.UUID) -> AgentOut:
+    team_id = _active_team(principal)
+    require_permission(principal, "project:read", team_id=team_id)
+    async with get_session_factory()() as session:
+        agent = await agent_repo.get(session, agent_id=agent_id, team_id=team_id)
+        if agent is None:
+            raise AgentNotFound()
+        return _agent_out(agent)
+
+
+async def create_agent(*, principal: Principal, payload: AgentCreateIn) -> AgentOut:
+    team_id = _active_team(principal)
+    require_permission(principal, "model:admin", team_id=team_id)
+
+    async with transaction() as session:
+        await _assert_provider(session, team_id=team_id, provider_id=payload.provider_id)
+        existing = await agent_repo.get_by_name(session, team_id=team_id, name=payload.name.strip())
+        if existing is not None:
+            raise AgentNameExists(details={"name": payload.name.strip()})
+
+        try:
+            agent = await agent_repo.create(
+                session,
+                team_id=team_id,
+                name=payload.name.strip(),
+                role=payload.role,
+                description=payload.description,
+                provider_id=payload.provider_id,
+                model=payload.model,
+                current_version=1,
+                enabled=True,
+                created_by=principal.user_id,
+            )
+        except IntegrityError as exc:  # 并发下同名
+            raise AgentNameExists(details={"name": payload.name.strip()}) from exc
+
+        await agent_repo.add_version(
+            session,
+            agent_id=agent.id,
+            version=1,
+            system_prompt=payload.system_prompt,
+            output_schema=payload.output_schema,
+            temperature=payload.temperature,
+            max_tokens=payload.max_tokens,
+            max_steps=payload.max_steps,
+            skills=_version_fields(payload)["skills"],
+            tools=_version_fields(payload)["tools"],
+            created_by=principal.user_id,
+        )
+        await session.flush()
+        await session.refresh(agent)
+        return _agent_out(agent)
+
+
+async def update_agent(
+    *, principal: Principal, agent_id: uuid.UUID, payload: AgentPatchIn
+) -> AgentOut:
+    team_id = _active_team(principal)
+    require_permission(principal, "model:admin", team_id=team_id)
+
+    async with transaction() as session:
+        agent = await agent_repo.get(session, agent_id=agent_id, team_id=team_id)
+        if agent is None:
+            raise AgentNotFound()
+
+        if payload.name is not None:
+            new_name = payload.name.strip()
+            if new_name != agent.name:
+                conflict = await agent_repo.get_by_name(session, team_id=team_id, name=new_name)
+                if conflict is not None:
+                    raise AgentNameExists(details={"name": new_name})
+                agent.name = new_name
+        if payload.description is not None:
+            agent.description = payload.description
+        if payload.model is not None:
+            agent.model = payload.model
+        if payload.provider_id is not None:
+            await _assert_provider(session, team_id=team_id, provider_id=payload.provider_id)
+            agent.provider_id = payload.provider_id
+        if payload.enabled is not None:
+            agent.enabled = payload.enabled
+
+        current = _current_version_obj(agent)
+        base = {
+            "system_prompt": current.system_prompt,
+            "output_schema": current.output_schema,
+            "temperature": current.temperature,
+            "max_tokens": current.max_tokens,
+            "max_steps": current.max_steps,
+            "skills": list(current.skills),
+            "tools": list(current.tools),
+        }
+        merged = _version_fields(payload, base)
+        changed = {key: value for key, value in merged.items() if base.get(key) != value}
+        if changed:
+            next_version = await agent_repo.max_version(session, agent_id=agent.id) + 1
+            await agent_repo.add_version(
+                session,
+                agent_id=agent.id,
+                version=next_version,
+                system_prompt=merged["system_prompt"],
+                output_schema=merged["output_schema"],
+                temperature=merged["temperature"],
+                max_tokens=merged["max_tokens"],
+                max_steps=merged["max_steps"],
+                skills=merged["skills"],
+                tools=merged["tools"],
+                created_by=principal.user_id,
+            )
+            agent.current_version = next_version
+
+        await session.flush()
+        await session.refresh(agent)
+        return _agent_out(agent)
+
+
+async def delete_agent(*, principal: Principal, agent_id: uuid.UUID) -> None:
+    team_id = _active_team(principal)
+    require_permission(principal, "model:admin", team_id=team_id)
+    async with transaction() as session:
+        agent = await agent_repo.get(session, agent_id=agent_id, team_id=team_id)
+        if agent is None:
+            raise AgentNotFound()
+        await session.delete(agent)
+
+
+async def list_versions(*, principal: Principal, agent_id: uuid.UUID) -> list[AgentVersionOut]:
+    team_id = _active_team(principal)
+    require_permission(principal, "project:read", team_id=team_id)
+    async with get_session_factory()() as session:
+        agent = await agent_repo.get(session, agent_id=agent_id, team_id=team_id)
+        if agent is None:
+            raise AgentNotFound()
+        items = await agent_repo.list_versions(session, agent_id=agent_id)
+        return [_version_out(item) for item in items]
+
+
+# ------------------------------ 执行 ------------------------------
+
+
+def _extract_json(content: str) -> Any:
+    """模型很爱加 ```json 围栏或前后寒暄，这里做最小必要清理。"""
+    text = content.strip()
+    text = _JSON_FENCE.sub("", text)
+    start = text.find("{")
+    end = text.rfind("}")
+    if start != -1 and end > start:
+        text = text[start : end + 1]
+    return json.loads(text)
+
+
+def _messages_for(version: AgentVersion, user_input: str) -> list[dict[str, str]]:
+    system = version.system_prompt
+    if version.output_schema:
+        schema_text = json.dumps(version.output_schema, ensure_ascii=False)
+        system = (
+            f"{system}\n\n输出要求：只输出一个 JSON 对象，不要 Markdown 代码块、"
+            f"不要解释文字。必须符合以下 JSON Schema：\n{schema_text}"
+        )
+    return [
+        {"role": "system", "content": system},
+        {"role": "user", "content": user_input},
+    ]
+
+
+def _run_out(run: AgentRun) -> RunOut:
+    output = run.output or {}
+    return RunOut(
+        id=run.id,
+        agent_id=run.agent_id,
+        agent_version=run.agent_version,
+        status=run.status,
+        text=str(output.get("text", "")),
+        data=output.get("data"),
+        prompt_tokens=run.prompt_tokens,
+        completion_tokens=run.completion_tokens,
+        total_tokens=run.total_tokens,
+        latency_ms=run.latency_ms,
+        error_code=run.error_code,
+        error_message=run.error_message,
+        created_at=run.created_at,
+    )
+
+
+async def _record_run(**fields: Any) -> AgentRun:
+    async with transaction() as session:
+        run = await agent_repo.add_run(session, **fields)
+        await session.flush()
+        await session.refresh(run)
+        return run
+
+
+async def run_agent(*, principal: Principal, agent_id: uuid.UUID, payload: RunIn) -> RunOut:
+    team_id = _active_team(principal)
+    # 执行 Agent 会花团队的钱，按「开发动作」要求 member 及以上，与调用模型一致。
+    require_permission(principal, "project:write", team_id=team_id)
+
+    async with get_session_factory()() as session:
+        agent = await agent_repo.get(session, agent_id=agent_id, team_id=team_id)
+        if agent is None:
+            raise AgentNotFound()
+        if not agent.enabled:
+            raise AgentDisabled(details={"agent": agent.name})
+        if agent.provider_id is None:
+            raise AgentProviderMissing(details={"agent": agent.name})
+        version = _current_version_obj(agent)
+        # 复制出快照：异步调用期间 ORM 对象可能过期
+        snapshot = {
+            "id": agent.id,
+            "name": agent.name,
+            "model": agent.model,
+            "provider_id": agent.provider_id,
+            "version": version.version,
+        }
+        messages = _messages_for(version, payload.input)
+        temperature = version.temperature
+        max_tokens = version.max_tokens
+        output_schema = version.output_schema
+
+    base_fields = {
+        "team_id": team_id,
+        "agent_id": snapshot["id"],
+        "agent_version": snapshot["version"],
+        "project_id": payload.project_id,
+        "input": {"text": payload.input},
+    }
+
+    started = time.perf_counter()
+    try:
+        completion = await provider_service.complete(
+            team_id=team_id,
+            provider_id=snapshot["provider_id"],
+            model=snapshot["model"],
+            messages=messages,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            project_id=payload.project_id,
+        )
+    except ModelProviderError as exc:
+        latency_ms = int((time.perf_counter() - started) * 1000)
+        await _record_run(
+            **base_fields,
+            status="error",
+            output={},
+            prompt_tokens=0,
+            completion_tokens=0,
+            total_tokens=0,
+            latency_ms=latency_ms,
+            error_code=exc.code,
+            error_message=str(exc.message)[:512],
+        )
+        raise
+
+    parsed: Any | None = None
+    if output_schema:
+        if completion.finish_reason == "length":
+            # 截断是最常见也最容易被误判成「模型不会输出 JSON」的原因，单独给出提示
+            await _record_run(
+                **base_fields,
+                status="error",
+                output={"text": completion.content},
+                prompt_tokens=completion.prompt_tokens,
+                completion_tokens=completion.completion_tokens,
+                total_tokens=completion.total_tokens,
+                latency_ms=completion.latency_ms,
+                error_code="AGENT_OUTPUT_INVALID",
+                error_message="output truncated by max_tokens",
+            )
+            raise AgentOutputInvalid(
+                details={
+                    "hint": "模型输出被 max_tokens 截断：调大该 Agent 的 max_tokens，或缩小 output_schema",
+                    "max_tokens": max_tokens,
+                    "finish_reason": completion.finish_reason,
+                }
+            )
+        try:
+            parsed = _extract_json(completion.content)
+        except (ValueError, json.JSONDecodeError) as exc:
+            await _record_run(
+                **base_fields,
+                status="error",
+                output={"text": completion.content},
+                prompt_tokens=completion.prompt_tokens,
+                completion_tokens=completion.completion_tokens,
+                total_tokens=completion.total_tokens,
+                latency_ms=completion.latency_ms,
+                error_code="AGENT_OUTPUT_INVALID",
+                error_message=str(exc)[:512],
+            )
+            raise AgentOutputInvalid(
+                details={
+                    "preview": completion.content[:500],
+                    "hint": "模型没有按 JSON Schema 输出；可降低 temperature 或放宽 schema",
+                }
+            ) from exc
+
+    run = await _record_run(
+        **base_fields,
+        status="ok",
+        output={"text": completion.content, "data": parsed},
+        prompt_tokens=completion.prompt_tokens,
+        completion_tokens=completion.completion_tokens,
+        total_tokens=completion.total_tokens,
+        latency_ms=completion.latency_ms,
+        error_code=None,
+        error_message=None,
+    )
+    return _run_out(run)
+
+
+async def list_runs(
+    *, principal: Principal, agent_id: uuid.UUID, limit: int = 20
+) -> RunListOut:
+    team_id = _active_team(principal)
+    require_permission(principal, "project:read", team_id=team_id)
+    async with get_session_factory()() as session:
+        agent = await agent_repo.get(session, agent_id=agent_id, team_id=team_id)
+        if agent is None:
+            raise AgentNotFound()
+        runs = await agent_repo.list_runs(
+            session, agent_id=agent_id, team_id=team_id, limit=limit
+        )
+        return RunListOut(items=[_run_out(item) for item in runs])

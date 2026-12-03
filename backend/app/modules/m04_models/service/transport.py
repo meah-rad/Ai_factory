@@ -19,7 +19,9 @@ hostname」解耦。于是我们按解析结果逐个 IP 尝试，SNI 与 `Host`
 - 只支持 HTTP/1.1（OpenAI 兼容接口不需要 h2）。
 - 每次请求新建一个单连接池，没有连接复用：模型调用是秒级操作，这点开销可忽略，
   换来的是「一个节点坏掉不影响整条链路」。
-- 只在 `ConnectError`/`ConnectTimeout` 时切换 IP；4xx/5xx 是业务错误，不重试。
+- 只在链路级异常时切换 IP：`ConnectError`、`ConnectTimeout`、`RemoteProtocolError`
+  （TLS 握手后对端直接断开，正是坏节点的表现）、`ReadError`、`WriteError`。
+  4xx/5xx 是业务错误，不重试。
 """
 
 from __future__ import annotations
@@ -69,11 +71,17 @@ class AddressFailoverTransport(httpx.AsyncBaseTransport):
         *,
         ssl_context: ssl.SSLContext | None = None,
         resolve_ttl_seconds: float = 60.0,
+        override_addresses: list[str] | None = None,
     ) -> None:
         self._ssl_context = ssl_context or ssl.create_default_context()
         self._cache: dict[tuple[str, int], list[str]] = {}
+        #: 供应商配置里的「固定地址」：给了它就完全跳过 DNS（等价于 hosts 记录）。
+        #: 用于第三方网关把域名解析到不可达节点、而可用节点 IP 稳定的情况。
+        self._override = list(override_addresses or [])
 
     async def _addresses(self, host: str, port: int) -> list[str]:
+        if self._override:
+            return list(self._override)
         key = (host, port)
         cached = self._cache.get(key)
         if cached:
@@ -101,11 +109,15 @@ class AddressFailoverTransport(httpx.AsyncBaseTransport):
         for address in addresses:
             try:
                 return await self._send(request, address=address, host=host, port=port)
-            except (httpcore.ConnectError, httpcore.ConnectTimeout) as exc:
+            except (
+                httpcore.NetworkError,
+                httpcore.ProtocolError,
+                httpcore.TimeoutException,
+            ) as exc:
                 last_error = exc
                 continue
         raise httpx.ConnectError(
-            f"所有地址均无法建立连接（已尝试 {', '.join(addresses)}）",
+            f"所有地址均无法完成请求（已尝试 {', '.join(addresses)}）：{last_error}",
             request=request,
         ) from last_error
 

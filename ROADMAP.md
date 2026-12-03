@@ -10,7 +10,7 @@
 | 阶段 | 天数 | 主题 | 状态 |
 |---|---|---|---|
 | Phase 1 | Day 1–5 | 基础设施与架构 | ✅ 5/5 |
-| Phase 2 | Day 6–12 | AI 核心引擎 | 🟡 1/7 |
+| Phase 2 | Day 6–12 | AI 核心引擎 | 🟡 2/7 |
 | Phase 3 | Day 13–19 | 软件生产流水线 | ⬜ 0/7 |
 | Phase 4 | Day 20–25 | 团队化与产品化 | ⬜ 0/6 |
 | Phase 5 | Day 26–30 | 稳定性、安全与验收 | ⬜ 0/5 |
@@ -138,10 +138,14 @@ Day 5 实测：`check.ps1` 10 步全绿（五容器 healthy、三语 12 个页�
 **实测**：A6API 3473 token / 4.9s（网关把 18 字提示计成 3468 token）；Loctek 68 token / 2.3s。
 **未做**：流式输出与连接复用、`tool calls`、多模态、价格表与金额折算（Day 21）、`kind` 仅 `openai_compatible`。
 
-### Day 7 — Agent 基础框架 ⬜
-- [ ] M03 Agent 定义模型（id/name/role/model/prompt/skills/tools/io/status）
-- [ ] 执行器（单轮 + 工具循环）、结构化输出解析
+### Day 7 — Agent 基础框架 ✅
+- [x] M03 Agent 定义模型（`m03_agents` + `m03_agent_versions` 不可变版本）
+- [x] 执行器（单轮）、结构化输出解析（`output_schema` + JSON 围栏剥离 + 截断单独归因）
+- [x] 四个内置角色模板（planner/architect/coder/tester，只读常量）
+- [x] 前端 Agent 管理页（三语）+ `scripts/check-agents.ps1`
 **验收**：可创建、配置、执行一个 Agent 并拿到结构化结果。
+**实测**：glm-5.3-flash 跑 Planner，`tasks=9`、`tokens=4085`、`latency≈65s`，JSON 正确解析出 `summary` + `tasks`。
+**未做**：工具循环（`max_steps` 已入库但只执行单轮）、Tool calls 协议、流式、运行中途取消（Day 8–9 随调度一起做）。
 
 ### Day 8 — 多 Agent 调度 ⬜
 - [ ] Planner / Architect / Coder / Tester 四个内置 Agent

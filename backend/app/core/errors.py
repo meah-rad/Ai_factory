@@ -249,6 +249,43 @@ class ModelProviderError(AppError):
     default_message = "模型供应商返回错误"
 
 
+# ------------------------------ M03 Agent（Day 7） ------------------------------
+
+
+class AgentNotFound(AppError):
+    code = "AGENT_NOT_FOUND"
+    status_code = 404
+    default_message = "Agent 不存在"
+
+
+class AgentNameExists(AppError):
+    code = "AGENT_NAME_EXISTS"
+    status_code = 409
+    default_message = "同名 Agent 已存在"
+
+
+class AgentDisabled(AppError):
+    """与「供应商停用」分开：Agent 停用是团队的显式意图，不该被当成配置错误。"""
+
+    code = "AGENT_DISABLED"
+    status_code = 409
+    default_message = "该 Agent 已停用"
+
+
+class AgentProviderMissing(AppError):
+    """供应商被删除后 Agent 仍在（外键 SET NULL），运行必须给出明确原因而不是 500。"""
+
+    code = "AGENT_PROVIDER_MISSING"
+    status_code = 409
+    default_message = "该 Agent 未绑定可用的模型供应商"
+
+
+class AgentOutputInvalid(AppError):
+    code = "AGENT_OUTPUT_INVALID"
+    status_code = 422
+    default_message = "模型输出不符合该 Agent 的结构化约束"
+
+
 
 # ------------------------------ 装配 ------------------------------
 

@@ -197,7 +197,49 @@
   测试连接改用 `max_tokens=512`，并对空正文给出明确错误。
 - 前端 `Phase` 联合类型漏了 `"error"` 导致 `next build` 类型错误。
 
-## [0.1.0] - 2026-12-02 — Day 1：项目初始化与架构冻结
+### Added — Day 7（Agent 基础框架）
+
+- **M03 三张表**：`m03_agents`（身份 + `current_version`，`uq(team_id,name)`）、
+  `m03_agent_versions`（行为字段快照，`uq(agent_id,version)`，**只追加**）、
+  `m03_agent_runs`（每次执行一行，含失败与 token/latency）；迁移 `0005`。
+- **定义与版本分离**：只有 prompt / output_schema / temperature / max_tokens / max_steps / skills / tools
+  变化才追加新版本；改名、换供应商、启停不产生版本。**运行时锁版本**，跑的过程中改 Agent 不影响本次。
+- **内置四角色模板**（planner/architect/coder/tester）为只读常量，不预置数据（模板要引用团队自己的供应商与模型）。
+- **结构化输出**：`output_schema` 非空时要求只输出 JSON，剥离 ``` 围栏后解析；`finish_reason=length`
+  单独归因并提示调大 `max_tokens`（推理模型高频）。
+- **M04 内部入口** `provider_service.complete()`（不做权限校验、失败也计量），`chat()` 复用它。
+- **接口**：`/api/v1/agents`（CRUD + 启停）、`/{id}/versions`、`/{id}/run`、`/{id}/runs`、`/agents/templates`；
+  错误码 `AGENT_NOT_FOUND` 404 / `AGENT_NAME_EXISTS` 409 / `AGENT_DISABLED` 409 /
+  `AGENT_PROVIDER_MISSING` 409 / `AGENT_OUTPUT_INVALID` 422。
+- **前端** `/[locale]/settings/agents`（列表/启停/删除、从模板创建、执行面板与最近运行）；导航加「Agents」；
+  词典新增 42 个 `agents.*` key + 5 个错误码（三语 308 key）。
+- `scripts/check-agents.ps1`（模板/创建/同名 409/结构化执行/版本推进/元数据不产版本/运行记录/跨团队 404/停用 409/删除）+
+  `scripts/check.ps1` 扩到 12 步；`backend/.importlinter` 扩到 13 条契约（含 `m04-does-not-depend-on-m03`）。
+- `docs/architecture/ADR-022-agent-definition-versioning.md`；截图 `docs/screenshots/day7-*.png`。
+
+### Fixed — Day 7
+
+- **`RemoteProtocolError` 变成平台 500**：供应商节点「TCP 通、TLS 建立后立刻断开」时，`httpcore` 抛的
+  `RemoteProtocolError: Server disconnected without sending a response.` 既没被故障转移捕获（只认
+  `ConnectError`），也没被适配器包成 `ProviderRequestError`，直接冒到 500。现在传输层把
+  `NetworkError/ProtocolError/TimeoutException` 都视为该地址不可用，适配器兜底捕获 `httpcore.HTTPError`。
+- **DNS 换到不可达节点**：`api.a6api.vip` 后来只解析到 `183.192.65.101`（443 丢包），可用的
+  `172.80.127.126` 已不在解析结果里，换 IP 救不回来。新增供应商级可选字段 `resolve_ips`
+  （迁移 `0006`）：填了就跳过 DNS 直连指定地址，SNI/证书不变，界面可填写与清除。
+- **长耗时调用被前端代理掐断**：Agent 单次执行 50–70 秒，经 Next 的 `/api/v1` rewrite 代理时
+  服务端日志是 `Failed to proxy … Error: socket hang up / ECONNRESET`，浏览器只拿到 **500**（后端其实成功了）。
+  `next.config.mjs` 增加 `experimental.proxyTimeout = 180_000` 与 `httpAgentOptions.timeout`；
+  Day 8 起执行改成异步任务，请求本身变短。
+- **`finish_reason` 未初始化**：只在「正文为空」分支里赋值，却被后面的 `ChatResult(...)` 引用，
+  `POST /agents/{id}/run` 稳定 500（`UnboundLocalError`）。改为解析 content 后立刻初始化。
+- **截断被误报为「模型不会输出 JSON」**：`max_tokens=1500` 时输出停在半个 JSON 上；
+  现在按 `finish_reason == "length"` 单独提示调大上限（自检脚本用 8000）。
+- 前端 `t(\`role.${agent.role}\`)` 在严格模式下 key 是联合类型，`next build` 报 `not assignable to 'never'`，
+  改为 `t(... as never) || agent.role` 兜底原值。
+- `apiRequest(path, init, {auth})` 的第三个参数是选项，把 `auth: true` 写进 `init` 会被 TS 拒绝；
+  `PageHeader` 是具名导出（`{ PageHeader }`），默认导入会让 `next build` 直接失败。
+
+
 
 ### Added
 

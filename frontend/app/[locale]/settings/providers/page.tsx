@@ -21,11 +21,18 @@ type Phase = "loading" | "anonymous" | "ready" | "error";
 interface FormState {
   name: string;
   base_url: string;
+  resolve_ips: string;
   api_key: string;
   model: string;
 }
 
-const EMPTY_FORM: FormState = { name: "", base_url: "", api_key: "", model: "" };
+const EMPTY_FORM: FormState = {
+  name: "",
+  base_url: "",
+  resolve_ips: "",
+  api_key: "",
+  model: "",
+};
 
 export default function ProvidersPage() {
   const t = useTranslations("models");
@@ -88,6 +95,7 @@ export default function ProvidersPage() {
             name: form.name.trim(),
             kind: PROVIDER_KINDS[0],
             base_url: form.base_url.trim(),
+            resolve_ips: form.resolve_ips.trim() || null,
             api_key: form.api_key.trim(),
             models: form.model.trim()
               ? [{ id: form.model.trim(), display_name: form.model.trim() }]
@@ -233,6 +241,11 @@ export default function ProvidersPage() {
                         <p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">
                           {provider.base_url}
                         </p>
+                        {provider.resolve_ips ? (
+                          <p className="mt-1 font-mono text-[11px] text-amber-300/80">
+                            {t("pinnedIps", { ips: provider.resolve_ips })}
+                          </p>
+                        ) : null}
                       </div>
                       <span
                         className={
@@ -318,6 +331,12 @@ export default function ProvidersPage() {
             onChange={(value) => setForm({ ...form, base_url: value })}
           />
           <Field
+            label={t("fieldResolveIps")}
+            value={form.resolve_ips}
+            placeholder="172.80.127.126"
+            onChange={(value) => setForm({ ...form, resolve_ips: value })}
+          />
+          <Field
             label={t("fieldApiKey")}
             value={form.api_key}
             placeholder="sk-..."
@@ -331,6 +350,7 @@ export default function ProvidersPage() {
             onChange={(value) => setForm({ ...form, model: value })}
           />
         </div>
+        <p className="mt-2 text-xs text-muted-foreground">{t("fieldResolveIpsHint")}</p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button
             type="button"

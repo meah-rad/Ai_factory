@@ -16,7 +16,7 @@
 | 阶段 | 天 | 内容 | 状态 |
 |---|---|---|---|
 | Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | ✅ 已完成 |
-| Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具） | 🟡 进行中（Day 6 ✅） |
+| Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具） | 🟡 进行中（Day 7 ✅） |
 | Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | ⬜ 未开始 |
 | Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ⬜ 未开始 |
 | Phase 5 | Day 26–30 | 稳定性、安全与正式验收 | ⬜ 未开始 |
@@ -63,11 +63,11 @@ docker compose ps
 curl -s http://localhost:8000/health | jq
 # {"status":"ok","checks":{"database":"ok","redis":"ok"},"version":"0.1.0"}
 
-# 一键自检（11 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入）
+# 一键自检（12 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 ```
 
-### 已经可用的接口（Day 6）
+### 已经可用的接口（Day 7）
 
 ```bash
 # 注册（首次启动没有任何账号，先注册一个 owner）
@@ -160,8 +160,36 @@ curl -s "http://localhost:8000/api/v1/providers/usage?since_hours=24" \
 - 只支持 **OpenAI 兼容**接口（`/models`、`/chat/completions`）。
 - 本机验收用的两个 Key 存在 `.secrets/providers.local.json`（已被 `.gitignore` 忽略，**不要提交、不要贴进文档或截图**）。
 - `SECRET_KEY` 更换会让已存 Key 全部不可解，必须重填。
-- 上游域名解析出多个 IP 时会逐个尝试（含一个坏 IP 也能通）；推理模型请给足 `max_tokens`，否则只有推理没有正文。
-  详见 [ADR-021](docs/architecture/ADR-021-model-provider-access.md)。
+- 上游域名解析出多个 IP 时会逐个尝试（含一个坏 IP 也能通）；若解析结果里**没有**可用节点
+  （例：`api.a6api.vip` 只解析到一个丢包的 IP），用供应商的「固定 IP（可选）」字段 `resolve_ips`
+  跳过 DNS、直连指定地址（SNI 与证书校验不变，清空即恢复 DNS）。推理模型请给足 `max_tokens`，
+  否则只有推理没有正文。详见 [ADR-021](docs/architecture/ADR-021-model-provider-access.md)。
+
+### 配置 Agent（Day 7）
+
+界面在 `/<locale>/settings/agents`：选模板（Planner / Architect / Coder / Tester）→ 绑供应商与模型 → 改 prompt →
+保存后直接执行，下方看结构化结果与最近运行。
+
+```bash
+# 创建一个 Agent（生成版本 1）
+curl -s -X POST http://localhost:8000/api/v1/agents \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Planner","role":"planner","provider_id":"<provider_id>","model":"glm-5.3-flash",
+       "system_prompt":"你是产品经理……", "output_schema":{"type":"object"}, "max_tokens":8000}'
+
+# 执行（output_schema 非空时 data 是解析后的对象，否则看 text）
+curl -s -X POST http://localhost:8000/api/v1/agents/<agent_id>/run \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>" \
+  -H "Content-Type: application/json" -d '{"input":"做一个客户信息管理系统"}'
+```
+
+- **行为字段**（prompt / output_schema / 温度 / 上限 / max_steps / skills / tools）改动才产生新版本；
+  改名、换供应商、启停不产生版本。运行时锁定当时的版本，改 Agent 不影响正在跑的任务。
+- 结构化输出失败返回 422 `AGENT_OUTPUT_INVALID`；若 `details.hint` 提到截断，调大该 Agent 的 `max_tokens`
+  （推理模型很常见，`glm-5.3-flash` 实测 4000 仍可能截断）。
+- 每次执行（成功或失败）都写 `m03_agent_runs` 并计入 M04 用量，所以 `/providers/usage` 能看到 Agent 花了多少。
+  详见 [ADR-022](docs/architecture/ADR-022-agent-definition-versioning.md)。
 
 ### 停止 / 清理
 

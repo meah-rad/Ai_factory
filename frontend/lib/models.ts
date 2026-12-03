@@ -10,6 +10,7 @@ export interface Provider {
   name: string;
   kind: string;
   base_url: string;
+  resolve_ips: string | null;
   models: ModelSpec[];
   enabled: boolean;
   api_key_last4: string;
