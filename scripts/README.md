@@ -96,22 +96,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-agents.ps1
 > `max_tokens` 用的是 **8000**：`glm-5.3-flash` 是推理模型，4000 仍可能被截断（截断时接口返回
 > 422 `AGENT_OUTPUT_INVALID` 且 `details.hint` 说明是长度问题，不是「模型不会输出 JSON」）。
 
-## check-pipeline.ps1
+## check-graph.ps1
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-pipeline.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-graph.ps1
 ```
 
-需要 `.secrets/providers.local.json`（真实跑一条四角色流水线，**约 2 分钟**，日期不同会受供应商延迟影响）。
-断言：空团队 `from-template` → 409 `PIPELINE_ROLE_MISSING`（`details.missing` 非空）、
-创建后立刻取消 → 202 且 `cancelled`、四角色链路 → 202 且 4 步 `pending`、
-轮询到 `succeeded`、角色顺序 `planner→architect→coder→tester`、每步 `total_tokens>0` 且有输出、
-`attempts>=1`、`started_at/finished_at` 非空、最终 `output` 非空、终态取消 409 `PIPELINE_INVALID_STATE`、
-跨团队 404 `PIPELINE_NOT_FOUND`、他人团队列表为 0。
+需要 `.secrets/providers.local.json`（真实跑两张图，**约 3 分钟**；供应商延迟会影响时长）。
+脚本按角色分工：planner/architect 用 `glm` 供应商（`max_tokens=3000`），coder/tester 用 `gpt` 供应商（`max_tokens=2000`），
+避开推理模型「只出推理、没有正文」的截断问题。
 
-> 编码类角色默认用 `gpt-6-sol`（约 23 秒），规划类用 `glm-5.3-flash`：把两者都设成推理模型时，
-> 长生成容易撞上网关的 504。放开 `max_tokens` 也不一定有用 —— 平台会做一次预算翻倍重试（上限 8192），
-> 但网关自己的超时不在我们控制内。
+断言：空团队 `from-template` → 409 `GRAPH_ROLE_MISSING`（`details.missing` 非空）；
+成环图 → 422 且 `details.nodes` 至少两个；菱形图（planner → architect ‖ coder → tester）→ 202、
+轮询到 `succeeded`、节点顺序正确、**architect 与 coder 的 started_at/finished_at 时间重叠**（并行的证据）、
+每节点 `total_tokens>0`；`running` 时暂停 → `paused`、恢复 → 继续到 `succeeded`；
+终态暂停/取消 → 409 `GRAPH_INVALID_STATE`；已成功节点重试 → 409；跨团队 404 `GRAPH_NOT_FOUND`；
+他人团队列表为 0；删除 204 后 404。
 
 ## 常见坑记录
 

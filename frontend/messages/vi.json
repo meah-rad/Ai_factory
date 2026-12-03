@@ -12,7 +12,7 @@
     "models": "Mô hình",
     "agents": "Tác nhân",
     "delete": "Xóa",
-    "pipelines": "Chuỗi"
+    "graphs": "Điều phối"
   },
   "home": {
     "badge": "Hoàn thành Ngày 3 · tài khoản và đội nhóm đã hoạt động",
@@ -146,7 +146,11 @@
     "PIPELINE_NOT_FOUND": "Không tìm thấy chuỗi",
     "PIPELINE_INVALID_STATE": "Trạng thái chuỗi không cho phép thao tác này",
     "PIPELINE_ROLE_MISSING": "Nhóm thiếu tác nhân cho vai trò đó",
-    "PIPELINE_INTERRUPTED": "Chuỗi bị gián đoạn do khởi động lại máy chủ, hãy chạy lại"
+    "PIPELINE_INTERRUPTED": "Chuỗi bị gián đoạn do khởi động lại máy chủ, hãy chạy lại",
+    "GRAPH_NOT_FOUND": "Không tìm thấy sơ đồ tác vụ (đã xóa hoặc không thuộc nhóm này)",
+    "GRAPH_INVALID_STATE": "Sơ đồ tác vụ đang ở trạng thái không cho phép thao tác này",
+    "GRAPH_ROLE_MISSING": "Nhóm chưa có tác nhân khả dụng cho vai trò này",
+    "GRAPH_INTERRUPTED": "Sơ đồ tác vụ bị gián đoạn do máy chủ khởi động lại; vui lòng chạy lại"
   },
   "projects": {
     "title": "Dự án",
@@ -350,36 +354,52 @@
       "custom": "Tùy chỉnh"
     }
   },
-  "pipelines": {
-    "title": "Chuỗi tác nhân",
-    "subtitle": "Nối Planner → Architect → Coder → Tester: mỗi bước là một lần gọi mô hình thật, có thể theo dõi, thử lại và hủy.",
-    "badge": "Ngày 8 · bốn vai trò",
-    "newTitle": "Tạo chuỗi mới",
-    "newHint": "Tự động nối theo vai trò, dùng tác nhân đang bật đầu tiên của mỗi vai trò.",
-    "inputPlaceholder": "Ví dụ: làm hệ thống quản lý khách hàng có thêm, xem, sửa, xóa.",
-    "start": "Chạy chuỗi bốn vai trò",
-    "starting": "Đang khởi động…",
-    "runtimeHint": "Một chuỗi đầy đủ thường mất 1–3 phút; tiến độ tự động cập nhật.",
-    "listTitle": "Chuỗi gần đây",
-    "empty": "Chưa có chuỗi nào",
+  "graphs": {
+    "title": "Điều phối tác vụ",
+    "subtitle": "Biến yêu cầu thành một đồ thị tác vụ: các nút chạy theo phụ thuộc, song song khi có thể, tạm dừng ở ranh giới nút.",
+    "badge": "Day 9 · DAG",
+    "newTitle": "Điều phối mới",
+    "newHint": "Tạo DAG tuyến tính theo vai trò (Planner → Architect → Coder → Tester). Thời gian chờ và độ song song áp dụng theo đồ thị.",
+    "inputPlaceholder": "Ví dụ: Xây hệ thống quản lý khách hàng với thêm, xem, sửa, xóa.",
+    "start": "Bắt đầu điều phối",
+    "starting": "Đang bắt đầu…",
+    "runtimeHint": "Một lần điều phối thường mất 1–5 phút; trang tự làm mới tiến độ mỗi 4 giây.",
+    "listTitle": "Các lần điều phối gần đây",
+    "empty": "Chưa có lần điều phối nào",
     "tokensShort": "{tokens} tokens",
-    "selectHint": "Chọn một chuỗi ở bên trái để xem từng bước.",
-    "stepCount": "{count} bước",
+    "selectHint": "Chọn một đồ thị bên trái để xem phụ thuộc và tiến độ từng nút.",
+    "stepCount": "{count} nút",
     "tokenTotal": "{tokens} tokens",
     "cancel": "Hủy",
     "cancelling": "Đang hủy…",
-    "attempts": "lần thử {count}",
-    "showOutput": "Xem đầu ra của bước này",
-    "finalOutput": "Đầu ra cuối cùng (bước cuối)",
-    "loginRequired": "Cần đăng nhập để xem chuỗi.",
-    "missingRoles": "Nhóm chưa có tác nhân cho các vai trò: {roles}. Hãy tạo ở trang tác nhân.",
+    "attempts": "Lần thử {count}",
+    "showOutput": "Xem đầu ra của nút này",
+    "finalOutput": "Đầu ra cuối cùng (nút kết thúc sau cùng)",
+    "loginRequired": "Cần đăng nhập để xem điều phối.",
+    "missingRoles": "Nhóm còn thiếu tác nhân cho các vai trò: {roles}. Hãy tạo ở trang Agent trước.",
     "status": {
       "pending": "Đang chờ",
       "running": "Đang chạy",
-      "succeeded": "Hoàn tất",
+      "paused": "Đã tạm dừng",
+      "succeeded": "Thành công",
       "failed": "Thất bại",
       "cancelled": "Đã hủy",
-      "skipped": "Đã bỏ qua"
-    }
+      "skipped": "Bỏ qua"
+    },
+    "started": "Đã gửi, đang chạy nền. Theo dõi tiến độ bên trái hoặc tạm dừng bất cứ lúc nào.",
+    "parallelism": "Độ song song",
+    "stepTimeout": "Thời gian chờ mỗi nút (giây)",
+    "nodeCount": "nút",
+    "parallelLimit": "Giới hạn song song",
+    "nodeTimeout": "Thời gian chờ mỗi nút",
+    "timeline": "Dòng thời gian các nút",
+    "dependsOn": "phụ thuộc",
+    "retryNode": "Thử lại nút này",
+    "retrying": "Đang thử lại…",
+    "refresh": "Làm mới",
+    "pause": "Tạm dừng",
+    "resume": "Tiếp tục",
+    "listMeta": "{nodes} nút · {tokens} tokens",
+    "blocked": "Nút trước thất bại nên nút này không chạy"
   }
 }

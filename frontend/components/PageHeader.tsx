@@ -52,10 +52,10 @@ export function PageHeader() {
           {t("agents")}
         </Link>
         <Link
-          href="/pipelines"
+          href="/graphs"
           className="text-muted-foreground transition-colors hover:text-foreground"
         >
-          {t("pipelines")}
+          {t("graphs")}
         </Link>
         <AccountMenu />
         <LocaleSwitcher />

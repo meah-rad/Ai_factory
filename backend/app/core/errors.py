@@ -289,32 +289,32 @@ class AgentOutputInvalid(AppError):
 # ------------------------------ M03 流水线（Day 8） ------------------------------
 
 
-class PipelineNotFound(AppError):
-    code = "PIPELINE_NOT_FOUND"
+class GraphNotFound(AppError):
+    code = "GRAPH_NOT_FOUND"
     status_code = 404
-    default_message = "流水线不存在"
+    default_message = "任务图不存在"
 
 
-class PipelineInvalidState(AppError):
-    """取消只能作用于 pending/running —— 已结束的流水线再取消说明调用方状态错乱。"""
+class GraphInvalidState(AppError):
+    """暂停只作用于 running/pending，取消只作用于未结束的图 —— 否则说明调用方状态错乱。"""
 
-    code = "PIPELINE_INVALID_STATE"
+    code = "GRAPH_INVALID_STATE"
     status_code = 409
-    default_message = "流水线当前状态不允许该操作"
+    default_message = "任务图当前状态不允许该操作"
 
 
-class PipelineRoleMissing(AppError):
-    code = "PIPELINE_ROLE_MISSING"
+class GraphRoleMissing(AppError):
+    code = "GRAPH_ROLE_MISSING"
     status_code = 409
     default_message = "团队缺少该角色可用的 Agent"
 
 
-class PipelineInterrupted(AppError):
-    """进程重启留下的 running 流水线。V1.0 不续跑，但必须让人知道是被中断的。"""
+class GraphInterrupted(AppError):
+    """进程重启留下的 running 任务图。V1.0 不续跑，但必须让人知道是被中断的。"""
 
-    code = "PIPELINE_INTERRUPTED"
+    code = "GRAPH_INTERRUPTED"
     status_code = 409
-    default_message = "流水线因后端重启而中断，请重新发起"
+    default_message = "任务图因后端重启而中断，请重新发起"
 
 
 

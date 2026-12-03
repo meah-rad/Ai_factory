@@ -12,7 +12,7 @@
     "models": "Models",
     "agents": "Agents",
     "delete": "Delete",
-    "pipelines": "Pipelines"
+    "graphs": "Orchestration"
   },
   "home": {
     "badge": "Day 3 done · accounts and teams are live",
@@ -146,7 +146,11 @@
     "PIPELINE_NOT_FOUND": "Pipeline not found",
     "PIPELINE_INVALID_STATE": "The pipeline is not in a state that allows this action",
     "PIPELINE_ROLE_MISSING": "The team is missing an agent for that role",
-    "PIPELINE_INTERRUPTED": "The pipeline was interrupted by a backend restart; start it again"
+    "PIPELINE_INTERRUPTED": "The pipeline was interrupted by a backend restart; start it again",
+    "GRAPH_NOT_FOUND": "Task graph not found (deleted, or not in this team)",
+    "GRAPH_INVALID_STATE": "The task graph is in a state that does not allow this action",
+    "GRAPH_ROLE_MISSING": "The team has no enabled agent for this role",
+    "GRAPH_INTERRUPTED": "The task graph was interrupted by a backend restart; please start it again"
   },
   "projects": {
     "title": "Projects",
@@ -350,36 +354,52 @@
       "custom": "Custom"
     }
   },
-  "pipelines": {
-    "title": "Multi-agent pipelines",
-    "subtitle": "Chain Planner → Architect → Coder → Tester: every step is a real model call, traceable, retryable and cancellable.",
-    "badge": "Day 8 · four roles",
-    "newTitle": "New pipeline",
-    "newHint": "Chains by role, using the first enabled agent of each role in the team.",
+  "graphs": {
+    "title": "Task orchestration",
+    "subtitle": "Turn a request into a task graph: nodes run by dependency, in parallel where possible, pausable at any node boundary.",
+    "badge": "Day 9 · DAG",
+    "newTitle": "New orchestration",
+    "newHint": "Generates a linear DAG from roles (Planner → Architect → Coder → Tester). Timeouts and parallelism apply per graph.",
     "inputPlaceholder": "e.g. Build a customer management system with create, read, update and delete.",
-    "start": "Start four-role pipeline",
+    "start": "Start orchestration",
     "starting": "Starting…",
-    "runtimeHint": "A full pipeline usually takes 1–3 minutes; progress refreshes automatically.",
-    "listTitle": "Recent pipelines",
-    "empty": "No pipelines yet",
+    "runtimeHint": "A full orchestration usually takes 1–5 minutes; the page refreshes progress every 4 seconds.",
+    "listTitle": "Recent orchestrations",
+    "empty": "No orchestration yet",
     "tokensShort": "{tokens} tokens",
-    "selectHint": "Pick a pipeline on the left to see every step.",
-    "stepCount": "{count} steps",
+    "selectHint": "Pick a graph on the left to inspect each node's dependencies and progress.",
+    "stepCount": "{count} nodes",
     "tokenTotal": "{tokens} tokens",
     "cancel": "Cancel",
     "cancelling": "Cancelling…",
-    "attempts": "attempt {count}",
-    "showOutput": "Show this step's output",
-    "finalOutput": "Final output (last step)",
-    "loginRequired": "Sign in to view pipelines.",
-    "missingRoles": "The team has no agent for these roles: {roles}. Create them on the Agents page first.",
+    "attempts": "Attempt {count}",
+    "showOutput": "Show this node's output",
+    "finalOutput": "Final output (last finished node)",
+    "loginRequired": "Sign in to inspect orchestrations.",
+    "missingRoles": "The team is missing agents for these roles: {roles}. Create them on the Agents page first.",
     "status": {
       "pending": "Queued",
       "running": "Running",
+      "paused": "Paused",
       "succeeded": "Succeeded",
       "failed": "Failed",
       "cancelled": "Cancelled",
       "skipped": "Skipped"
-    }
+    },
+    "started": "Submitted; it runs in the background. Watch progress on the left, or pause whenever you like.",
+    "parallelism": "Parallelism",
+    "stepTimeout": "Node timeout (s)",
+    "nodeCount": "nodes",
+    "parallelLimit": "Parallel limit",
+    "nodeTimeout": "Node timeout",
+    "timeline": "Node timeline",
+    "dependsOn": "depends on",
+    "retryNode": "Retry this node",
+    "retrying": "Retrying…",
+    "refresh": "Refresh",
+    "pause": "Pause",
+    "resume": "Resume",
+    "listMeta": "{nodes} nodes · {tokens} tokens",
+    "blocked": "Blocked by a failed predecessor"
   }
 }

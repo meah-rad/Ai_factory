@@ -198,10 +198,10 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | M03 | `AGENT_DISABLED` | 409 | Agent 已停用，不能执行 |
 | M03 | `AGENT_PROVIDER_MISSING` | 409 | Agent 引用的供应商已被删除，需重新指定 |
 | M03 | `AGENT_OUTPUT_INVALID` | 422 | 模型输出不满足 `output_schema`，或被 `max_tokens` 截断（`details.hint`） |
-| M03 | `PIPELINE_NOT_FOUND` | 404 | 流水线不存在，或不属于当前团队 |
-| M03 | `PIPELINE_INVALID_STATE` | 409 | 状态机不允许该操作（如对终态取消） |
-| M03 | `PIPELINE_ROLE_MISSING` | 409 | 团队缺少某个角色的启用 Agent（`details.missing`） |
-| M03 | `PIPELINE_INTERRUPTED` | 409 | 流水线因后端重启被标记中断，需重新发起 |
+| M03 | `GRAPH_NOT_FOUND` | 404 | 任务图不存在，或不属于当前团队 |
+| M03 | `GRAPH_INVALID_STATE` | 409 | 状态机不允许该操作（如对终态暂停、对已成功节点重试） |
+| M03 | `GRAPH_ROLE_MISSING` | 409 | 团队缺少某个角色的启用 Agent（`details.missing`） |
+| M03 | `GRAPH_INTERRUPTED` | 409 | 任务图因后端重启被标记中断，需重新发起 |
 | M04 | `MODEL_PROVIDER_NOT_FOUND` | 404 | 供应商不存在，或不属于当前团队 |
 | M04 | `MODEL_PROVIDER_NAME_EXISTS` | 409 | 同团队内供应商名称重复 |
 | M04 | `MODEL_PROVIDER_DISABLED` | 409 | 供应商已停用，不能调用 |
@@ -350,22 +350,29 @@ Authorization: Bearer <access_token>
   而不是笼统地说「模型不会输出 JSON」。
 - 每次执行（成功或失败）都写 `m03_agent_runs`，并计入 M04 用量（失败也记一行，`status=error`）。
 
-### 9.0.5 已落地的流水线接口（Day 8，ADR-023）
+### 9.0.5 已落地的任务编排接口（Day 9，ADR-024）
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/v1/pipelines?status=&limit=` | 团队内流水线列表（含 `steps` 与 `total_tokens`） |
-| POST | `/api/v1/pipelines` | **202**；`{project_id?, name?, input, steps[{agent_id}], max_attempts}`，按给定顺序串成链 |
-| POST | `/api/v1/pipelines/from-template` | **202**；`{input, max_attempts}`，按 `planner→architect→coder→tester` 取每角色第一个启用 Agent |
-| GET | `/api/v1/pipelines/{id}` | 详情：状态、每步状态/尝试次数/tokens/耗时/输出、最终输出 |
-| POST | `/api/v1/pipelines/{id}/cancel` | **202**；`pending/running` → `cancelled`（在步骤边界生效） |
+| GET | `/api/v1/graphs?status=&limit=` | 团队内任务图列表（含节点、边、`total_tokens`） |
+| POST | `/api/v1/graphs` | **202**；`{project_id?, name?, input, nodes[{node_key, agent_id, name?}], edges[{from_key, to_key}], max_attempts, max_parallelism, step_timeout_seconds}`；建图时做 Kahn 判环 |
+| POST | `/api/v1/graphs/from-template` | **202**；`{input, max_attempts?, max_parallelism?, step_timeout_seconds?}`，按 `planner` → `architect` → `coder` → `tester` 生成线性 DAG |
+| GET | `/api/v1/graphs/{id}` | 详情：状态、每节点状态/尝试次数/依赖/tokens/耗时/输出、最终输出 |
+| GET | `/api/v1/graphs/{id}/events?limit=` | 状态事件流（只追加，Day 24 时间轴数据源） |
+| POST | `/api/v1/graphs/{id}/pause` | **202**；`pending/running` → `paused`，在节点边界生效 |
+| POST | `/api/v1/graphs/{id}/resume` | **202**；`paused` → `running` |
+| POST | `/api/v1/graphs/{id}/cancel` | **202**；`pending/running/paused` → `cancelled`，正在跑的模型调用不打断 |
+| POST | `/api/v1/graphs/{id}/nodes/{node_id}/retry` | **202**；只把失败节点放回队列，已成功节点不重跑 |
+| DELETE | `/api/v1/graphs/{id}` | 204；仅终态可删 |
 
-- 建与执行需要 `project:write`；读需要 `project:read`；跨团队一律 404 `PIPELINE_NOT_FOUND`。
+- 建与执行需要 `project:write`；读需要 `project:read`；跨团队一律 404 `GRAPH_NOT_FOUND`。
 - **异步语义**：接口返回 202 与初始快照，执行在后台进行；前端每 4 秒轮询详情，直到 `succeeded/failed/cancelled`。
-- 步骤存的是 **Agent 快照**（`agent_name/role/agent_version/model`），事后改 Agent 不会让历史记录失真。
-- 每一步失败会按 `max_attempts` 退避重试（2s/5s/10s）；仍失败则流水线 `failed`，`error_message` 指明是第几步、哪个 Agent。
-- 后端重启时，`running/pending` 的流水线被标记为 `failed`（`PIPELINE_INTERRUPTED`），**V1.0 不自动续跑**。
-- 对终态调用 `cancel` → 409 `PIPELINE_INVALID_STATE`。
+- **依赖语义**：节点「就绪」= 所有前驱都 `succeeded`；前驱失败则该节点永远不就绪，整图以 `GRAPH_BLOCKED` 失败并指明被阻塞的节点。
+- 节点存的是 **Agent 快照**（`agent_name/role/agent_version/model`），事后改 Agent 不会让历史记录失真。
+- 单节点超时归因 `STEP_TIMEOUT`（504），与模型报错分开；失败按 `max_attempts` 退避重试（2s/5s/10s）。
+- 建图时成环 → 422 `VALIDATION_FAILED`，`details.nodes` 给出成环的节点键；边引用不存在的节点同样 422。
+- 后端重启时 `running/paused/pending` 的图被标记 `failed`（`GRAPH_INTERRUPTED`），**V1.0 不自动续跑**（避免双倍计费）。
+- 对终态调用 `pause`/`cancel`、对非失败节点 `retry` → 409 `GRAPH_INVALID_STATE`。
 
 ### 9.1 团队权限矩阵（落地于 `backend/app/core/rbac.py`）
 

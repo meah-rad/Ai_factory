@@ -12,7 +12,7 @@
     "models": "模型",
     "agents": "Agent",
     "delete": "删除",
-    "pipelines": "流水线"
+    "graphs": "编排"
   },
   "home": {
     "badge": "Day 3 完成 · 账号与团队已接入",
@@ -146,7 +146,11 @@
     "PIPELINE_NOT_FOUND": "流水线不存在",
     "PIPELINE_INVALID_STATE": "流水线当前状态不允许该操作",
     "PIPELINE_ROLE_MISSING": "团队缺少该角色的 Agent",
-    "PIPELINE_INTERRUPTED": "流水线因后端重启而中断，请重新发起"
+    "PIPELINE_INTERRUPTED": "流水线因后端重启而中断，请重新发起",
+    "GRAPH_NOT_FOUND": "任务图不存在（可能已被删除，或不属于当前团队）",
+    "GRAPH_INVALID_STATE": "任务图当前状态不允许这个操作",
+    "GRAPH_ROLE_MISSING": "团队缺少该角色可用的 Agent",
+    "GRAPH_INTERRUPTED": "任务图因后端重启而中断，请重新发起"
   },
   "projects": {
     "title": "项目",
@@ -350,36 +354,52 @@
       "custom": "自定义"
     }
   },
-  "pipelines": {
-    "title": "多 Agent 流水线",
-    "subtitle": "把 Planner → Architect → Coder → Tester 串起来：每一步都是真实模型调用，可追踪、可重试、可取消。",
-    "badge": "Day 8 · 四角色协作",
-    "newTitle": "新建流水线",
-    "newHint": "按角色自动组链，使用团队里每个角色第一个启用的 Agent。",
+  "graphs": {
+    "title": "任务编排",
+    "subtitle": "把需求拆成一张任务图：节点按依赖执行，可以并行、可以暂停，每一步都是真实模型调用。",
+    "badge": "Day 9 · DAG 编排",
+    "newTitle": "新建编排",
+    "newHint": "按角色自动生成线性 DAG（Planner → Architect → Coder → Tester）；节点超时与并行度按图生效。",
     "inputPlaceholder": "例如：做一个客户信息管理系统，支持新增、查询、修改、删除。",
-    "start": "启动四角色流水线",
+    "start": "启动编排",
     "starting": "启动中…",
-    "runtimeHint": "一次完整流水线通常需要 1–3 分钟，页面会自动刷新进度。",
-    "listTitle": "最近的流水线",
-    "empty": "还没有流水线",
+    "runtimeHint": "一次完整编排通常需要 1–5 分钟；页面每 4 秒刷新一次进度。",
+    "listTitle": "最近的编排",
+    "empty": "还没有编排",
     "tokensShort": "{tokens} tokens",
-    "selectHint": "从左侧选择一条流水线查看每一步的执行情况。",
-    "stepCount": "共 {count} 步",
+    "selectHint": "从左侧选择一张任务图，查看每个节点的依赖与执行情况。",
+    "stepCount": "共 {count} 个节点",
     "tokenTotal": "{tokens} tokens",
     "cancel": "取消",
     "cancelling": "取消中…",
     "attempts": "第 {count} 次尝试",
-    "showOutput": "查看这一步的输出",
-    "finalOutput": "最终输出（最后一步）",
-    "loginRequired": "查看流水线需要登录。",
+    "showOutput": "查看这个节点的输出",
+    "finalOutput": "最终输出（最后一个完成的节点）",
+    "loginRequired": "查看编排需要登录。",
     "missingRoles": "团队缺少这些角色的 Agent：{roles}。请先到 Agent 页面创建。",
     "status": {
       "pending": "排队中",
-      "running": "运行中",
-      "succeeded": "已完成",
+      "running": "执行中",
+      "paused": "已暂停",
+      "succeeded": "成功",
       "failed": "失败",
       "cancelled": "已取消",
       "skipped": "已跳过"
-    }
+    },
+    "started": "已提交，正在后台执行：可在左侧列表查看进度，也可以随时暂停。",
+    "parallelism": "并行度",
+    "stepTimeout": "节点超时（秒）",
+    "nodeCount": "个节点",
+    "parallelLimit": "并行上限",
+    "nodeTimeout": "节点超时",
+    "timeline": "节点时间线",
+    "dependsOn": "依赖",
+    "retryNode": "重试该节点",
+    "retrying": "重试中…",
+    "refresh": "刷新",
+    "pause": "暂停",
+    "resume": "继续",
+    "listMeta": "{nodes} 个节点 · {tokens} tokens",
+    "blocked": "前驱失败，该节点不会启动"
   }
 }

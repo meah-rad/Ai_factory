@@ -37,14 +37,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     logger.info("app_starting", extra={"config": settings.safe_summary()})
 
-    # 上一次进程如果死在流水线中间，库里的 running/pending 会永远挂着。
+    # 上一次进程如果死在任务图中间，库里的 running/pending 会永远挂着。
     # 这里在启动时把它们标成「被中断」，让用户能重跑而不是干等。
     try:
-        from app.modules.m03_agents.service import pipeline_runner
+        from app.modules.m03_agents.service import graph_runner
 
-        await pipeline_runner.recover()
+        await graph_runner.recover()
     except Exception:  # noqa: BLE001 - 恢复失败不该阻止服务启动
-        logger.exception("pipeline_recovery_failed")
+        logger.exception("graph_recovery_failed")
 
     yield
     logger.info("app_stopping")

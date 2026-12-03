@@ -16,7 +16,7 @@
 | 阶段 | 天 | 内容 | 状态 |
 |---|---|---|---|
 | Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | ✅ 已完成 |
-| Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具） | 🟡 进行中（Day 8 ✅） |
+| Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具） | 🟡 进行中（Day 9 ✅） |
 | Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | ⬜ 未开始 |
 | Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ⬜ 未开始 |
 | Phase 5 | Day 26–30 | 稳定性、安全与正式验收 | ⬜ 未开始 |
@@ -63,11 +63,11 @@ docker compose ps
 curl -s http://localhost:8000/health | jq
 # {"status":"ok","checks":{"database":"ok","redis":"ok"},"version":"0.1.0"}
 
-# 一键自检（13 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 多 Agent 流水线）
+# 一键自检（13 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 任务编排（DAG））
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 ```
 
-### 已经可用的接口（Day 8）
+### 已经可用的接口（Day 9）
 
 ```bash
 # 注册（首次启动没有任何账号，先注册一个 owner）
@@ -192,43 +192,39 @@ curl -s -X POST http://localhost:8000/api/v1/agents/<agent_id>/run \
 - 每次执行（成功或失败）都写 `m03_agent_runs` 并计入 M04 用量，所以 `/providers/usage` 能看到 Agent 花了多少。
   详见 [ADR-022](docs/architecture/ADR-022-agent-definition-versioning.md)。
 
-### 跑一条流水线（Day 8）
+### 编排一张任务图（Day 9）
 
-界面在 `/<locale>/pipelines`：左侧写需求、点「启动四角色流水线」，右侧会每 4 秒刷新一次进度，
-可以看到每一步是谁、用哪个模型、花了多少 token、用了多久，以及这一步的输出。
+界面在 `/<locale>/graphs`：左侧写需求、设置并行度与节点超时，右侧每 4 秒刷新一次，
+能看到每个节点的依赖、状态、用了多少 token、花了多久、输出是什么，并可暂停/恢复/重试失败的节点。
+「四角色流水线」现在只是**一条线性 DAG 模板**（`planner → architect → coder → tester`）。
 
 ```bash
-# 按角色自动组链（团队里每个角色的第一个启用 Agent）
-curl -s -X POST http://localhost:8000/api/v1/pipelines/from-template \
+# 按模板建一张线性图（等价于 Day 8 的流水线）
+curl -s -X POST http://localhost:8000/api/v1/graphs/from-template \
   -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>" \
   -H "Content-Type: application/json" \
-  -d '{"input":"做一个客户信息管理系统，支持新增、查询、修改、删除","max_attempts":2}'
-# → 202 {"id":"...","status":"pending","steps":[{...},{...},{...},{...}]}
+  -d '{"input":"做一个客户信息管理系统，支持新增、查询、修改、删除","max_parallelism":2,"step_timeout_seconds":900}'
+# → 202 {"graph":{"id":"...","status":"pending","nodes":[...],"edges":[...]}}
 
-# 轮询（执行在后端进行，不占用这次 HTTP 请求）
-curl -s http://localhost:8000/api/v1/pipelines/<pipeline_id> \
-  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+# 自定义 DAG：architect 与 coder 并行，tester 等两者（node_key 是图内稳定标识）
+curl -s -X POST http://localhost:8000/api/v1/graphs \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>" \
+  -H "Content-Type: application/json" \
+  -d '{"input":"...","nodes":[{"node_key":"planner","agent_id":"<uuid>"},{"node_key":"architect","agent_id":"<uuid>"},{"node_key":"coder","agent_id":"<uuid>"},{"node_key":"tester","agent_id":"<uuid>"}],"edges":[{"from_key":"planner","to_key":"architect"},{"from_key":"planner","to_key":"coder"},{"from_key":"architect","to_key":"tester"},{"from_key":"coder","to_key":"tester"}]}'
 
-# 取消（在步骤边界生效：正在生成的那一步会跑完）
-curl -s -X POST http://localhost:8000/api/v1/pipelines/<pipeline_id>/cancel \
+# 暂停 / 恢复 / 取消（暂停与取消都在节点边界生效）
+curl -s -X POST http://localhost:8000/api/v1/graphs/<id>/pause  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+curl -s -X POST http://localhost:8000/api/v1/graphs/<id>/resume -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+
+# 只重试失败的节点（已成功的节点不会重跑）
+curl -s -X POST http://localhost:8000/api/v1/graphs/<id>/nodes/<node_id>/retry \
   -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
 ```
 
-- **执行是异步的**：接口返回 202 后就结束了，执行在后端后台任务里；页面刷新不会中断它，
-  但**后端重启会**把它标记为 `failed(PIPELINE_INTERRUPTED)`（V1.0 不自动续跑）。
-- 每步存的是 **Agent 快照**（名称/角色/版本/模型），所以事后改 prompt 不会让历史记录失真。
-- 推理模型（如 `glm-5.3-flash`）做编码时容易「预算不够只出推理」，平台会自动把预算翻倍重试一次（上限 8192）；
-  仍失败就把编码类角色换成更快的模型（本机实测 `gpt-6-sol` 完成编码步骤约 23 秒，`glm` 要约 3 分钟且易 504）。
-  详见 [ADR-023](docs/architecture/ADR-023-pipeline-orchestration.md)。
-
-### 停止 / 清理
-
-```bash
-docker compose down            # 停服务，保留数据卷
-docker compose down -v         # 连数据一起删（⚠️ 会清空数据库）
-```
-
----
+- **依赖语义**：节点就绪 = 所有前驱都 `succeeded`；前驱失败则整图 `failed` 并指出被阻塞的节点。
+- **有限并行**：单图 `max_parallelism`（1–8，默认 2），全局同时最多 2 张图；`step_timeout_seconds` 按节点计时，超时归因 `STEP_TIMEOUT`。
+- **暂停不打断在跑的节点**，恢复靠执行循环重读状态；**取消也不打断模型调用**（避免半截计费）。
+- 后端重启会把 `running/paused/pending` 的图标成 `failed(GRAPH_INTERRUPTED)`，V1.0 不自动续跑——重启时无法确认上一次调用是否已计费。
 
 ## 3. 仓库结构
 

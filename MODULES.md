@@ -161,24 +161,18 @@ async def assert_project_in_team(session, project_id, team_id) -> None    # 供 
 > 不用 `current_version_id` 外键：循环外键会让建表顺序与删除语义复杂化，整数版本号 + 唯一约束等价。
 > 行为字段（prompt/schema/温度/上限/tools/skills）变化才追加版本；改名、换供应商、启停不产生版本。
 
-**Day 8 已落地的表（流水线）**
+**Day 9 已落地的表（通用任务编排，ADR-024）**
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
-| `m03_pipelines` | `id, team_id, project_id, name(120), status, input_text, output(jsonb), error_code, error_message, max_attempts(1–5), created_by, started_at, finished_at` | 一次四角色协作；`status ∈ pending/running/succeeded/failed/cancelled` |
-| `m03_pipeline_steps` | `id, pipeline_id, seq, agent_id, agent_name, role, agent_version, model, status, attempts, input_text, output(jsonb), prompt/completion/total_tokens, latency_ms, error_*, started_at, finished_at` + `uq(pipeline_id,seq)` | **存 Agent 快照**，事后改 Agent 不影响历史 |
+| `m03_task_graphs` | `id, team_id, project_id, name(120), status, input_text, output(jsonb), error_code, error_message, max_attempts(1–5), max_parallelism(1–8), step_timeout_seconds(30–3600), created_by, started_at, finished_at` | 一张图 = 一次编排；`status ∈ pending/running/paused/succeeded/failed/cancelled` |
+| `m03_task_nodes` | `id, graph_id, node_key(64), name, agent_id, agent_name, role, agent_version, model, status, attempts, input_text, output(jsonb), tokens, latency_ms, error_*, started_at, finished_at` + `uq(graph_id,node_key)` | 节点用**稳定键**而非序号；存 Agent 快照 |
+| `m03_task_edges` | `graph_id, from_node_id, to_node_id` + `uq(from_node_id,to_node_id)` | **to 依赖 from**；建图时 Kahn 判环 |
+| `m03_task_events` | `id(bigserial), graph_id, node_id, kind, from_status, to_status, detail(jsonb), created_at` | 状态审计，只追加（Day 24 时间轴数据源） |
 
-> 不用外键指向「当前 Agent」的行为字段：历史记录要能回答「这四步当时用的是哪个 prompt、哪个模型」。
-> Day 9 的 DAG 会新增节点表与边表，`seq` 表达的顺序届时演化为依赖关系；本 ADR 的重试/快照/异步语义保持不变。
-
-**Day 9 待落地的表（通用任务编排）**
-
-| 表 | 关键列 | 说明 |
-|---|---|---|
-| `m03_tasks` | `id, project_id, team_id, parent_id, title, goal, status, priority, depends_on_count, budget(jsonb)` | 任务 |
-| `m03_task_edges` | `parent_id, child_id` | DAG 边 |
-| `m03_task_events` | `id(bigserial), task_id, from_status, to_status, reason, actor, created_at` | 状态机审计（只追加） |
-| `m03_agent_run_steps` | `id(bigserial), run_id, seq, kind(tool/llm/observation), payload(jsonb), duration_ms` | 工具循环细节 |
+> 为什么用 `node_key` + 边表而不是 `seq`：菱形结构（architect 与 coder 并行、tester 等两者）用序号表达不了「等两个前驱」。
+> 四角色流水线退化为「线性 DAG 模板」；Day 8 的数据由迁移 0008 搬入（`step_<n>` 连成链），旧两表已删除。
+> 工具循环细节表（`m03_agent_run_steps`）留到 Day 11 工具调用时再落。
 
 **内置四类 Agent**
 
@@ -202,17 +196,23 @@ async def run_agent(principal, session, agent_id: UUID, payload: RunIn) -> Agent
 async def list_runs(principal, session, agent_id: UUID, limit: int) -> list[AgentRun]
 ```
 
-Task 相关（Day 9）：`create_task_graph / start_task / transition / get_task_snapshot`。
+Task 相关：`run_agent` 之上的编排在 Day 9 落地为 `graph_service`（见下）。
 
-**对外接口（Day 8 已实现的流水线签名，`backend/app/modules/m03_agents/service/pipeline_service.py`）**
+**对外接口（Day 9 已实现，`backend/app/modules/m03_agents/service/graph_service.py`）**
 
 ```python
-async def list_pipelines(principal, session, *, status=None, limit=50) -> list[PipelineOut]
-async def get_pipeline(principal, session, pipeline_id: UUID) -> PipelineOut
-async def create_pipeline(principal, session, payload: PipelineCreateIn) -> PipelineOut   # 202 + 后台执行
-async def create_from_template(principal, session, payload: PipelineFromTemplateIn) -> PipelineOut
-async def cancel_pipeline(principal, session, pipeline_id: UUID) -> PipelineOut
+async def list_graphs(principal, session, *, status: str | None = None, limit: int = 50) -> list[GraphOut]
+async def get_graph(principal, session, graph_id: UUID) -> GraphOut
+async def create_graph(principal, session, payload: GraphCreateIn) -> GraphOut          # 202 + 后台执行
+async def create_from_template(principal, session, payload: GraphFromTemplateIn) -> GraphOut
+async def pause_graph(principal, session, graph_id: UUID) -> GraphOut
+async def resume_graph(principal, session, graph_id: UUID) -> GraphOut
+async def cancel_graph(principal, session, graph_id: UUID) -> GraphOut
+async def retry_node(principal, session, graph_id: UUID, node_id: UUID) -> GraphOut
+async def delete_graph(principal, session, graph_id: UUID) -> None
 ```
+
+执行器 `service/graph_runner.py`：`schedule(graph_id) / run_graph(graph_id) / recover()`。
 
 **关键规则**
 
@@ -221,13 +221,16 @@ async def cancel_pipeline(principal, session, pipeline_id: UUID) -> PipelineOut
 - `output_schema` 非空时要求「只输出 JSON」，平台去围栏后解析；解析失败 → 422 `AGENT_OUTPUT_INVALID`；
   `finish_reason=length` 单独归因并提示调大 `max_tokens`（推理模型很常见）。
 - 每次执行都计入 M04 用量（失败记 `status=error`，token 记 0），并写 `m03_agent_runs`。
-- **流水线异步**：`POST` 返回 202 与初始快照，执行在后台 `asyncio` 任务里；前端 4 秒轮询详情。
-- 每步最多 `max_attempts` 次（默认 2，退避 2s/5s/10s），重试同一步、不回退已成功步骤。
-- 后端重启时 `running/pending` 的流水线标记 `failed(PIPELINE_INTERRUPTED)`，V1.0 不自动续跑。
-- 推理模型「只有 reasoning_content」由 M04 `complete()` 做一次预算翻倍重试（上限 8192），流水线层不必重复处理。
+- **编排异步**：`POST /graphs` 返回 202 与初始快照，执行在后台 `asyncio` 任务里；前端 4 秒轮询详情。
+- **依赖就绪**=所有前驱 `succeeded`；前驱失败 → 该节点永不就绪，整图 `GRAPH_BLOCKED` 失败并指明被阻塞节点。
+- 节点失败按 `max_attempts` 重试（退避 2s/5s/10s）；`retry_node` 只重跑失败节点，已成功节点不重跑。
+- 单节点超时 `step_timeout_seconds`（30–3600，默认 600）归因 `STEP_TIMEOUT`（504），与模型报错区分。
+- 暂停在节点边界生效、取消不打断在跑的模型调用；建图时 Kahn 判环，环上节点随 422 返回。
+- 后端重启时 `running/paused/pending` 的图标记 `failed(GRAPH_INTERRUPTED)`，V1.0 不自动续跑（避免双倍计费）。
+- 推理模型「只有 reasoning_content」由 M04 `complete()` 做一次预算翻倍重试（上限 8192），编排层不必重复处理。
 - 权限：管理 `model:admin`、执行 `project:write`、读 `project:read`；跨团队一律 404。
 
-**状态机**：见 `ARCHITECTURE.md` §5.2。**所有状态变更必须走 `transition()`**，禁止直接 UPDATE。
+**状态机**：见 `ARCHITECTURE.md` §5.2 与 ADR-024。**所有状态变更必须走 `graph_service` 的动作函数**，禁止直接 UPDATE。
 
 **预算护栏**：`max_steps=30 / max_tokens=200k / timeout=900s`，超限 → `AGENT_BUDGET_EXCEEDED`。
 

@@ -278,6 +278,37 @@
 - **`check-pipeline.ps1` 自检自身写错**：缺角色用例把 A 的 token 配 B 的 team → 404 噪声；
   增加「未创建成功就退出」的守卫。
 
+### Added — Day 9（任务编排引擎：DAG）
+
+- **通用 DAG 编排取代线性流水线**（ADR-024）：`m03_task_graphs`（图，含 `max_parallelism=1–8`、
+  `step_timeout_seconds=30–3600`）、`m03_task_nodes`（节点，`node_key` + Agent 快照）、
+  `m03_task_edges`（`to` 依赖 `from`）、`m03_task_events`（状态审计，只追加）。
+  四角色流水线降级为「线性 DAG 模板」。
+- **迁移 0008**：建四表 → 把 `m03_pipelines/m03_pipeline_steps` 的数据按 `seq` 迁成图/节点/线性边 →
+  删除旧两表（实测 15 图 / 60 节点 / 45 边，token 汇总与 Day 8 记录一致）。
+- **执行器 `graph_runner.py`**：依赖就绪调度（前驱全部 `succeeded` 才启动）、`max_parallelism` 限流 +
+  全局并发 2、`asyncio.wait_for` 单节点超时、失败按 `max_attempts` 退避重试、暂停靠重读状态、
+  取消只在节点边界、`recover()` 把中断的图标 `GRAPH_INTERRUPTED`。
+- **接口 `/api/v1/graphs`**：建图（Kahn 判环）、`from-template`、详情、事件流、暂停/恢复/取消、
+  单节点重试、删除；全部 202 + 轮询语义。
+- **前端 `/[locale]/graphs`**：新建（输入/并行度/超时）、列表、节点时间线（依赖、tokens、耗时、折叠输出）、
+  暂停/恢复/取消、失败节点重试、事件与最终输出；三语 361 key。
+- `scripts/check-graph.ps1`：缺角色 409、成环 422、菱形并行（断言时间重叠）、暂停恢复、
+  终态 409、跨团队 404、删除 204。
+
+### Fixed — Day 9
+
+- **节点失败后永远停在 `running`**：`_node_failed(final=False)` 直接 return，状态没落库；
+  改为每次失败都写 `status/attempts/error_*`。
+- **`server_default=utcnow`**：`TaskNode/TaskEvent.created_at` 把 Python 函数当 SQL 默认值，
+  建表即报错；改为 `func.now()`。
+- **迁移与外键漂移**：`alembic check` 报 `modify_default added_at`、FK 名不符命名约定；
+  统一外键名、`node_id` 的 ondelete 与模型对齐、四表补 `server_default=now()`。
+- **`[System.IO.File]::WriteAllText` 的相对路径按进程 CWD 解析**（不随 `cd`），
+  写后端源码时报「未能找到路径的一部分」，改用绝对路径。
+- **TS 文件里写了 Python 三引号 docstring**：Next 报 `Expected ';', '}' or <eof>`。
+- **`next.config.mjs` 的 `httpAgentOptions.timeout`**：Next 14.2 不识别，构建告警；只保留 `proxyTimeout`。
+
 ### Added
 
 - **仓库骨架**：按计划 §4.2 建立 `docs/ frontend/ backend/ agents/ skills/ templates/ workers/
