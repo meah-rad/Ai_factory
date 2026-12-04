@@ -286,6 +286,33 @@ class AgentOutputInvalid(AppError):
     default_message = "模型输出不符合该 Agent 的结构化约束"
 
 
+# ------------------------------ M03 工具调用（Day 11） ------------------------------
+
+
+class AgentToolUnknown(AppError):
+    """Agent 版本里写了平台没注册的工具：是配置错误，不该等到执行时才报。"""
+
+    code = "AGENT_TOOL_UNKNOWN"
+    status_code = 422
+    default_message = "Agent 配置了不存在的工具"
+
+
+class AgentProjectRequired(AppError):
+    """工具只能作用于某个项目工作区；没带 project_id 时工具无从下手。"""
+
+    code = "AGENT_PROJECT_REQUIRED"
+    status_code = 422
+    default_message = "使用工具的 Agent 必须在项目上下文中运行"
+
+
+class AgentStepsExceeded(AppError):
+    """步数预算用尽：这是刻意的硬上限，防止模型在工具循环里无限烧钱。"""
+
+    code = "AGENT_STEPS_EXCEEDED"
+    status_code = 422
+    default_message = "Agent 的工具调用步数超过上限"
+
+
 # ------------------------------ M03 流水线（Day 8） ------------------------------
 
 

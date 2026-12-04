@@ -161,6 +161,20 @@ async def assert_project_in_team(session, project_id, team_id) -> None    # 供 
 > 不用 `current_version_id` 外键：循环外键会让建表顺序与删除语义复杂化，整数版本号 + 唯一约束等价。
 > 行为字段（prompt/schema/温度/上限/tools/skills）变化才追加版本；改名、换供应商、启停不产生版本。
 
+**Day 11 工具调用（ADR-027）**
+
+- 注册表在 `app/core/tool_runtime.py`（`ToolContext` / `ToolOutcome` / `ToolSpec` / `execute_tool`），
+  实现由 M06 的 `workspace_tools.py` 提供，`app.main` 装配；M03 只 import core（契约
+  `m03-does-not-depend-on-workspace` 保持 15 kept）。
+- 循环：每轮 `provider_service.complete(..., tools=specs.schema())`；有 `tool_calls` 就逐个执行、
+  把结果以 `role=tool` 回填，再进下一轮；无工具调用即结束。上限是版本快照里的 `max_steps`。
+- 失败语义：无项目 → 422 `AGENT_PROJECT_REQUIRED`；未注册工具 → 422 `AGENT_TOOL_UNKNOWN`；
+  超步数 → 422 `AGENT_STEPS_EXCEEDED`；单次工具的可预期失败（路径越界、命令被拒、参数不是
+  JSON）转成 `ToolOutcome(ok=False)` 回给模型自纠，不把整次运行判失败。
+- 审计表 `m03_agent_tool_calls`（迁移 0010）：`id, run_id, team_id, step, tool, arguments(jsonb),
+  status(ok|error|denied), exit_code, duration_ms, output_preview(4000), error_code, created_at`，
+  索引 `(run_id, step)`、`(team_id, created_at)`；同一份快照也随 `RunOut.tool_calls` 返回。
+
 **Day 9 已落地的表（通用任务编排，ADR-024）**
 
 | 表 | 关键列 | 说明 |
@@ -172,7 +186,7 @@ async def assert_project_in_team(session, project_id, team_id) -> None    # 供 
 
 > 为什么用 `node_key` + 边表而不是 `seq`：菱形结构（architect 与 coder 并行、tester 等两者）用序号表达不了「等两个前驱」。
 > 四角色流水线退化为「线性 DAG 模板」；Day 8 的数据由迁移 0008 搬入（`step_<n>` 连成链），旧两表已删除。
-> 工具循环细节表（`m03_agent_run_steps`）留到 Day 11 工具调用时再落。
+> 工具循环的审计表在 Day 11 落地为 `m03_agent_tool_calls`（见下）。
 
 **内置四类 Agent**
 
@@ -194,6 +208,7 @@ async def delete_agent(principal, session, agent_id: UUID) -> None
 async def list_versions(principal, session, agent_id: UUID) -> list[AgentVersion]
 async def run_agent(principal, session, agent_id: UUID, payload: RunIn) -> AgentRun
 async def list_runs(principal, session, agent_id: UUID, limit: int) -> list[AgentRun]
+async def list_tools(principal) -> list[ToolOut]        # Day 11：可用工具（project:read）
 ```
 
 Task 相关：`run_agent` 之上的编排在 Day 9 落地为 `graph_service`（见下）。
@@ -345,6 +360,21 @@ async def git_log(session, principal, project_id, limit=20) -> GitLogOut
 async def commit(session, principal, project_id, message) -> CommitOut           # 无变更 → 422
 async def exec_command(session, principal, project_id, argv, timeout_seconds=30, env=None) -> ExecOut
 ```
+
+**Day 11 新增：Agent 工具**（`backend/app/modules/m06_workspace/service/workspace_tools.py`）
+
+| 工具 | 参数 | 说明 |
+|---|---|---|
+| `read_file` | `path` | 返回文件文本，超 20000 字符截断并提示 |
+| `write_file` | `path, content` | 创建/覆盖（父目录自动建），≤1MB |
+| `list_dir` | `path?` | 目录列表，每个子项标注 file/dir，最多 200 项 |
+| `run_command` | `argv[], timeout_seconds?` | 走沙箱白名单，输出合并截断到 8000 字符 |
+| `git_status` | — | 分支、ahead/behind、变更条目 |
+| `git_diff` | `path?, staged?` | 工作区或暂存区 diff，≤8000 字符 |
+| `git_commit` | `message` | add -A + commit，返回提交号与变更统计 |
+
+规则与 M06 既有约束完全一致（路径越界、归档项目、沙箱拒绝都直接复用错误码）；
+工具只注册一次，`register_workspace_tools()` 由 `app.main` 调用。
 
 **规则**
 1. 相对路径经 `normalize_relative` + `resolve_in_workspace`（realpath 必须在根内）；`..`/绝对路径/`.git/` → 400。

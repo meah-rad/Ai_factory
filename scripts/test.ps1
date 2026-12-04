@@ -17,6 +17,11 @@ $target = "/tmp/aifactory-tests"
 if ($LASTEXITCODE -ne 0) {
     throw "把 tests/ 拷进容器失败（exit $LASTEXITCODE）"
 }
+# test_error_registry 要用错误码文档做交叉校验，镜像里没有仓库根文档，单独拷一份
+& docker compose cp API_CONVENTIONS.md "backend:/app/API_CONVENTIONS.md" 2>&1 | Out-Null
+if ($LASTEXITCODE -ne 0) {
+    throw "把 API_CONVENTIONS.md 拷进容器失败（exit $LASTEXITCODE）"
+}
 
 try {
     & docker compose exec -T backend sh -c "cd /app && (python -c 'import pytest' >/dev/null 2>&1 || pip install -q 'pytest~=8.3.4') && PYTHONPATH=/app python -m pytest -q -p no:cacheprovider $target"

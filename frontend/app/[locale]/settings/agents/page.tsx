@@ -13,6 +13,7 @@ import {
   type AgentTemplate,
   type RunList,
   type TemplateList,
+  type ToolList,
 } from "@/lib/agents";
 import type { Provider, ProviderList } from "@/lib/models";
 import type { Skill, SkillList } from "@/lib/skills";
@@ -37,6 +38,9 @@ export default function AgentsPage() {
   const [templates, setTemplates] = useState<AgentTemplate[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
+  const [toolSpecs, setToolSpecs] = useState<ToolList["items"]>([]);
+  const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
+  const [runProjectId, setRunProjectId] = useState("");
   const [selected, setSelected] = useState<Agent | null>(null);
   const [runs, setRuns] = useState<AgentRun[]>([]);
 
@@ -49,7 +53,9 @@ export default function AgentsPage() {
   const [maxTokens, setMaxTokens] = useState("2048");
   const [outputSchema, setOutputSchema] = useState("");
   const [skillSlugs, setSkillSlugs] = useState<string[]>([]);
+  const [toolNames, setToolNames] = useState<string[]>([]);
   const [bindSlugs, setBindSlugs] = useState<string[]>([]);
+  const [bindTools, setBindTools] = useState<string[]>([]);
   const [bindingSaved, setBindingSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -71,16 +77,21 @@ export default function AgentsPage() {
       return;
     }
     try {
-      const [agentList, templateList, providerList, skillList] = await Promise.all([
-        apiRequest<AgentList>("/agents", {}, { auth: true }),
-        apiRequest<TemplateList>("/agents/templates", {}, { auth: true }),
-        apiRequest<ProviderList>("/providers", {}, { auth: true }),
-        apiRequest<SkillList>("/skills?enabled=true&limit=200", {}, { auth: true }),
-      ]);
+      const [agentList, templateList, providerList, skillList, toolList, projectList] =
+        await Promise.all([
+          apiRequest<AgentList>("/agents", {}, { auth: true }),
+          apiRequest<TemplateList>("/agents/templates", {}, { auth: true }),
+          apiRequest<ProviderList>("/providers", {}, { auth: true }),
+          apiRequest<SkillList>("/skills?enabled=true&limit=200", {}, { auth: true }),
+          apiRequest<ToolList>("/agents/tools", {}, { auth: true }),
+          apiRequest<{ items: { id: string; name: string }[] }>("/projects", {}, { auth: true }),
+        ]);
       setAgents(agentList.items);
       setTemplates(templateList.items);
       setProviders(providerList.items.filter((item) => item.enabled));
       setSkills(skillList.items);
+      setToolSpecs(toolList.items);
+      setProjects(projectList.items);
       const first = providerList.items.find((item) => item.enabled);
       if (first) {
         setProviderId((current) => current || first.id);
@@ -154,6 +165,7 @@ export default function AgentsPage() {
     void loadRuns(selected);
     // 切换 Agent 时把绑定表单重置为它的当前版本
     setBindSlugs(selected?.version.skills ?? []);
+    setBindTools(selected?.version.tools ?? []);
     setBindingSaved(false);
   }, [selected, loadRuns]);
 
@@ -181,6 +193,7 @@ export default function AgentsPage() {
             max_tokens: Number(maxTokens),
             max_steps: 8,
             skills: skillSlugs,
+            tools: toolNames,
           }),
         },
         { auth: true },
@@ -188,6 +201,7 @@ export default function AgentsPage() {
       setAgents((current) => [...current, created]);
       setSelected(created);
       setSkillSlugs([]);
+      setToolNames([]);
       setRunResult(null);
     } catch (err) {
       const code = (err as { code?: string }).code ?? "UNKNOWN";
@@ -205,7 +219,7 @@ export default function AgentsPage() {
     try {
       const run = await apiRequest<AgentRun>(
         `/agents/${selected.id}/run`,
-        { method: "POST", body: JSON.stringify({ input: runInput }) },
+        { method: "POST", body: JSON.stringify({ input: runInput, project_id: runProjectId || null }) },
         { auth: true },
       );
       setRunResult(run);
@@ -243,7 +257,7 @@ export default function AgentsPage() {
     try {
       const updated = await apiRequest<Agent>(
         `/agents/${selected.id}`,
-        { method: "PATCH", body: JSON.stringify({ skills: bindSlugs }) },
+        { method: "PATCH", body: JSON.stringify({ skills: bindSlugs, tools: bindTools }) },
         { auth: true },
       );
       setAgents((current) => current.map((item) => (item.id === updated.id ? updated : item)));
@@ -511,6 +525,30 @@ export default function AgentsPage() {
               )}
               <p className="mt-1 text-[11px] text-muted-foreground">{t("bindHint")}</p>
             </div>
+            <div>
+              <label className={labelClass}>{t("toolsLabel")}</label>
+              <div className="flex flex-wrap gap-2">
+                {toolSpecs.map((tool) => {
+                  const active = toolNames.includes(tool.name);
+                  return (
+                    <button
+                      key={tool.name}
+                      type="button"
+                      title={tool.description}
+                      onClick={() => setToolNames((current) => toggleSkill(current, tool.name))}
+                      className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] ${
+                        active
+                          ? "border-primary/60 bg-primary/10 text-foreground"
+                          : "border-border text-muted-foreground"
+                      }`}
+                    >
+                      {tool.name}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-1 text-[11px] text-muted-foreground">{t("toolsHint")}</p>
+            </div>
             <button
               type="button"
               disabled={busy || !providerId || !model || !prompt.trim()}
@@ -569,6 +607,33 @@ export default function AgentsPage() {
                     })}
                   </div>
                 )}
+                <div className="space-y-1.5">
+                  <p className="text-[11px] text-muted-foreground">{t("toolsLabel")}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {toolSpecs.map((tool) => {
+                      const active = bindTools.includes(tool.name);
+                      return (
+                        <button
+                          key={tool.name}
+                          type="button"
+                          title={tool.description}
+                          onClick={() => {
+                            setBindingSaved(false);
+                            setBindTools((current) => toggleSkill(current, tool.name));
+                          }}
+                          className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] ${
+                            active
+                              ? "border-primary/60 bg-primary/10 text-foreground"
+                              : "border-border text-muted-foreground"
+                          }`}
+                        >
+                          {tool.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">{t("toolsHint")}</p>
+                </div>
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
@@ -580,6 +645,22 @@ export default function AgentsPage() {
                   </button>
                   <p className="text-[11px] text-muted-foreground">{t("bindHint")}</p>
                 </div>
+              </div>
+              <div className="space-y-1">
+                <label className={labelClass}>{t("runProject")}</label>
+                <select
+                  className={inputClass}
+                  value={runProjectId}
+                  onChange={(event) => setRunProjectId(event.target.value)}
+                >
+                  <option value="">{t("runProjectNone")}</option>
+                  {projects.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-muted-foreground">{t("runProjectHint")}</p>
               </div>
               <textarea
                 className={`${inputClass} h-28 text-sm`}
@@ -620,6 +701,30 @@ export default function AgentsPage() {
                           {skill.name} v{skill.version} ·{" "}
                           {skill.injected ? t("injected") : t("skipped")}
                         </span>
+                      ))}
+                    </div>
+                  ) : null}
+                  {runResult.tool_calls.length > 0 ? (
+                    <div className="space-y-1 rounded-lg border border-border p-2">
+                      <p className="text-[11px] text-muted-foreground">{t("runTools")}</p>
+                      {runResult.tool_calls.map((call) => (
+                        <div
+                          key={`${call.step}-${call.tool}`}
+                          className="flex items-center justify-between gap-2 font-mono text-[11px]"
+                        >
+                          <span>
+                            {call.step}. {call.tool}({Object.keys(call.arguments).join(", ")})
+                          </span>
+                          <span
+                            className={
+                              call.status === "ok" ? "text-emerald-300" : "text-red-300"
+                            }
+                          >
+                            {call.status}
+                            {call.exit_code !== null ? ` · exit ${call.exit_code}` : ""} ·{" "}
+                            {call.duration_ms}ms
+                          </span>
+                        </div>
                       ))}
                     </div>
                   ) : null}

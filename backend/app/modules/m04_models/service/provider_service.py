@@ -43,6 +43,7 @@ from app.modules.m04_models.schemas.provider import (
 from app.modules.m04_models.service.adapter import (
     OpenAICompatibleClient,
     ProviderRequestError,
+    ToolCall,
 )
 
 # 推理模型预算升级的上限：再高就会让单次调用变得又慢又贵，且超出多数网关的
@@ -302,6 +303,7 @@ class Completion:
     usage_event_id: int
     usage_estimated: bool
     finish_reason: str | None = None
+    tool_calls: tuple[ToolCall, ...] = ()
 
 
 async def complete(
@@ -309,10 +311,11 @@ async def complete(
     team_id: uuid.UUID,
     provider_id: uuid.UUID,
     model: str,
-    messages: list[dict[str, str]],
+    messages: list[dict[str, Any]],
     temperature: float = 0.2,
     max_tokens: int = 1024,
     project_id: uuid.UUID | None = None,
+    tools: list[dict[str, Any]] | None = None,
 ) -> Completion:
     """供应商无关的一次补全。
 
@@ -349,6 +352,7 @@ async def complete(
                 messages=messages,
                 temperature=temperature,
                 max_tokens=budget,
+                tools=tools,
             )
             break
         except ProviderRequestError as exc:
@@ -401,6 +405,7 @@ async def complete(
         usage_event_id=event.id,
         usage_estimated=result.usage_estimated,
         finish_reason=result.finish_reason,
+        tool_calls=result.tool_calls,
     )
 
 

@@ -101,7 +101,7 @@ $created = Call POST '/agents' @{
     temperature    = 0.3
     max_tokens     = 8000
     max_steps      = 8
-    tools          = @('read_file')
+    tools          = @()
     skills         = @()
 } $sA $a.tokens.access_token $teamIdA 201
 $agent = $created.Data

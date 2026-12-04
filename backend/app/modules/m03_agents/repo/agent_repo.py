@@ -8,7 +8,12 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.m03_agents.models.agent import Agent, AgentRun, AgentVersion
+from app.modules.m03_agents.models.agent import (
+    Agent,
+    AgentRun,
+    AgentToolCall,
+    AgentVersion,
+)
 
 
 async def list_for_team(
@@ -82,6 +87,13 @@ async def add_run(session: AsyncSession, **fields: Any) -> AgentRun:
     session.add(run)
     await session.flush()
     return run
+
+
+async def add_tool_call(session: AsyncSession, **fields: Any) -> AgentToolCall:
+    call = AgentToolCall(**fields)
+    session.add(call)
+    await session.flush()
+    return call
 
 
 async def list_runs(

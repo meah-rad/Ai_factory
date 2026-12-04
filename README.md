@@ -16,7 +16,7 @@
 | 阶段 | 天 | 内容 | 状态 |
 |---|---|---|---|
 | Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | ✅ 已完成 |
-| Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具） | 🟡 进行中（Day 10 ✅） |
+| Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具） | 🟡 进行中（Day 11 ✅） |
 | Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | ⬜ 未开始 |
 | Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ⬜ 未开始 |
 | Phase 5 | Day 26–30 | 稳定性、安全与正式验收 | ⬜ 未开始 |
@@ -63,11 +63,11 @@ docker compose ps
 curl -s http://localhost:8000/health | jq
 # {"status":"ok","checks":{"database":"ok","redis":"ok"},"version":"0.1.0"}
 
-# 一键自检（14 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 任务编排（DAG） / Skill 中心）
+# 一键自检（15 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 任务编排（DAG） / Skill 中心 / 工具调用）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 ```
 
-### 已经可用的接口（Day 10）
+### 已经可用的接口（Day 11）
 
 ```bash
 # 注册（首次启动没有任何账号，先注册一个 owner）
@@ -253,6 +253,29 @@ curl -s -X PATCH http://localhost:8000/api/v1/agents/<agent_id> \
   -d '{"skills":["prd-writer"]}'
 ```
 
+### 使用工具（Day 11）
+
+Agent 的 `tools` 只能选已注册的工具（`GET /api/v1/agents/tools`）：`read_file`、`write_file`、
+`list_dir`、`run_command`、`git_status`、`git_diff`、`git_commit`。带工具的 Agent 必须先有项目
+（工作区），运行时传 `project_id`；每轮模型可以调用多个工具，上限是 Agent 版本的 `max_steps`。
+运行结果里的 `tool_calls[]` 与 `m03_agent_tool_calls` 是同一份审计数据。
+
+```bash
+# 看可用工具（未注册的名字创建 Agent 会 422 AGENT_TOOL_UNKNOWN）
+curl -s http://localhost:8000/api/v1/agents/tools \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+
+# 运行带工具的 Agent：必须在项目里，否则 422 AGENT_PROJECT_REQUIRED
+curl -s -X POST http://localhost:8000/api/v1/agents/<agent_id>/run \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>" \
+  -H "Content-Type: application/json" \
+  -d '{"project_id":"<project_id>","input":"在项目根目录创建 hello.txt，内容为 hello，然后 git status"}'
+```
+
+工具调用安全边界与 M06 完全一致：相对路径不能越界、命令必须命中沙箱白名单（无 `sh`/`bash`）、
+归档项目禁止写与执行；工具的可预期失败会作为 `role=tool` 的文本回给模型，让它自己改路径/命令。
+
+
 - 版本不可变：改内容必须发新版本，`GET /skills/{id}/versions/{n}` 永远返回当时那份原文。
 - 执行时把 enabled 的 Skill 正文注入 system prompt（预算 16000 字符）；缺失 409 `SKILL_UNAVAILABLE`，
   停用则跳过并在结果里标 `injected=false`。详见 [ADR-025](docs/architecture/ADR-025-skill-center.md)。
@@ -332,7 +355,7 @@ docker compose exec backend alembic check        # 模型与库是否有漂移
 # 后端分层契约（core 不依赖业务模块 / 各模块五层 / api 不直连 repo）
 docker compose exec backend lint-imports
 
-# 单元测试（22 条：SKILL.md 解析 + 错误码契约；与 CI 同款）
+# 单元测试（29 条：SKILL.md 解析 / 错误码契约 / 工具注册表；与 CI 同款）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test.ps1
 
 # 备份：数据库 + 工作区卷 +（可选）证书，默认保留 14 份
@@ -349,6 +372,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-models.ps1
 
 # 单独跑 Skill 中心自检（含一次真实模型调用）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-skills.ps1
+
+# 单独跑工具调用自检（真实写文件 + git status，含一次模型调用）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-tools.ps1
 
 # 单独跑项目管理 / 工作区与沙箱自检
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-project.ps1

@@ -9,7 +9,15 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 _CANDIDATES = (Path(__file__).resolve().parents[1] / "backend", Path("/app"))
 for candidate in _CANDIDATES:
     if (candidate / "app").is_dir() and str(candidate) not in sys.path:
         sys.path.insert(0, str(candidate))
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    """只用 asyncio（容器里有 anyio 自带插件，不额外装 pytest-asyncio/trio）。"""
+    return "asyncio"

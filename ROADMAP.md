@@ -190,10 +190,20 @@ Day 5 实测：`check.ps1` 10 步全绿（五容器 healthy、三语 12 个页�
 - [x] import-linter 补 M05 契约（15 kept），并修正 `m03_agents/api/graphs.py` 直连 repo 的历史债。
 - [ ] 项目级版本锁定（D6）、shadcn/ui 迁移（D7）——随前端/M02 迭代补。
 
-### Day 11 — 工具调用 ⬜
-- [ ] 文件读写、命令执行、Git 操作、测试/构建命令
-- [ ] 工具权限（白名单 + 步数预算）
+### Day 11 — 工具调用 ✅
+- [x] 文件读写、命令执行、Git 操作、测试/构建命令
+- [x] 工具权限（白名单 + 步数预算）
 **验收**：Coder Agent 能真实修改项目文件并执行命令。
+
+**实测（2026-12-04）**：7 个工具 `read_file` / `write_file` / `list_dir` / `run_command` /
+`git_status` / `git_diff` / `git_commit` 注册在 M06，M03 只依赖 `core/tool_runtime.py`（import-linter
+15 kept / 0 broken）。真实 glm 运行一次：`status=ok tokens=2527 latency=18891ms`，
+`tool_calls=2`（`write_file` 写 `tools-day11.txt` → `git_status` 确认工作区脏），
+`m03_agent_tool_calls` 落 2 行。边界用例全部通过：未注册工具 422 `AGENT_TOOL_UNKNOWN`、
+无项目 422 `AGENT_PROJECT_REQUIRED`、跨团队 404 `AGENT_NOT_FOUND`、参数不是 JSON→
+`TOOL_ARGUMENTS_INVALID` 回给模型自纠；超 `max_steps` 由循环硬失败 422 `AGENT_STEPS_EXCEEDED`。
+**未做**：同轮多个工具调用的并行执行、工具级审批（Day 26 安全加固再收紧）、
+流式输出工具调用、`run_command` 的超时自定义（沿用沙箱默认 30s）。
 
 ### Day 12 — 完整 AI 开发链路 ⬜
 - [ ] 端到端：需求 → Planner → Architect → Coder → Tester → 修复 → 结果

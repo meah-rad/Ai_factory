@@ -25,7 +25,10 @@ from app.core.errors import (
     AgentNameExists,
     AgentNotFound,
     AgentOutputInvalid,
+    AgentProjectRequired,
     AgentProviderMissing,
+    AgentStepsExceeded,
+    AgentToolUnknown,
     ModelProviderError,
     ModelProviderNotFound,
     TeamRequired,
@@ -33,6 +36,14 @@ from app.core.errors import (
 )
 from app.core.principal import Principal
 from app.core.rbac import require_permission
+from app.core.tool_runtime import (
+    ToolContext,
+    ToolOutcome,
+    available_tool_names,
+    execute_tool,
+    missing_tools,
+    specs_for,
+)
 from app.modules.m03_agents.models.agent import Agent, AgentRun, AgentVersion
 from app.modules.m03_agents.repo import agent_repo
 from app.modules.m03_agents.schemas.agent import (
@@ -45,6 +56,8 @@ from app.modules.m03_agents.schemas.agent import (
     RunListOut,
     RunOut,
     RunSkillOut,
+    RunToolOut,
+    ToolOut,
 )
 from app.modules.m04_models.repo import provider_repo
 from app.modules.m04_models.service import provider_service
@@ -139,6 +152,13 @@ async def _assert_provider(session: Any, *, team_id: uuid.UUID, provider_id: uui
 # ------------------------------ 定义 ------------------------------
 
 
+def _assert_tools(names: list[str]) -> None:
+    """工具名必须是平台已注册的；写错名字在保存时就报 422，而不是执行时才发现。"""
+    missing = missing_tools(list(names))
+    if missing:
+        raise AgentToolUnknown(details={"missing_tools": missing})
+
+
 async def list_agents(
     *, principal: Principal, role: str | None = None, enabled: bool | None = None
 ) -> AgentListOut:
@@ -149,6 +169,16 @@ async def list_agents(
             session, team_id=team_id, role=role, enabled=enabled
         )
         return AgentListOut(items=[_agent_out(a) for a in agents])
+
+
+async def list_tools(*, principal: Principal) -> list[ToolOut]:
+    """列出当前平台注册的工具（前端用来勾选 Agent 的 tools）。"""
+    team_id = _active_team(principal)
+    require_permission(principal, "project:read", team_id=team_id)
+    return [
+        ToolOut(name=spec.name, description=spec.description, parameters=spec.parameters)
+        for spec in specs_for(available_tool_names())
+    ]
 
 
 async def get_agent(*, principal: Principal, agent_id: uuid.UUID) -> AgentOut:
@@ -171,9 +201,11 @@ async def create_agent(*, principal: Principal, payload: AgentCreateIn) -> Agent
         if existing is not None:
             raise AgentNameExists(details={"name": payload.name.strip()})
 
-        skills = _version_fields(payload)["skills"]
+        fields = _version_fields(payload)
+        skills = fields["skills"]
         # Day 10：skills 不再是自由文本，必须指向本团队已导入的 Skill
         await skill_service.assert_bindable(session, team_id=team_id, slugs=skills)
+        _assert_tools(fields["tools"])
 
         try:
             agent = await agent_repo.create(
@@ -201,7 +233,7 @@ async def create_agent(*, principal: Principal, payload: AgentCreateIn) -> Agent
             max_tokens=payload.max_tokens,
             max_steps=payload.max_steps,
             skills=skills,
-            tools=_version_fields(payload)["tools"],
+            tools=fields["tools"],
             created_by=principal.user_id,
         )
         await session.flush()
@@ -253,6 +285,7 @@ async def update_agent(
             await skill_service.assert_bindable(
                 session, team_id=team_id, slugs=merged["skills"]
             )
+            _assert_tools(merged["tools"])
             next_version = await agent_repo.max_version(session, agent_id=agent.id) + 1
             await agent_repo.add_version(
                 session,
@@ -338,6 +371,13 @@ def _run_out(run: AgentRun) -> RunOut:
                 skills.append(RunSkillOut(**item))
             except TypeError:  # 旧数据的字段可能不全：宁可少显示，也不要 500
                 continue
+    tool_calls: list[RunToolOut] = []
+    for item in output.get("tool_calls") or []:
+        if isinstance(item, dict):
+            try:
+                tool_calls.append(RunToolOut(**item))
+            except TypeError:
+                continue
     return RunOut(
         id=run.id,
         agent_id=run.agent_id,
@@ -353,6 +393,7 @@ def _run_out(run: AgentRun) -> RunOut:
         error_message=run.error_message,
         created_at=run.created_at,
         skills=skills,
+        tool_calls=tool_calls,
     )
 
 
@@ -362,6 +403,17 @@ async def _record_run(**fields: Any) -> AgentRun:
         await session.flush()
         await session.refresh(run)
         return run
+
+
+def _tool_arguments(raw: str) -> dict[str, Any] | None:
+    """模型给的参数串必须能解析成 JSON 对象；解析失败返回 None，绝不抛给调用方。"""
+    if not raw or not raw.strip():
+        return {}
+    try:
+        data = json.loads(raw)
+    except (ValueError, TypeError):
+        return None
+    return data if isinstance(data, dict) else None
 
 
 async def execute_agent(
@@ -386,6 +438,10 @@ async def execute_agent(
         if agent.provider_id is None:
             raise AgentProviderMissing(details={"agent": agent.name})
         version = _current_version_obj(agent)
+        tool_names = list(version.tools)
+        if tool_names and project_id is None:
+            # 工具都作用于项目工作区：没有项目就无从下手，先拒绝，避免白花一次模型调用
+            raise AgentProjectRequired(details={"tools": tool_names})
         # Day 10：Skill 在执行时解析并锁定版本；缺 Skill 直接失败，不静默跳过
         bindings = await skill_service.resolve_for_run(
             session, team_id=team_id, slugs=list(version.skills)
@@ -411,9 +467,10 @@ async def execute_agent(
             "provider_id": agent.provider_id,
             "version": version.version,
         }
-        messages = _messages_for(version, user_input, skill_prompt)
+        messages: list[dict[str, Any]] = _messages_for(version, user_input, skill_prompt)
         temperature = version.temperature
         max_tokens = version.max_tokens
+        max_steps = version.max_steps
         output_schema = version.output_schema
 
     base_fields = {
@@ -421,47 +478,141 @@ async def execute_agent(
         "agent_id": snapshot["id"],
         "agent_version": snapshot["version"],
         "project_id": project_id,
-        "input": {"text": user_input, "skills": skill_snapshot},
+        "input": {"text": user_input, "skills": skill_snapshot, "tools": tool_names},
     }
 
+    tool_defs = [spec.schema() for spec in specs_for(tool_names)] if tool_names else []
+    tool_events: list[dict[str, Any]] = []
+    prompt_tokens = completion_tokens = total_tokens = 0
     started = time.perf_counter()
+    rounds = 0
+    final_text = ""
+    completion = None
     try:
-        completion = await provider_service.complete(
-            team_id=team_id,
-            provider_id=snapshot["provider_id"],
-            model=snapshot["model"],
-            messages=messages,
-            temperature=temperature,
-            max_tokens=max_tokens,
-            project_id=project_id,
-        )
+        while True:
+            completion = await provider_service.complete(
+                team_id=team_id,
+                provider_id=snapshot["provider_id"],
+                model=snapshot["model"],
+                messages=messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                project_id=project_id,
+                tools=tool_defs or None,
+            )
+            prompt_tokens += completion.prompt_tokens
+            completion_tokens += completion.completion_tokens
+            total_tokens += completion.total_tokens
+
+            if not completion.tool_calls:
+                final_text = completion.content
+                break
+
+            rounds += 1
+            if rounds > max_steps:
+                raise AgentStepsExceeded(
+                    details={
+                        "max_steps": max_steps,
+                        "tool_calls": len(tool_events),
+                        "hint": "调大该 Agent 的 max_steps，或把复杂任务拆成多个 Agent",
+                    }
+                )
+            messages.append(
+                {
+                    "role": "assistant",
+                    "content": completion.content or None,
+                    "tool_calls": [
+                        {
+                            "id": call.id,
+                            "type": "function",
+                            "function": {"name": call.name, "arguments": call.arguments},
+                        }
+                        for call in completion.tool_calls
+                    ],
+                }
+            )
+            for call in completion.tool_calls:
+                arguments = _tool_arguments(call.arguments)
+                if arguments is None:
+                    # 参数不是 JSON 对象：不执行工具，把错误回给模型让它重试
+                    arguments = {}
+                    outcome = ToolOutcome(
+                        ok=False,
+                        content="工具参数不是合法的 JSON 对象，请重新调用并给出 JSON object。",
+                        error_code="TOOL_ARGUMENTS_INVALID",
+                    )
+                else:
+                    outcome = await execute_tool(
+                        call.name,
+                        ToolContext(team_id=team_id, project_id=project_id),
+                        arguments,
+                    )
+                step = len(tool_events) + 1
+                tool_events.append(
+                    {
+                        "step": step,
+                        "tool": call.name,
+                        "arguments": arguments,
+                        "status": "ok" if outcome.ok else "error",
+                        "exit_code": outcome.exit_code,
+                        "duration_ms": outcome.duration_ms,
+                        "output_preview": (outcome.content or "")[:2000],
+                        "error_code": outcome.error_code,
+                    }
+                )
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": call.id,
+                        "content": outcome.content
+                        or ("" if outcome.ok else (outcome.error_code or "工具执行失败")),
+                    }
+                )
     except ModelProviderError as exc:
         latency_ms = int((time.perf_counter() - started) * 1000)
         await _record_run(
             **base_fields,
             status="error",
-            output={},
-            prompt_tokens=0,
-            completion_tokens=0,
-            total_tokens=0,
+            output={"tool_calls": tool_events},
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=total_tokens,
             latency_ms=latency_ms,
             error_code=exc.code,
             error_message=str(exc.message)[:512],
         )
         raise
+    except AgentStepsExceeded:
+        latency_ms = int((time.perf_counter() - started) * 1000)
+        await _record_run(
+            **base_fields,
+            status="error",
+            output={
+                "text": completion.content if completion is not None else "",
+                "tool_calls": tool_events,
+            },
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=total_tokens,
+            latency_ms=latency_ms,
+            error_code="AGENT_STEPS_EXCEEDED",
+            error_message=f"工具调用步数超过上限 {max_steps}",
+        )
+        raise
 
+    latency_ms = int((time.perf_counter() - started) * 1000)
     parsed: Any | None = None
     if output_schema:
-        if completion.finish_reason == "length":
+        if completion is not None and completion.finish_reason == "length":
             # 截断是最常见也最容易被误判成「模型不会输出 JSON」的原因，单独给出提示
             await _record_run(
                 **base_fields,
                 status="error",
-                output={"text": completion.content},
-                prompt_tokens=completion.prompt_tokens,
-                completion_tokens=completion.completion_tokens,
-                total_tokens=completion.total_tokens,
-                latency_ms=completion.latency_ms,
+                output={"text": final_text, "tool_calls": tool_events},
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                total_tokens=total_tokens,
+                latency_ms=latency_ms,
                 error_code="AGENT_OUTPUT_INVALID",
                 error_message="output truncated by max_tokens",
             )
@@ -473,22 +624,22 @@ async def execute_agent(
                 }
             )
         try:
-            parsed = _extract_json(completion.content)
+            parsed = _extract_json(final_text)
         except (ValueError, json.JSONDecodeError) as exc:
             await _record_run(
                 **base_fields,
                 status="error",
-                output={"text": completion.content},
-                prompt_tokens=completion.prompt_tokens,
-                completion_tokens=completion.completion_tokens,
-                total_tokens=completion.total_tokens,
-                latency_ms=completion.latency_ms,
+                output={"text": final_text, "tool_calls": tool_events},
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                total_tokens=total_tokens,
+                latency_ms=latency_ms,
                 error_code="AGENT_OUTPUT_INVALID",
                 error_message=str(exc)[:512],
             )
             raise AgentOutputInvalid(
                 details={
-                    "preview": completion.content[:500],
+                    "preview": final_text[:500],
                     "hint": "模型没有按 JSON Schema 输出；可降低 temperature 或放宽 schema",
                 }
             ) from exc
@@ -496,14 +647,31 @@ async def execute_agent(
     run = await _record_run(
         **base_fields,
         status="ok",
-        output={"text": completion.content, "data": parsed},
-        prompt_tokens=completion.prompt_tokens,
-        completion_tokens=completion.completion_tokens,
-        total_tokens=completion.total_tokens,
-        latency_ms=completion.latency_ms,
+        output={"text": final_text, "data": parsed, "tool_calls": tool_events},
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        total_tokens=total_tokens,
+        latency_ms=latency_ms,
         error_code=None,
         error_message=None,
     )
+    if tool_events:
+        # 审计行独立事务：即使这里失败也不该把已经成功的运行判成失败
+        async with transaction() as session:
+            for event in tool_events:
+                await agent_repo.add_tool_call(
+                    session,
+                    run_id=run.id,
+                    team_id=team_id,
+                    step=event["step"],
+                    tool=event["tool"],
+                    arguments=event["arguments"],
+                    status=event["status"],
+                    exit_code=event["exit_code"],
+                    duration_ms=event["duration_ms"],
+                    output_preview=event["output_preview"],
+                    error_code=event["error_code"],
+                )
     return _run_out(run)
 
 

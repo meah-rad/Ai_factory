@@ -199,6 +199,9 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | M03 | `AGENT_DISABLED` | 409 | Agent 已停用，不能执行 |
 | M03 | `AGENT_PROVIDER_MISSING` | 409 | Agent 引用的供应商已被删除，需重新指定 |
 | M03 | `AGENT_OUTPUT_INVALID` | 422 | 模型输出不满足 `output_schema`，或被 `max_tokens` 截断（`details.hint`） |
+| M03 | `AGENT_TOOL_UNKNOWN` | 422 | Agent 版本绑定了平台未注册的工具（`details.missing_tools`） |
+| M03 | `AGENT_PROJECT_REQUIRED` | 422 | 带工具的 Agent 执行时没有 `project_id`；工具只作用于项目工作区 |
+| M03 | `AGENT_STEPS_EXCEEDED` | 422 | 工具调用轮数超过 `max_steps`（`details.max_steps` 与 `details.tool_calls`） |
 | M03 | `GRAPH_NOT_FOUND` | 404 | 任务图不存在，或不属于当前团队 |
 | M03 | `GRAPH_INVALID_STATE` | 409 | 状态机不允许该操作（如对终态暂停、对已成功节点重试） |
 | M03 | `GRAPH_ROLE_MISSING` | 409 | 团队缺少某个角色的启用 Agent（`details.missing`） |
@@ -338,13 +341,14 @@ Authorization: Bearer <access_token>
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/v1/agents/templates` | 四个内置角色模板（`planner/architect/coder/tester`），**只读常量，不预置数据** |
+| GET | `/api/v1/agents/tools` | 平台内置工具清单（Day 11；`name/description/parameters`，参数是 JSON Schema） |
 | GET | `/api/v1/agents` | 团队内 Agent 列表（含当前版本 `version`） |
 | POST | `/api/v1/agents` | 201；`{name, role, provider_id, model, system_prompt, output_schema?, temperature, max_tokens, max_steps, skills[], tools[]}`，同时创建 version 1 |
 | GET | `/api/v1/agents/{id}` | 详情 + 当前版本 |
 | PATCH | `/api/v1/agents/{id}` | 元数据与启停；**行为字段（prompt/schema/temperature/max_tokens/max_steps/skills/tools）有变化才追加新版本** |
 | DELETE | `/api/v1/agents/{id}` | 204；运行记录随 Agent 级联删除 |
 | GET | `/api/v1/agents/{id}/versions` | 版本历史（不可变，只追加） |
-| POST | `/api/v1/agents/{id}/run` | `{input, project_id?}` → `{status, text, data, prompt_tokens, completion_tokens, total_tokens, latency_ms, agent_version}` |
+| POST | `/api/v1/agents/{id}/run` | `{input, project_id?}` → `{status, text, data, prompt_tokens, completion_tokens, total_tokens, latency_ms, agent_version, skills[], tool_calls[]}` |
 | GET | `/api/v1/agents/{id}/runs?limit=` | 最近运行记录（含失败） |
 
 - 管理（建/改/删）需要 `model:admin`；执行需要 `project:write`；读需要 `project:read`；跨团队一律 404 `AGENT_NOT_FOUND`。
@@ -353,6 +357,11 @@ Authorization: Bearer <access_token>
 - `finish_reason == "length"` **单独归因**（推理模型常见）：`details.hint` 提示调大该 Agent 的 `max_tokens`，
   而不是笼统地说「模型不会输出 JSON」。
 - 每次执行（成功或失败）都写 `m03_agent_runs`，并计入 M04 用量（失败也记一行，`status=error`）。
+- **工具循环（Day 11，ADR-027）**：`tools` 非空时按 OpenAI `tools` 协议调用模型；每轮把 `assistant.tool_calls`
+  与 `role=tool` 结果回填，最多 `max_steps` 轮，超限 → 422 `AGENT_STEPS_EXCEEDED`。工具只在
+  `project_id` 对应的工作区内执行（缺项目 → 422 `AGENT_PROJECT_REQUIRED`）。每次调用写
+  `m03_agent_tool_calls`（step/tool/arguments/status/exit_code/duration_ms/output_preview），
+  同一份快照也随 `run.tool_calls` 返回。
 
 ### 9.0.5 已落地的任务编排接口（Day 9，ADR-024）
 

@@ -193,3 +193,52 @@ class AgentRun(Base):
         Index("ix_m03_agent_runs_agent_created", "agent_id", "created_at"),
         Index("ix_m03_agent_runs_team_created", "team_id", "created_at"),
     )
+
+
+class AgentToolCall(Base):
+    """每次工具调用一行（Day 11）：审计「Agent 到底改了什么、跑过什么命令」。
+
+    与 run.output 里的快照是**冗余**的，但两者用途不同：表用于跨运行检索与统计
+    （Day 24 可视化、Day 26 安全审计），快照用于接口一次返回、避免 N+1。
+    """
+
+    __tablename__ = "m03_agent_tool_calls"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("m03_agent_runs.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    team_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("m01_teams.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    step: Mapped[int] = mapped_column(Integer, nullable=False)
+    tool: Mapped[str] = mapped_column(String(64), nullable=False)
+    arguments: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="ok")
+    exit_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    duration_ms: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    output_preview: Mapped[str] = mapped_column(String(4000), nullable=False, server_default="")
+    error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+    __table_args__ = (
+        CheckConstraint("step >= 1", name="ck_m03_agent_tool_calls_step_positive"),
+        CheckConstraint(
+            "status IN ('ok','error','denied')",
+            name="ck_m03_agent_tool_calls_status_valid",
+        ),
+        Index("ix_m03_agent_tool_calls_run_step", "run_id", "step"),
+        Index("ix_m03_agent_tool_calls_team_created", "team_id", "created_at"),
+    )

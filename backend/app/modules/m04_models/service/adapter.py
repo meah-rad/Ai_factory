@@ -48,6 +48,15 @@ class ProviderRequestError(Exception):
 
 
 @dataclass(frozen=True, slots=True)
+class ToolCall:
+    """模型请求调用一个工具。`arguments` 是原始 JSON 字符串，由调用方解析。"""
+
+    id: str
+    name: str
+    arguments: str
+
+
+@dataclass(frozen=True, slots=True)
 class ChatResult:
     content: str
     prompt_tokens: int
@@ -57,6 +66,7 @@ class ChatResult:
     latency_ms: int
     finish_reason: str | None = None
     raw_usage: dict[str, Any] = field(default_factory=dict)
+    tool_calls: tuple[ToolCall, ...] = ()
 
 
 def _estimate_tokens(text: str) -> int:
@@ -150,22 +160,23 @@ class OpenAICompatibleClient:
         self,
         *,
         model: str,
-        messages: list[dict[str, str]],
+        messages: list[dict[str, Any]],
         temperature: float = 0.2,
         max_tokens: int = 1024,
+        tools: list[dict[str, Any]] | None = None,
     ) -> ChatResult:
         started = time.perf_counter()
-        data = await self._request(
-            "POST",
-            "/chat/completions",
-            payload={
-                "model": model,
-                "messages": messages,
-                "temperature": temperature,
-                "max_tokens": max_tokens,
-                "stream": False,
-            },
-        )
+        payload: dict[str, Any] = {
+            "model": model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "stream": False,
+        }
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = "auto"
+        data = await self._request("POST", "/chat/completions", payload=payload)
         latency_ms = int((time.perf_counter() - started) * 1000)
 
         choices = data.get("choices")
@@ -174,20 +185,25 @@ class OpenAICompatibleClient:
         message = choices[0].get("message") if isinstance(choices[0], dict) else None
         content = (message or {}).get("content") if isinstance(message, dict) else None
         finish_reason: str | None = choices[0].get("finish_reason")
+        tool_calls = _parse_tool_calls(message if isinstance(message, dict) else None)
         if not isinstance(content, str) or not content.strip():
-            # 推理模型（如 glm-5.x 的思考模式）会把 max_tokens 先花在 reasoning_content 上，
-            # 预算太小就会「只有推理、没有正文」。这不是协议错误，必须让调用方看懂原因。
-            reasoning = (
-                message.get("reasoning_content") if isinstance(message, dict) else None
-            )
-            if reasoning:
-                error = ProviderRequestError(
-                    "上游只返回了推理内容、没有正文（推理模型请调大 max_tokens）",
-                    upstream_code=str(finish_reason or "no_content"),
+            # 调工具的回合 content 允许为空（OpenAI 协议），只要带 tool_calls 就是正常响应。
+            if tool_calls:
+                content = ""
+            else:
+                # 推理模型（如 glm-5.x 的思考模式）会把 max_tokens 先花在 reasoning_content 上，
+                # 预算太小就会「只有推理、没有正文」。这不是协议错误，必须让调用方看懂原因。
+                reasoning = (
+                    message.get("reasoning_content") if isinstance(message, dict) else None
                 )
-                error.reasoning_only = True
-                raise error
-            raise ProviderRequestError("上游响应里没有文本内容")
+                if reasoning:
+                    error = ProviderRequestError(
+                        "上游只返回了推理内容、没有正文（推理模型请调大 max_tokens）",
+                        upstream_code=str(finish_reason or "no_content"),
+                    )
+                    error.reasoning_only = True
+                    raise error
+                raise ProviderRequestError("上游响应里没有文本内容")
 
         usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
         prompt_tokens = int(usage.get("prompt_tokens") or 0)
@@ -195,7 +211,7 @@ class OpenAICompatibleClient:
         total_tokens = int(usage.get("total_tokens") or prompt_tokens + completion_tokens)
         estimated = False
         if prompt_tokens <= 0 and completion_tokens <= 0:
-            prompt_tokens = sum(_estimate_tokens(m["content"]) for m in messages)
+            prompt_tokens = sum(_estimate_tokens(m.get("content") or "") for m in messages)
             completion_tokens = _estimate_tokens(content)
             total_tokens = prompt_tokens + completion_tokens
             estimated = True
@@ -209,7 +225,36 @@ class OpenAICompatibleClient:
             latency_ms=latency_ms,
             finish_reason=str(finish_reason) if finish_reason else None,
             raw_usage=usage,
+            tool_calls=tool_calls,
         )
+
+
+def _parse_tool_calls(message: dict[str, Any] | None) -> tuple[ToolCall, ...]:
+    """把 OpenAI 风格 `message.tool_calls` 归一成不可变结构；坏条目直接跳过。"""
+    if not isinstance(message, dict):
+        return ()
+    raw = message.get("tool_calls")
+    if not isinstance(raw, list):
+        return ()
+    calls: list[ToolCall] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        function = item.get("function")
+        if not isinstance(function, dict):
+            continue
+        name = function.get("name")
+        if not isinstance(name, str) or not name:
+            continue
+        arguments = function.get("arguments")
+        calls.append(
+            ToolCall(
+                id=str(item.get("id") or f"call_{len(calls)}"),
+                name=name,
+                arguments=arguments if isinstance(arguments, str) else "{}",
+            )
+        )
+    return tuple(calls)
 
 
 def _parse_error(response: httpx.Response) -> tuple[str | None, str | None]:

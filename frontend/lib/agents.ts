@@ -46,6 +46,17 @@ export interface RunSkill {
   checksum: string;
 }
 
+export interface RunTool {
+  step: number;
+  tool: string;
+  arguments: Record<string, unknown>;
+  status: "ok" | "error" | "denied" | string;
+  exit_code: number | null;
+  duration_ms: number;
+  output_preview: string;
+  error_code: string | null;
+}
+
 export interface AgentRun {
   id: string;
   agent_id: string;
@@ -62,6 +73,18 @@ export interface AgentRun {
   created_at: string;
   /** Day 10：本次执行实际解析到的 Skill 及是否注入。 */
   skills: RunSkill[];
+  /** Day 11：本次执行实际发生的工具调用（按 step 排序）。 */
+  tool_calls: RunTool[];
+}
+
+export interface ToolSpec {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}
+
+export interface ToolList {
+  items: ToolSpec[];
 }
 
 export interface RunList {

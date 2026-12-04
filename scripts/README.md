@@ -41,6 +41,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 12. **Agent 框架**（`check-agents.ps1`，真实调用）
 13. **任务编排 DAG**（`check-graph.ps1`，真实跑图）
 14. **Skill 中心**（`check-skills.ps1`，真实调用一次模型）
+15. **工具调用**（`check-tools.ps1`，真实写文件 + `git status`）
 
 ## sync-locales.ps1
 
@@ -137,19 +138,34 @@ semver 复用 / 同内容 → 409；key 不匹配 → 422；preview 字符数 > 
 > 临时账号/团队/Skill 都带随机后缀，不会污染已有数据；Skill 不提供删除，测试数据保留是刻意的
 > （版本历史本身就是审计对象）。
 
+## check-tools.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-tools.ps1
+```
+
+需要 `.secrets/providers.local.json`（真实调用一次模型，约 20–40 秒）。断言：
+`GET /agents/tools` 恰好 7 个工具；用未注册的工具名建 Agent → 422 `AGENT_TOOL_UNKNOWN`；
+带工具的 Agent 不带 `project_id` 运行 → 422 `AGENT_PROJECT_REQUIRED`；建项目 + 初始化工作区后
+真实运行，模型调用 `write_file` 写 `tools-day11.txt`（内容 `TOOL-OK`）再 `git_status`：
+`run.status=ok`、`tool_calls >= 2` 且全部 `ok`、文件内容可从工作区接口读回、
+`m03_agent_tool_calls` 有对应行；跨团队读该 Agent → 404 `AGENT_NOT_FOUND`。
+
 ## test.ps1
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test.ps1
 ```
 
-把 `tests/` 拷进 backend 容器，在 `/app` 下跑 `pytest`（22 条）：
+把 `tests/` 拷进 backend 容器，在 `/app` 下跑 `pytest`（29 条）：
 
 - `tests/test_skill_parser.py`：SKILL.md 的合法解析、校验和稳定/敏感、正文提取、BOM、
   front-matter 每种非法字段（缺字段、key 非法、semver 非法、超长、tags 非列表、非法 YAML、超大文件）。
 - `tests/test_error_registry.py`：每个 `AppError` 子类的 `(code, status_code)` 必须与
   `API_CONVENTIONS.md §8` 一致；源码中的 `code="..."` 字面量也必须登记（`graph_runner` 的
   执行级错误码除外）。这能防止「临时造一个文档里没有的错误码」。
+- `tests/test_tool_runtime.py`：工具 schema 形状、注册/排序/重复注册、`specs_for` 顺序与缺名、
+  未知工具与 `AppError` 的 `ToolOutcome` 映射、上下文与参数透传（async 用 anyio，不额外装插件）。
 
 CI（`.github/workflows/ci.yml`）在 push/PR 时跑同样的测试 + `lint-imports` + 前端
 `typecheck`/`build`，本地跑这一个脚本即可对齐。

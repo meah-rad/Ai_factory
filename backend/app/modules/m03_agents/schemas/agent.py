@@ -130,6 +130,19 @@ class RunSkillOut(BaseModel):
     checksum: str = ""
 
 
+class RunToolOut(BaseModel):
+    """一次工具调用的审计快照（给 UI 与运行详情）。"""
+
+    step: int
+    tool: str
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    status: str
+    exit_code: int | None = None
+    duration_ms: int = 0
+    output_preview: str = ""
+    error_code: str | None = None
+
+
 class RunOut(BaseModel):
     id: uuid.UUID
     agent_id: uuid.UUID
@@ -145,6 +158,17 @@ class RunOut(BaseModel):
     error_message: str | None = None
     created_at: datetime
     skills: list[RunSkillOut] = Field(default_factory=list)
+    tool_calls: list[RunToolOut] = Field(default_factory=list)
+
+
+class ToolOut(BaseModel):
+    name: str
+    description: str
+    parameters: dict[str, Any]
+
+
+class ToolListOut(BaseModel):
+    items: list[ToolOut]
 
 
 class RunListOut(BaseModel):

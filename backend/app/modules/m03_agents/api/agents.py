@@ -19,6 +19,8 @@ from app.modules.m03_agents.schemas.agent import (
     RunOut,
     TemplateListOut,
     TemplateOut,
+    ToolListOut,
+    ToolOut,
 )
 from app.modules.m03_agents.service import agent_service
 from app.modules.m03_agents.service.templates import list_templates
@@ -31,6 +33,14 @@ async def get_templates(
     principal: Principal = Depends(get_principal),  # noqa: ARG001 - 仅需登录
 ) -> TemplateListOut:
     return TemplateListOut(items=[TemplateOut(**item) for item in list_templates()])
+
+
+@router.get("/tools", response_model=ToolListOut)
+async def get_tools(
+    principal: Principal = Depends(get_principal),
+) -> ToolListOut:
+    """平台内置工具清单：Agent 编辑器用它渲染可勾选的 tools。"""
+    return ToolListOut(items=await agent_service.list_tools(principal=principal))
 
 
 @router.get("", response_model=AgentListOut)

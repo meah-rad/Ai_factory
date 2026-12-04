@@ -278,6 +278,32 @@
 - **`check-pipeline.ps1` 自检自身写错**：缺角色用例把 A 的 token 配 B 的 team → 404 噪声；
   增加「未创建成功就退出」的守卫。
 
+### Added — Day 11（工具调用，2026-12-04）
+
+- **工具注册表（`core/tool_runtime.py`）**：`ToolContext` / `ToolOutcome` / `ToolSpec`（OpenAI
+  function schema）+ 注册、缺名校验、执行与错误映射。协议放 core，M03 与 M06 互不依赖，
+  由 `app.main` 装配——守住 `.importlinter` 的 `m03-does-not-depend-on-workspace`（15 kept）。
+- **7 个工作区工具（M06 `workspace_tools.py`）**：`read_file` / `write_file` / `list_dir` /
+  `run_command` / `git_status` / `git_diff` / `git_commit`；路径复用 `resolve_in_workspace`，
+  命令复用沙箱白名单，输出限 8000 字符，读文件限 20000 字符。
+- **Agent 工具循环（M03）**：每轮把工具的 JSON Schema 传给模型，执行返回的 `tool_calls` 并
+  回填 `role=tool`，直到无工具调用或达到 `max_steps`；无项目 → 422 `AGENT_PROJECT_REQUIRED`，
+  未注册工具 → 422 `AGENT_TOOL_UNKNOWN`，超步数 → 422 `AGENT_STEPS_EXCEEDED`。
+  参数不是 JSON 对象时以 `TOOL_ARGUMENTS_INVALID` 回给模型自纠，不判整次运行失败。
+- **审计表（迁移 0010）**：`m03_agent_tool_calls`（run/team/step/tool/arguments/status/exit_code/
+  duration_ms/output_preview/error_code，索引 `(run_id, step)` 与 `(team_id, created_at)`）；
+  `RunOut.tool_calls` 同时返回同一份快照，列表接口不需要 N+1。
+- **适配层**：`ChatResult.tool_calls` + `chat(tools=...)`；正文为空但有工具调用视为合法。
+- **接口**：`GET /api/v1/agents/tools`（`project:read`）；`POST /agents/{id}/run` 支持
+  `project_id`，返回 `tool_calls[]` 与 `skills[]`。
+- **前端**：Agent 页工具多选（创建与绑定都可改）、运行区「运行项目」选择器、运行结果展示
+  每次工具调用的 step/tool/参数/状态/耗时；三语 424 key。
+- `tests/test_tool_runtime.py`（schema、排序、重复注册、未知工具、上下文透传、`AppError` 映射；
+  anyio 驱动 async 用例），总测试 29 passed；`scripts/check-tools.ps1` 真实跑一次
+  `write_file` + `git_status`（tokens=2527、2 次调用），`check.ps1` 扩到 15 步。
+- 文档：`docs/architecture/ADR-027-agent-tool-calling.md`；`API_CONVENTIONS.md` §8 增 3 个错误码、
+  §9.0.4 增工具接口与循环规则；ROADMAP Day 11 勾选并记录实测。
+
 ### Added — 工程化补强（Day 10 后，2026-12-04）
 
 - **ADR-026 内网部署、自签证书与身份体系演进**：内网单机 + 反向代理终结 TLS；内网自建域名 +

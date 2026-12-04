@@ -37,6 +37,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     logger.info("app_starting", extra={"config": settings.safe_summary()})
 
+    # 组合根负责把「平台工具」注册进 core.tool_runtime：
+    # M03 只认协议，M06 提供文件/Git/命令实现，二者由这里装配（ADR-027）。
+    from app.modules.m06_workspace.service import workspace_tools
+
+    workspace_tools.register_workspace_tools()
+
     # 上一次进程如果死在任务图中间，库里的 running/pending 会永远挂着。
     # 这里在启动时把它们标成「被中断」，让用户能重跑而不是干等。
     try:
