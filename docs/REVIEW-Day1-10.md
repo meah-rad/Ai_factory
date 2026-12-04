@@ -167,3 +167,25 @@ Agent 版本的运行行为会变**。运行记录里存了当次 checksum 快�
 ## 6. 本轮已顺手修正
 
 - ROADMAP：Phase 2 进度 4/7 → 5/7；最终指标表 AI 引擎 / Agent / Skill / 多语言 四项改为实际状态。
+
+---
+
+## 7. 跟进（2026-12-04，需求方已拍板）
+
+| 决策 | 结论 | 状态 |
+|---|---|---|
+| D1 远端仓库 | `github.com/meah-rad/Ai_factory` | ✅ 已推送 main（2a72fb3 起） |
+| D2 模型与预算 | 测试期继续用现有两家；正式由用户自配，额度不限 | ✅ 保持现状 |
+| D3 测试与 CI | 采用 | ✅ 22 条单测 + GitHub Actions（lint-imports / pytest / typecheck / build） |
+| D4 部署形态 | 内网单机，自建域名 + 自签证书 | ✅ `ADR-026`，`deploy/certs/` 与备份纳入 |
+| D5 身份体系 | 先自注册，后续接飞书 | ✅ `ADR-026` 预留 `m01_user_identities` 映射 |
+| D6 Skill 版本策略 | 跟随最新 + 项目可锁定 | ⬜ 项目绑定版本字段随 M02/M05 联调补 |
+| D7 UI 组件库 | 引入 shadcn/ui | ⬜ 待前端迭代时迁移 |
+| D8 越南语 | 不人工校验 | ✅ 选型声明写入 ADR-015 附录即可 |
+| D9 开发库清理 | 清理 | ✅ 默认删 `@example.com` 测试账号，保留 `demo@aifarch.local` / `xinplus@ai.com` |
+
+配套：`scripts/backup.ps1`（pg_dump + 工作区卷 + 证书 + manifest）、`scripts/reset-dev.ps1`
+（安全模式 / `-Full`）、`scripts/test.ps1`、`backend/.importlinter` 补 M05 契约（15 kept）。
+
+仍未解决（保留在清单里，不阻塞 Day 11）：API 文档公开、token 存 localStorage、错误文案未按
+`Accept-Language` 本地化、无 `/metrics` 与日志轮转、编排为进程内 asyncio（重启标中断）。

@@ -183,6 +183,13 @@ Day 5 实测：`check.ps1` 10 步全绿（五容器 healthy、三语 12 个页�
 **未做**：项目级绑定（`m05_project_skills`）、Skill 间依赖、内容安全扫描、语义化升版校验（只防重复不判语义）。
 **验收**：✅ Agent 能按配置加载指定 Skill 并影响输出。
 
+**Day 10 后的工程化补强（2026-12-04，对应 `docs/REVIEW-Day1-10.md` 的 D1–D9）**：
+- [x] 代码推到 `github.com/meah-rad/Ai_factory`；ADR-026（内网 + 自签证书 + 飞书身份预留）。
+- [x] 22 条 pytest（SKILL.md 解析、错误码契约）+ `scripts/test.ps1` + GitHub Actions CI。
+- [x] `backup.ps1`（库 + 工作区卷 + 证书）、`reset-dev.ps1`（默认只清 `@example.com`，`-Full` 清空）。
+- [x] import-linter 补 M05 契约（15 kept），并修正 `m03_agents/api/graphs.py` 直连 repo 的历史债。
+- [ ] 项目级版本锁定（D6）、shadcn/ui 迁移（D7）——随前端/M02 迭代补。
+
 ### Day 11 — 工具调用 ⬜
 - [ ] 文件读写、命令执行、Git 操作、测试/构建命令
 - [ ] 工具权限（白名单 + 步数预算）

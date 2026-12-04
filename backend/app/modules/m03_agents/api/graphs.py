@@ -18,13 +18,11 @@ from app.modules.m03_agents.schemas.graph import (
     GraphActionOut,
     GraphCreateIn,
     GraphEventListOut,
-    GraphEventOut,
     GraphFromTemplateIn,
     GraphListOut,
     GraphOut,
 )
 from app.modules.m03_agents.service import graph_service
-from app.modules.m03_agents.repo import graph_repo
 
 router = APIRouter(prefix="/graphs", tags=["graphs"])
 
@@ -80,11 +78,10 @@ async def list_events(
     principal: Principal = Depends(get_principal),
     session: AsyncSession = Depends(get_session),
 ) -> GraphEventListOut:
-    await graph_service.get_graph(principal, session, graph_id)
-    events = await graph_repo.list_events(session, graph_id, limit=limit)
-    return GraphEventListOut(
-        items=[GraphEventOut.model_validate(event, from_attributes=True) for event in events]
+    events = await graph_service.list_events(
+        principal, session, graph_id, limit=limit
     )
+    return GraphEventListOut(items=events)
 
 
 @router.post("/{graph_id}/pause", response_model=GraphActionOut)

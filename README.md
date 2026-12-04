@@ -329,8 +329,17 @@ docker compose exec backend alembic upgrade head
 docker compose exec backend alembic current      # 当前版本
 docker compose exec backend alembic check        # 模型与库是否有漂移
 
-# 后端分层契约（core 不依赖业务模块 / M01 五层 / api 不直连 repo）
+# 后端分层契约（core 不依赖业务模块 / 各模块五层 / api 不直连 repo）
 docker compose exec backend lint-imports
+
+# 单元测试（22 条：SKILL.md 解析 + 错误码契约；与 CI 同款）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test.ps1
+
+# 备份：数据库 + 工作区卷 +（可选）证书，默认保留 14 份
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\backup.ps1
+
+# 清理开发库：默认只删 @example.com 测试账号，-Full 才清空全部用户/团队
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\reset-dev.ps1 -PruneTestData
 
 # 单独跑认证与权限自检
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-auth.ps1
@@ -391,6 +400,8 @@ cookie 记住，下次直接进同一语言。
 - Agent 生成的代码只在隔离沙箱容器中执行，宿主目录只读写 `WORKSPACE_ROOT` 子路径。
 - API Key 加密入库，出参永远脱敏。
 - 访问统计不存明文 IP / 完整 UA / 请求体，只存团队内加盐的 `ip_hash`（ADR-016）。
+- 内网部署默认自签证书（内网域名 + 自建 CA），80 只做跳转，不启用 HSTS；证书随数据库一起备份（ADR-026）。
+- 身份体系当前为邮箱自注册，飞书登录按「身份映射表 + 身份提供方」增量接入，不改现有 JWT（ADR-026）。
 - 详见 `ARCHITECTURE.md` §7。
 
 ---
@@ -399,10 +410,13 @@ cookie 记住，下次直接进同一语言。
 
 - [x] 可运行平台（Docker Compose）
 - [x] 架构 / 模块 / 接口文档
-- [ ] 数据库迁移文件（Day 2 已有 `0001`，其余随模块补齐）
+- [x] 数据库迁移文件（`0001`–`0009`，`alembic check` 无漂移）
 - [ ] API 文档（OpenAPI 导出）
 - [ ] Skill 示例、Agent 示例
 - [ ] 三个软件模板
 - [ ] 用户使用说明、运维说明（含三语界面截图）
 - [ ] 使用统计与运营看板说明（指标口径、评分公式、近似 UV 的含义）
 - [ ] 演示案例 A/B/C
+
+持续集成：`.github/workflows/ci.yml` 在 push / PR 时跑后端 `lint-imports` + `pytest`、
+前端 `npm run typecheck` + `npm run build`。

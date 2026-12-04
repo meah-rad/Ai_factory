@@ -74,6 +74,7 @@
 | ADR-23 | 多 Agent 流水线 | **线性四角色链（Day 9 起由 ADR-24 的通用 DAG 取代）、后台 `asyncio` 执行 + 202 + 轮询、步骤存 Agent 快照、每步有限重试、重启只标中断；推理模型的预算不足在 `complete()` 内做一次上限 8192 的升级重试** | 分钟级任务装不进同步 HTTP（Day 7 已被 Next 代理掐断）；快照让历史记录不被后来的 prompt 改动篡改；预算升级收口在一处，避免每个调用方各自处理「只有推理没有正文」；见 `docs/architecture/ADR-023-pipeline-orchestration.md` |
 | ADR-24 | 任务编排（DAG） | **一张图 = 节点（node_key）+ 依赖边 + 事件流；四角色流水线只是线性 DAG 模板；暂停靠循环重读状态、取消只在节点边界生效、step_timeout_seconds 与 max_parallelism 按图配置；重启只标中断不续跑** | seq 表达不了「等两个前驱都完成」、单步超时与单节点重试；两套调度会让重试/恢复/权限各写两遍；暂停时取消协程需要重建任务语义，中断在跑的模型调用还会留下半截计费；见 `docs/architecture/ADR-024-task-graph-orchestration.md` |
 | ADR-25 | Skill 中心 | **SKILL.md（YAML front-matter + 正文）为唯一真相；整数版本只增、semver/checksum 不重复；不做 i18n/软删，只停用；绑定在 Agent 版本上，执行时把 Skill 正文注入 system prompt 并把快照写入 run；缺失 fail-closed、停用跳过、总预算 16000 字符** | 自由文本无法回答「上次用的是哪一版」；版本不可变让每次 run 可复现；停用代替删除避免绑定悬空；按字符而非 token 计价才能在三处（API/UI/执行前）用同一把尺子；见 `docs/architecture/ADR-025-skill-center.md` |
+| ADR-26 | 内网部署与身份演进 | **内网单机 + 反向代理终结 TLS；内网域名 + 自签证书（mkcert 本地 CA），80 只跳转、不启用 HSTS；先保留邮箱自注册，飞书按 `m01_user_identities(provider, external_id)` 映射表增量接入，不改 JWT 与用户主键** | 内网没有公网域名，HTTP 下 `crypto.subtle`/`Secure` Cookie 都不可用；把 open_id 塞进用户表会让「一人多身份」无法表达、换企业即污染；见 `docs/architecture/ADR-026-intranet-deployment-and-identity.md` |
 
 > ADR-15 与 ADR-16 是 Day 1 结束时由需求方追加的范围，两条都改变了「V1.0 不做」清单，
 > 因此以独立 ADR 文件记录背景、选项与代价，而不是直接改结论。

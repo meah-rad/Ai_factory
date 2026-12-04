@@ -48,3 +48,7 @@ Thumbs.db
 # 本机临时脚本
 .tmp-*
 .secrets/
+
+# 运行数据备份（含全量数据库与证书，绝不入库仓）
+backups/
+deploy/certs/

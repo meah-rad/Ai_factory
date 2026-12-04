@@ -182,6 +182,7 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | 通用 | `INTERNAL_ERROR` | 500 | 未预期异常 |
 | 通用 | `DEPENDENCY_UNAVAILABLE` | 503 | DB/Redis/上游不可用 |
 | 通用 | `RESOURCE_VERSION_CONFLICT` | 409 | 乐观锁冲突 |
+| 通用 | `CONFLICT` | 409 | 通用冲突；业务码应优先用更具体的子类（如 `PROJECT_SLUG_TAKEN`），此码仅作兜底 |
 | 通用 | `LOCALE_UNSUPPORTED` | 422 | 语言代码不在 `m01_locales` 中或未启用（ADR-015） |
 | M01 | `AUTH_INVALID_CREDENTIALS` | 401 | 邮箱或密码错 |
 | M01 | `AUTH_TOKEN_EXPIRED` | 401 | access token 过期 |

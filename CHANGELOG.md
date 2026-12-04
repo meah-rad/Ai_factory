@@ -278,6 +278,35 @@
 - **`check-pipeline.ps1` 自检自身写错**：缺角色用例把 A 的 token 配 B 的 team → 404 噪声；
   增加「未创建成功就退出」的守卫。
 
+### Added — 工程化补强（Day 10 后，2026-12-04）
+
+- **ADR-026 内网部署、自签证书与身份体系演进**：内网单机 + 反向代理终结 TLS；内网自建域名 +
+  自签证书（推荐 mkcert 本地 CA 分发信任），不启用 HSTS；先保留邮箱自注册，飞书按
+  `m01_user_identities(provider, external_id)` 映射表增量接入，不改 JWT 结构。
+- **单元测试与 CI**：`tests/test_skill_parser.py`（SKILL.md 合法/非法/校验和/正文提取/BOM）、
+  `tests/test_error_registry.py`（`AppError` 子类与 `API_CONVENTIONS.md §8` 的 code/HTTP 必须一致，
+  源码 `code="..."` 字面量也必须登记）；`backend/requirements-dev.txt`、`pytest.ini`、
+  `tests/conftest.py`；`scripts/test.ps1` 在容器内跑（22 passed）。
+  `.github/workflows/ci.yml`：后端 `lint-imports` + `pytest`，前端 `npm run typecheck` + `npm run build`。
+- **`scripts/backup.ps1`**：pg_dump 自定义格式 + `aif-workspaces` 卷 + `deploy/certs/`（存在才打）
+  + `manifest.json`（commit/SHA256），按 `-Keep` 保留；**`scripts/reset-dev.ps1`**：默认只删
+  `@example.com` 测试账号与孤儿团队，`-Full` 才 TRUNCATE 全部用户/团队（需输入 RESET）。
+- **import-linter 补 M05 契约**：M05 五层 + 「M05 不依赖 M03」；`api-layer-thin` 覆盖 M03/M04/M05，
+  契约数 13 → 15。同时支付历史债：`m03_agents/api/graphs.py` 直接 import `graph_repo` 违反契约，
+  改为 `graph_service.list_events()`（先做团队隔离与权限校验，再读事件）。
+- `.gitignore` 增加 `backups/` 与 `deploy/certs/`；README 增加测试/备份/清理命令、内网部署与
+  身份演进说明；`scripts/README.md` 增加 `test.ps1` / `backup.ps1` / `reset-dev.ps1` 与 BOM、
+  `docker compose cp` 权限两个坑。
+
+### Fixed — 工程化补强（2026-12-04）
+
+- **SKILL.md 的 `version: 1`（未加引号）被 YAML 解析成整数**，原实现报「缺少字符串字段」；
+  解析器改为接受数字标量并转字符串，测试覆盖。
+- **`CONFLICT` 错误码未登记**：补进 §8 作为通用 409 兜底（业务错误仍应使用具体子类码）。
+- **错误码契约测试会误报执行级错误码**：`graph_runner` 的 `GRAPH_CRASHED / GRAPH_BLOCKED /
+  GRAPH_NODE_FAILED / STEP_TIMEOUT / STEP_CRASHED` 是写入 `m03_task_nodes.error_code` 的运行态码，
+  不是 HTTP 响应码，测试里显式排除并注释原因。
+
 ### Added — Day 10（Skill 中心）
 
 - **SKILL.md 解析器**（`skill_parser.py`）：YAML front-matter（`key/name/version/category/description/tags/tools`）

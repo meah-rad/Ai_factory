@@ -40,6 +40,7 @@ from app.modules.m03_agents.schemas.graph import (
     GRAPH_ROLES,
     EdgeOut,
     GraphCreateIn,
+    GraphEventOut,
     GraphFromTemplateIn,
     GraphOut,
     NodeOut,
@@ -193,6 +194,25 @@ async def get_graph(
     if graph is None:
         raise GraphNotFound()
     return _to_out(graph)
+
+
+async def list_events(
+    principal: Principal,
+    session: AsyncSession,
+    graph_id: uuid.UUID,
+    *,
+    limit: int = 200,
+) -> list[GraphEventOut]:
+    """任务图事件流。
+
+    api 层不允许直接 import repo（import-linter 契约），所以这里承担
+    「先做团队隔离与权限校验，再读事件」的职责。
+    """
+    await get_graph(principal, session, graph_id)
+    events = await graph_repo.list_events(session, graph_id, limit=limit)
+    return [
+        GraphEventOut.model_validate(event, from_attributes=True) for event in events
+    ]
 
 
 async def create_graph(

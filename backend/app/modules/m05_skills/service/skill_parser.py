@@ -113,7 +113,13 @@ def parse_skill_markdown(raw: str) -> ParsedSkill:
     if len(name) > MAX_NAME_LENGTH:
         raise SkillParseError(f"`name` 超过 {MAX_NAME_LENGTH} 字符", field_name="name")
 
-    version = _require_str(meta, "version")
+    # YAML 会把未加引号的 `version: 1` 解析成整数；这里接受数字标量，
+    # 否则用户写 `version: 1` 会得到「缺少字符串字段」这种莫名其妙的报错。
+    version_raw = meta.get("version")
+    if isinstance(version_raw, (int, float)) and not isinstance(version_raw, bool):
+        version = str(version_raw)
+    else:
+        version = _require_str(meta, "version")
     if not VERSION_PATTERN.match(version):
         raise SkillParseError("`version` 需形如 1、1.2 或 1.2.0（可带 -suffix）", field_name="version")
 

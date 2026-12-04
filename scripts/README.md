@@ -33,7 +33,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 5. **前端三语页面**：`/` 必须 307 到默认语言；注册表里每种语言的首页与登录页都要 200、
    `<html lang>` 正确、且渲染出该国词典里的文案（语言清单从快照读，加语言后自动多测一种）
 6. **语言资源一致性**（调用 `check-i18n.ps1`）
-7. **后端分层契约**（`import-linter`，必须 `13 kept, 0 broken`）
+7. **后端分层契约**（`import-linter`，必须 `15 kept, 0 broken`；M01–M06 各模块分层 + HTTP 层不直连 repo）
 8. **认证与权限**（`check-auth.ps1`）
 9. **项目管理**（`check-project.ps1`）
 10. **开发工作区与沙箱**（`check-workspace.ps1`）
@@ -137,6 +137,49 @@ semver 复用 / 同内容 → 409；key 不匹配 → 422；preview 字符数 > 
 > 临时账号/团队/Skill 都带随机后缀，不会污染已有数据；Skill 不提供删除，测试数据保留是刻意的
 > （版本历史本身就是审计对象）。
 
+## test.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test.ps1
+```
+
+把 `tests/` 拷进 backend 容器，在 `/app` 下跑 `pytest`（22 条）：
+
+- `tests/test_skill_parser.py`：SKILL.md 的合法解析、校验和稳定/敏感、正文提取、BOM、
+  front-matter 每种非法字段（缺字段、key 非法、semver 非法、超长、tags 非列表、非法 YAML、超大文件）。
+- `tests/test_error_registry.py`：每个 `AppError` 子类的 `(code, status_code)` 必须与
+  `API_CONVENTIONS.md §8` 一致；源码中的 `code="..."` 字面量也必须登记（`graph_runner` 的
+  执行级错误码除外）。这能防止「临时造一个文档里没有的错误码」。
+
+CI（`.github/workflows/ci.yml`）在 push/PR 时跑同样的测试 + `lint-imports` + 前端
+`typecheck`/`build`，本地跑这一个脚本即可对齐。
+
+## backup.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\backup.ps1
+powershell ... -Keep 30 -SkipWorkspaces        # 只备份数据库
+```
+
+产物在 `backups/aifactory-yyyyMMdd-HHmmss/`：`db.dump`（pg_dump 自定义格式，支持
+`pg_restore` 选择性恢复）、`workspaces.tar.gz`（`aif-workspaces` 卷，默认包含）、
+`certs.zip`（`deploy/certs/`，存在才打）、`manifest.json`（时间、commit、SHA256）。
+默认保留最近 14 份。备份含密文 API Key 与工作区代码，`backups/` 已在 `.gitignore`。
+
+## reset-dev.ps1
+
+```powershell
+# 安全模式：只删 @example.com 测试账号与其创建后无成员的团队（保留真实账号）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\reset-dev.ps1 -PruneTestData
+
+# 彻底模式：TRUNCATE 全部用户与团队（团队级数据级联清空，locales 保留）
+powershell ... -File .\scripts\reset-dev.ps1 -Full      # 需输入 RESET 确认
+```
+
+先跑 `backup.ps1`。安全模式会先清掉指向待删 Agent 的 `m03_task_nodes`（该外键是
+`RESTRICT`，否则删团队会失败），再删用户与团队，最后只清 `created_by` 已置空且无成员的
+孤儿团队。清理后测试账号需要重新注册（自检脚本会自动建）。
+
 ## 常见坑记录
 
 - `docker compose build ... 2>&1 | Select-Object -Last 3` 在 5.1 下会因 docker 往 stderr 写进度而
@@ -153,3 +196,7 @@ semver 复用 / 同内容 → 409；key 不匹配 → 422；preview 字符数 > 
   `experimental.proxyTimeout` 放宽到 3 分钟；怀疑「后端 500」时先看 `docker compose logs frontend`。
 - 前端 `apiRequest(path, init, { auth })`：`auth` 是**第三个参数**，写进 `init` 会被 TS 拒绝
   （`'auth' does not exist in type 'RequestInit'`）；`body` 要自己 `JSON.stringify`。
+- **`.ps1` 必须带 UTF-8 BOM**：Windows PowerShell 5.1 无 BOM 时按 GBK 解析中文，会吞引号并报
+  `You must provide a value expression following the '/' operator`。用编辑工具改完脚本后要补 BOM
+  （`[IO.File]::WriteAllText($p, $text, [Text.UTF8Encoding]::new($true))`）。
+- `docker compose cp` 把文件写进容器后属主是 root；再次覆盖/删除要用 `exec -u 0`，否则 `Permission denied`。
