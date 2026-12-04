@@ -44,6 +44,7 @@ _RUN_LEVEL_CODES = {
     "STEP_TIMEOUT",
     "STEP_CRASHED",
     "DEV_RUN_CRASHED",
+    "TEST_RUN_CRASHED",
 }
 
 

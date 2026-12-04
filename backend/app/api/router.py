@@ -21,6 +21,7 @@ from app.modules.m03_agents.api import agents as m03_agents
 from app.modules.m03_agents.api import dev as m03_dev
 from app.modules.m03_agents.api import graphs as m03_graphs
 from app.modules.m06_workspace.api import workspace as m06_workspace
+from app.modules.m07_test_center.api import tests as m07_tests
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -42,6 +43,8 @@ api_router.include_router(m03_dev.router)
 api_router.include_router(m04_providers.router)
 # Day 10：M05 Skill 中心（SKILL.md 导入 / 不可变版本 / 绑定预览）
 api_router.include_router(m05_skills.router)
+# Day 14：M07 测试中心（运行历史 / 用例归因 / 通过率趋势）
+api_router.include_router(m07_tests.router)
 
 # ---- 业务模块（按 Day 顺序逐个接入）----
 # Day 3 : M01 用户与组织（/auth、/teams）

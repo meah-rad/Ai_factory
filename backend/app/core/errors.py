@@ -344,6 +344,15 @@ class DevRunNotCancellable(AppError):
     default_message = "该开发流水线已经结束，无法取消"
 
 
+# ------------------------------ M07 测试中心（Day 14） ------------------------------
+
+
+class TestRunNotFound(AppError):
+    code = "TEST_RUN_NOT_FOUND"
+    status_code = 404
+    default_message = "测试运行不存在"
+
+
 # ------------------------------ M03 流水线（Day 8） ------------------------------
 
 

@@ -336,6 +336,44 @@
 - `git_log` 的签名行与 `require_permission` 被编辑工具拼到同一行，导致
   `IndentationError` 与后端重启循环；已修复并重建镜像。
 
+### Added — Day 14（M07 测试中心，2026-12-04）
+
+- **测试运行服务（M07 `test_service.py`）**：`POST /projects/{id}/tests/run` 返回 202，
+  后台在项目工作区执行 `python -m unittest discover -v`（沙箱白名单内，超时 120 秒），
+  最多并行 2 个；状态由**真实退出码 + 计数**判定，`total == 0` 记 `error`，不让模型自评。
+- **用例解析（`test_parser.py`，纯函数）**：从 unittest 的 stdout/stderr 解析每条用例的
+  状态、耗时、失败消息、调用栈、文件与行号；启发式归因 `syntax/import/timeout/environment/
+  assertion/runtime/unknown`；相对路径同时兼容沙箱的 `/workspaces/<team>/<project>/` 前缀。
+  解析失败不影响运行记录落库，历史 `output` 可重放。
+- **两张表（迁移 0012）**：`m07_test_runs`（status/command/计数/耗时/exit_code/原始 output/
+  error_code，索引 `(team_id, created_at)`、`(project_id, created_at)`）与
+  `m07_test_cases`（name/status/message/traceback/file_path/line_no/kind，索引 run、kind）。
+  原计划的 `m07_fix_attempts` 不落地：修复由 Day 12 流水线负责，不建第二套状态机。
+- **接口**：`POST /projects/{id}/tests/run`、`GET /projects/{id}/tests/runs`、
+  `GET /projects/{id}/tests/summary`（通过率 + 趋势点）、`GET /tests/runs/{id}`；
+  读 `project:read`、跑 `project:write`；跨团队 404。
+- **前端**：`/[locale]/projects/{id}/tests` 页——运行按钮与轮询、通过率/用例统计卡片、
+  趋势柱状图、运行历史、失败用例（归因徽章 + `file:line` + 消息 + 可展开堆栈）、
+  已通过清单、原始输出兜底；项目详情页加入口。三语词典 `tests.*` 与项目入口文案。
+- **单测**：`tests/test_test_parser.py`（通过/失败/异常/跳过、根前缀剥离、import 归因、
+  0 用例、空输入、沙箱头、相对路径、summary 文案）；`tests/test_error_registry.py` 将
+  `TEST_RUN_CRASHED` 归入执行级码。总测试数 29 → 41。
+- **自检**：`scripts/check-day14.ps1`——真实运行 2 条通过用例 → `passed`；再写 4 条
+  （2 通过 + 1 失败 + 1 异常）→ `failed`，断言归因 assertion / `tests/test_fail.py:6` /
+  `1 != 2` / traceback 非空 / runtime 归因；汇总为 6 用例、4 通过、通过率 0.6667、趋势 2 点；
+  历史倒序、跨团队 404、member 可读可触发。`check.ps1` 扩到 18 步。
+- 文档：`docs/architecture/ADR-030-test-center.md`；`API_CONVENTIONS.md` §9.0.8；
+  `MODULES.md` M07 重写；README 与 scripts/README 同步。
+
+### Fixed — Day 14（2026-12-04）
+
+- `start_run` 误用不存在的 `Project.is_archived` 布尔字段：项目归档是
+  `status == "archived"`，改为状态判断，否则运行接口 500。
+- 测试超时初值 180 秒超过沙箱 `MAX_TIMEOUT_SECONDS=120`，沙箱直接 422；
+  改为 120 秒与沙箱上限对齐。
+- 汇总断言按「2 条用例」写，实际失败运行包含全部 4 条（2 通过 + 1 失败 + 1 异常），
+  两次运行共 6 条；修正 `check-day14.ps1` 的期望值后全绿。
+
 ### Added — Day 11（工具调用，2026-12-04）
 
 - **工具注册表（`core/tool_runtime.py`）**：`ToolContext` / `ToolOutcome` / `ToolSpec`（OpenAI

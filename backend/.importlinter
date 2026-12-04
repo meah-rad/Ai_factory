@@ -42,12 +42,14 @@ source_modules =
     app.modules.m04_models.api
     app.modules.m05_skills.api
     app.modules.m06_workspace.api
+    app.modules.m07_test_center.api
 forbidden_modules =
     app.modules.m01_users.repo
     app.modules.m02_projects.repo
     app.modules.m03_agents.repo
     app.modules.m04_models.repo
     app.modules.m05_skills.repo
+    app.modules.m07_test_center.repo
 ; 只禁直接 import：api → deps → repo 属于依赖注入的装配点，不算 HTTP 层越界
 allow_indirect_imports = True
 
@@ -153,5 +155,22 @@ name = 依赖方向：M05 不依赖 M03（Skill 是 Agent 的下游依赖，绑�
 type = forbidden
 source_modules =
     app.modules.m05_skills
+forbidden_modules =
+    app.modules.m03_agents
+[importlinter:contract:m07-layers]
+name = M07 内部分层：api → service → repo → schemas → models
+type = layers
+layers =
+    app.modules.m07_test_center.api
+    app.modules.m07_test_center.service
+    app.modules.m07_test_center.repo
+    app.modules.m07_test_center.schemas
+    app.modules.m07_test_center.models
+
+[importlinter:contract:m07-does-not-depend-on-agents]
+name = 依赖方向：M07 测试中心不依赖 M03（测试是独立能力，Agent 通过工具调用使用它）
+type = forbidden
+source_modules =
+    app.modules.m07_test_center
 forbidden_modules =
     app.modules.m03_agents

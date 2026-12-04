@@ -251,7 +251,8 @@
     "saving": "Saving…",
     "openWorkspace": "Open workspace",
     "openDevelop": "AI develop",
-    "backToDetail": "Back to project"
+    "backToDetail": "Back to project",
+    "openTests": "Tests"
   },
   "workspace": {
     "title": "Development workspace",
@@ -528,6 +529,60 @@
       "test": "Test",
       "fix": "Fix",
       "tester": "Review"
+    }
+  },
+  "tests": {
+    "title": "Test center",
+    "subtitle": "Run tests and review history and failure attribution",
+    "loginRequired": "Sign in to view this project's tests.",
+    "login": "Sign in",
+    "run": "Run tests",
+    "running": "Running…",
+    "runStarted": "Test run started.",
+    "loading": "Loading…",
+    "totalRuns": "Runs",
+    "passRate": "Pass rate",
+    "cases": "Test cases",
+    "lastRun": "Latest",
+    "never": "Never run",
+    "trend": "Pass-rate trend",
+    "trendHint": "Each bar is a run; height is the number of cases",
+    "trendEmpty": "No trend data yet.",
+    "historyTitle": "Run history",
+    "historyEmpty": "No runs yet.",
+    "workspaceHint": "Initialize the workspace and add test files first.",
+    "counts": "{passed} passed / {failed} failed / {errors} errors / {skipped} skipped",
+    "selectHint": "Select a run on the left to see details.",
+    "exitCode": "Exit code",
+    "duration": "Duration",
+    "errorCode": "Error code",
+    "failureTitle": "Failing cases ({count})",
+    "traceback": "Show traceback",
+    "noCases": "No test cases could be parsed.",
+    "rawOutput": "Show raw output",
+    "passedTitle": "Passed ({count})",
+    "kind": {
+      "assertion": "Assertion",
+      "import": "Import",
+      "syntax": "Syntax",
+      "timeout": "Timeout",
+      "environment": "Environment",
+      "runtime": "Runtime",
+      "unknown": "Unknown"
+    },
+    "caseStatus": {
+      "passed": "passed",
+      "failed": "failed",
+      "error": "error",
+      "skipped": "skipped"
+    },
+    "status": {
+      "pending": "Queued",
+      "running": "Running",
+      "passed": "Passed",
+      "failed": "Failed",
+      "error": "Error",
+      "cancelled": "Cancelled"
     }
   }
 }

@@ -44,6 +44,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 15. **工具调用**（`check-tools.ps1`，真实写文件 + `git status`）
 16. **开发流水线**（`check-day12.ps1`，真实跑 CRUD 需求到测试通过）
 17. **工作区可视化**（`check-day13.ps1`，编辑读回 / diff / 提交后干净 / 团队隔离）
+18. **测试中心**（`check-day14.ps1`，真实运行 / 失败归因 / 通过率趋势 / 团队隔离）
 
 ## sync-locales.ps1
 
@@ -140,6 +141,13 @@ semver 复用 / 同内容 → 409；key 不匹配 → 422；preview 字符数 > 
 > 临时账号/团队/Skill 都带随机后缀，不会污染已有数据；Skill 不提供删除，测试数据保留是刻意的
 > （版本历史本身就是审计对象）。
 
+## check-day14.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day14.ps1
+```
+
+不需要模型凭据，约 15–30 秒（真实在沙箱里跑 unittest）。断言：写 2 条通过用例 → `passed`、`total=2`、`exit_code=0`；再写 `tests/test_fail.py`（断言失败 + KeyError）→ `failed`、`total=4`、`error_code=TEST_CASES_FAILED`，失败用例归因 `assertion`、`file_path=tests/test_fail.py`、`line_no=6`、消息含 `1 != 2`、堆栈非空，异常用例归因 `runtime`；汇总为 6 条用例、4 条通过、通过率 `0.6667`、2 个趋势点；历史倒序；不存在的运行 → 404 `TEST_RUN_NOT_FOUND`；另一团队读运行 → 404、读历史 → 404 `PROJECT_NOT_FOUND`；member 可读、可触发。
 ## check-tools.ps1
 
 ```powershell

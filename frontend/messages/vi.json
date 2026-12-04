@@ -251,7 +251,8 @@
     "saving": "Đang lưu…",
     "openWorkspace": "Mở không gian làm việc",
     "openDevelop": "AI phát triển",
-    "backToDetail": "Quay lại dự án"
+    "backToDetail": "Quay lại dự án",
+    "openTests": "Kiểm thử"
   },
   "workspace": {
     "title": "Không gian phát triển",
@@ -528,6 +529,60 @@
       "test": "Kiểm thử",
       "fix": "Sửa lỗi",
       "tester": "Đánh giá"
+    }
+  },
+  "tests": {
+    "title": "Trung tâm kiểm thử",
+    "subtitle": "Chạy kiểm thử và xem lịch sử cùng phân loại lỗi",
+    "loginRequired": "Đăng nhập để xem kiểm thử của dự án.",
+    "login": "Đăng nhập",
+    "run": "Chạy kiểm thử",
+    "running": "Đang chạy…",
+    "runStarted": "Đã bắt đầu chạy kiểm thử.",
+    "loading": "Đang tải…",
+    "totalRuns": "Số lần chạy",
+    "passRate": "Tỷ lệ đạt",
+    "cases": "Ca kiểm thử",
+    "lastRun": "Lần gần nhất",
+    "never": "Chưa chạy",
+    "trend": "Xu hướng tỷ lệ đạt",
+    "trendHint": "Mỗi cột là một lần chạy, chiều cao theo số ca",
+    "trendEmpty": "Chưa có dữ liệu xu hướng.",
+    "historyTitle": "Lịch sử chạy",
+    "historyEmpty": "Chưa có lần chạy nào.",
+    "workspaceHint": "Hãy khởi tạo workspace và thêm tệp kiểm thử trước.",
+    "counts": "{passed} đạt / {failed} lỗi / {errors} ngoại lệ / {skipped} bỏ qua",
+    "selectHint": "Chọn một lần chạy bên trái để xem chi tiết.",
+    "exitCode": "Mã thoát",
+    "duration": "Thời lượng",
+    "errorCode": "Mã lỗi",
+    "failureTitle": "Ca thất bại ({count})",
+    "traceback": "Xem ngăn xếp lỗi",
+    "noCases": "Không phân tích được ca kiểm thử nào.",
+    "rawOutput": "Xem đầu ra gốc",
+    "passedTitle": "Đã qua ({count})",
+    "kind": {
+      "assertion": "Khẳng định",
+      "import": "Nhập mô-đun",
+      "syntax": "Cú pháp",
+      "timeout": "Quá thời gian",
+      "environment": "Môi trường",
+      "runtime": "Ngoại lệ",
+      "unknown": "Chưa rõ"
+    },
+    "caseStatus": {
+      "passed": "đạt",
+      "failed": "thất bại",
+      "error": "ngoại lệ",
+      "skipped": "bỏ qua"
+    },
+    "status": {
+      "pending": "Chờ chạy",
+      "running": "Đang chạy",
+      "passed": "Đạt",
+      "failed": "Thất bại",
+      "error": "Lỗi",
+      "cancelled": "Đã huỷ"
     }
   }
 }

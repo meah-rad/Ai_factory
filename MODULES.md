@@ -424,25 +424,38 @@ async def exec_command(session, principal, project_id, argv, timeout_seconds=30,
 
 ## M07 自动化测试中心
 
-**职责**：让「测试失败」自动变成「修复任务」，而不是停在报错。
+**职责**：独立记录「项目当前代码能不能过测试」——运行、用例解析、失败归因、历史趋势；
+不重复实现执行器，也不接管修复（修复仍由 M03 开发流水线负责）。见 ADR-030。
 
 **拥有的表**
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
-| `m07_test_runs` | `id, project_id, workspace_id, commit_sha, kind(unit/build/lint/e2e), status, started_at, finished_at` | 一次测试 |
-| `m07_test_cases` | `id, run_id, name, status, duration_ms, message, stack` | 单用例结果 |
-| `m07_fix_attempts` | `id, run_id, task_id, attempt_no, strategy, result, created_at` | 修复尝试（≤3 次） |
+| `m07_test_runs` | `id, team_id, project_id, status(pending/running/passed/failed/error/cancelled), command, total/passed/failed/errors/skipped, duration_ms, exit_code, output, error_code, created_by, started_at, finished_at` | 一次运行；`output` 是原始输出的唯一事实（≤ 200,000 字符） |
+| `m07_test_cases` | `id, run_id, name, status, duration_ms, message, traceback, file_path, line_no, kind, created_at` | 解析出的单条用例；`kind` 是启发式归因 |
+
+> 原计划中的 `m07_fix_attempts` 没有落地：Day 12 的 `DEV_RUN` 已经承担「失败 → 修复 → 复测」，
+> 再建一张修复表会形成两套互相竞争的状态机。M07 只提供失败清单与归因，供流水线与后续审批消费。
 
 **对外接口**
 
 ```python
-async def run_tests(project_id: UUID, kind: TestKind, commit_sha: str) -> TestRun
-async def summarize_failures(run_id: UUID) -> FailureSummary     # 给 coder 的修复输入
-async def trigger_fix(run_id: UUID) -> UUID                     # 返回新建的修复任务 ID
+async def start_run(session, principal, project_id) -> TestRunOut        # 202，后台执行
+async def list_runs(session, principal, project_id, *, limit=20) -> TestRunListOut
+async def get_run(session, principal, run_id) -> TestRunOut
+async def summary(session, principal, project_id, *, limit=20) -> TestSummaryOut
+def parse_test_output(text: str, *, root: str | None = None) -> ParsedRun  # 纯函数，可重放
 ```
 
-**规则**：同一 commit 同一 kind 24h 内复用结果（幂等）；修复尝试 > 3 次 → 升为 `needs_human`。
+**规则**
+
+1. 命令固定为 `python -m unittest discover -v`，cwd 为项目工作区根；沙箱白名单内执行，超时 120 秒。
+2. 状态由「退出码 + 计数」判定：`total == 0` → `error`；退出码 0 且无失败/错误 → `passed`；
+   有失败/错误 → `failed`；其余 → `error`。不接受模型判断通过与否。
+3. 用例是派生视图：解析失败不影响运行记录落库；解析规则升级后可重放历史 `output`。
+4. 失败归因只用于排序与提示，不参与通过判定；不确定落到 `unknown`。
+5. 同一项目允许并行运行（最多 2 个），但写库与沙箱执行互不共享状态；跨团队一律 404。
+6. `output` 会随运行次数增长，后续需要保留策略（单项目保留最近 N 次）。
 
 ---
 

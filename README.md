@@ -17,7 +17,7 @@
 |---|---|---|---|
 | Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | ✅ 已完成 |
 | Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具/开发链路） | ✅ 已完成（Day 12 ✅） |
-| Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | 🟡 进行中（Day 13 ✅） |
+| Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | 🟡 进行中（Day 14 ✅） |
 | Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ⬜ 未开始 |
 | Phase 5 | Day 26–30 | 稳定性、安全与正式验收 | ⬜ 未开始 |
 
@@ -63,11 +63,11 @@ docker compose ps
 curl -s http://localhost:8000/health | jq
 # {"status":"ok","checks":{"database":"ok","redis":"ok"},"version":"0.1.0"}
 
-# 一键自检（17 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 任务编排（DAG） / Skill 中心 / 工具调用 / 开发流水线 / 工作区可视化）
+# 一键自检（18 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 任务编排（DAG） / Skill 中心 / 工具调用 / 开发流水线 / 工作区可视化 / 测试中心）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 ```
 
-### 已经可用的接口（Day 13）
+### 已经可用的接口（Day 14）
 
 ```bash
 # 注册（首次启动没有任何账号，先注册一个 owner）
@@ -307,6 +307,24 @@ curl -s "http://localhost:8000/api/v1/projects/<project_id>/workspace/git/diff?p
 Git 状态与提交。保存仍走 `PUT /workspace/file`，路径防护与归档只读完全复用。
 详见 [ADR-029](docs/architecture/ADR-029-workspace-visualization.md)。
 
+### 运行测试中心（Day 14）
+
+```bash
+# 触发一次运行（202；后台执行，最多并行 2 个）
+curl -s -X POST http://localhost:8000/api/v1/projects/<project_id>/tests/run \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+
+# 运行历史（含解析出的用例）与汇总（通过率 + 趋势）
+curl -s "http://localhost:8000/api/v1/projects/<project_id>/tests/runs?limit=20" \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+curl -s "http://localhost:8000/api/v1/projects/<project_id>/tests/summary" \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+```
+
+平台在项目工作区里跑 `python -m unittest discover -v`，用退出码判定通过；`output` 原样落库
+（≤ 200,000 字符），用例解析与归因是派生视图，历史输出可重放。前端页面在
+`/projects/<project_id>/tests`，项目详情页有入口。详见 [ADR-030](docs/architecture/ADR-030-test-center.md)。
+
 ### 使用 Skill（Day 10）
 
 - 版本不可变：改内容必须发新版本，`GET /skills/{id}/versions/{n}` 永远返回当时那份原文。
@@ -388,7 +406,7 @@ docker compose exec backend alembic check        # 模型与库是否有漂移
 # 后端分层契约（core 不依赖业务模块 / 各模块五层 / api 不直连 repo）
 docker compose exec backend lint-imports
 
-# 单元测试（29 条：SKILL.md 解析 / 错误码契约 / 工具注册表；与 CI 同款）
+# 单元测试（41 条：SKILL.md 解析 / 错误码契约 / 工具注册表 / 测试输出解析；与 CI 同款）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test.ps1
 
 # 备份：数据库 + 工作区卷 +（可选）证书，默认保留 14 份
@@ -411,6 +429,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-tools.ps1
 
 # 单独跑工作区可视化自检（编辑读回 / diff / 提交后干净 / 团队隔离）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day13.ps1
+
+# 单独跑测试中心自检（真实运行 / 失败归因 / 通过率趋势 / 团队隔离）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day14.ps1
 
 # 单独跑项目管理 / 工作区与沙箱自检
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-project.ps1

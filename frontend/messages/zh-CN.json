@@ -251,7 +251,8 @@
     "saving": "保存中…",
     "openWorkspace": "打开工作区",
     "openDevelop": "AI 开发",
-    "backToDetail": "返回项目"
+    "backToDetail": "返回项目",
+    "openTests": "测试中心"
   },
   "workspace": {
     "title": "开发工作区",
@@ -528,6 +529,60 @@
       "test": "测试",
       "fix": "修复",
       "tester": "测试复核"
+    }
+  },
+  "tests": {
+    "title": "测试中心",
+    "subtitle": "运行测试并查看历史与失败归因",
+    "loginRequired": "登录后查看项目测试。",
+    "login": "去登录",
+    "run": "运行测试",
+    "running": "运行中…",
+    "runStarted": "已开始运行测试。",
+    "loading": "加载中…",
+    "totalRuns": "运行次数",
+    "passRate": "通过率",
+    "cases": "用例",
+    "lastRun": "最近一次",
+    "never": "尚未运行",
+    "trend": "通过率趋势",
+    "trendHint": "每根柱子是一次运行，高度为用例数",
+    "trendEmpty": "暂无趋势数据。",
+    "historyTitle": "运行历史",
+    "historyEmpty": "还没有运行记录。",
+    "workspaceHint": "请先初始化工作区并放好测试文件。",
+    "counts": "{passed} 通过 / {failed} 失败 / {errors} 错误 / {skipped} 跳过",
+    "selectHint": "从左侧选择一次运行查看详情。",
+    "exitCode": "退出码",
+    "duration": "耗时",
+    "errorCode": "错误码",
+    "failureTitle": "失败用例（{count}）",
+    "traceback": "查看堆栈",
+    "noCases": "没能解析出用例。",
+    "rawOutput": "查看原始输出",
+    "passedTitle": "已通过（{count}）",
+    "kind": {
+      "assertion": "断言",
+      "import": "导入",
+      "syntax": "语法",
+      "timeout": "超时",
+      "environment": "环境",
+      "runtime": "运行时",
+      "unknown": "未归类"
+    },
+    "caseStatus": {
+      "passed": "通过",
+      "failed": "失败",
+      "error": "错误",
+      "skipped": "跳过"
+    },
+    "status": {
+      "pending": "排队中",
+      "running": "运行中",
+      "passed": "通过",
+      "failed": "失败",
+      "error": "错误",
+      "cancelled": "已取消"
     }
   }
 }

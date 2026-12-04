@@ -219,6 +219,7 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | M05 | `SKILL_NOT_FOUND` | 404 | Skill 或指定版本不存在，或不属于当前团队 |
 | M05 | `SKILL_PROMPT_TOO_LARGE` | 422 | 绑定的 Skill 正文合计超过注入预算（16000 字符），`details` 给出 `prompt_chars/limit` |
 | M05 | `SKILL_UNAVAILABLE` | 409 | 运行前解析失败：绑定的 Skill 已被移除（fail-closed；停用不是错误，会被跳过并标注） |
+| M07 | `TEST_RUN_NOT_FOUND` | 404 | 测试运行不存在，或不属于当前团队 |
 | M06 | `WORKSPACE_PATH_ESCAPE` | 400 | 路径越界（`..`、绝对路径、符号链接逃逸） |
 | M06 | `WORKSPACE_COMMAND_DENIED` | 403 | 命令不在沙箱白名单，或被拒绝的 git 子命令/选项 |
 | M06 | `WORKSPACE_FILE_TOO_LARGE` | 413 | 超过读写上限（读 1MB / 写 2MB） |
@@ -433,6 +434,24 @@ Authorization: Bearer <access_token>
 - 同一项目同时只允许一个 `pending/running` 运行（409 `DEV_RUN_ACTIVE`）；执行串行，避免并发改同一工作区。
 - 每一步写 `m03_dev_steps`（阶段、角色、Agent 版本快照、tokens、耗时、错误），最终摘要进 `output.summary`。
 - 后端重启会把未完成的运行标成 `failed` 并写明原因（V1.0 不自动续跑，避免重复扣费与半成品文件）。
+
+### 9.0.8 已落地的测试中心接口（Day 14，ADR-030）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/v1/projects/{project_id}/tests/run` | **202**；在工作区执行 `python -m unittest discover -v`，返回 `pending` 运行，后台最多并行 2 个 |
+| GET | `/api/v1/projects/{project_id}/tests/runs?limit=` | 运行历史（倒序，含解析出的用例） |
+| GET | `/api/v1/projects/{project_id}/tests/summary?limit=` | 通过率、用例通过数、最近状态与趋势点 |
+| GET | `/api/v1/tests/runs/{run_id}` | 运行详情（含 `cases[]` 与原始 `output`） |
+
+- 触发运行需要 `project:write`，其余读接口需要 `project:read`；跨团队读项目或运行一律 404。
+- **状态由平台判定**：`total == 0` → `error`；退出码 0 且无失败/错误 → `passed`；有失败/错误 → `failed`；
+  其余 → `error`。不接受模型对「测试是否通过」的判断。
+- **输出即事实**：`output` 原样保存（≤ 200,000 字符），用例是解析视图；解析器改进后可重放历史输出。
+- **失败归因** `kind` 为启发式：`syntax/import/timeout/environment/assertion/runtime/unknown`，
+  只用于排序与提示，不参与通过判定；`file_path`/`line_no` 来自调用栈最后一帧。
+- 超时 120 秒（与沙箱上限一致），超时按 `error` 记录；运行异常本身记 `TEST_RUN_CRASHED`（执行级码，
+  只写入运行记录，不通过 HTTP 返回）。
 
 ### 9.1 团队权限矩阵（落地于 `backend/app/core/rbac.py`）
 
