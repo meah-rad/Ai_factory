@@ -278,6 +278,34 @@
 - **`check-pipeline.ps1` 自检自身写错**：缺角色用例把 A 的 token 配 B 的 team → 404 噪声；
   增加「未创建成功就退出」的守卫。
 
+### Added — Day 15（构建系统，2026-12-04）
+
+- **独立 `builder` 侧车（`builder/server.py`）**：唯一持有 `docker.sock` 的服务，只接受
+  `/workspaces` 下的构建上下文、固定 tag 规则、工作区内 Dockerfile；固定 argv、无 shell、串行构建，
+  共享密钥鉴权；compose 中仅 internal 网络，backend 不挂 socket、不 import docker SDK。
+- **M08 构建模块（迁移 0013）**：`m08_images` 落版本/tag/commit_sha/Dockerfile/状态/日志/
+  镜像 ID/大小/耗时/错误码；`version` 项目内单调递增，`tag=aifactory/apps/<slug>:v<N>`；
+  同项目并发构建 → 409 `BUILD_ACTIVE`。
+- **Dockerfile 模板**：项目自带（`Dockerfile` 或 `docker/Dockerfile`）优先；否则按技术栈生成
+  Python/Node/静态站点/兜底模板并写回工作区，构建可复现。
+- **接口**：`GET/POST /projects/{id}/builds`、`GET /projects/{id}/builds/dockerfile`、
+  `GET /builds/{id}`；后台构建，前端 `/projects/{id}/builds` 轮询展示日志与镜像信息。
+- **失败收敛**：builder 不可达 → `BUILDER_UNAVAILABLE`；docker 非 0 退出 → `BUILD_FAILED`；
+  后台协程异常 → `BUILD_CRASHED`；任何路径都不会停在 `building`。
+- `scripts/check-day15.ps1`（第 19 步）：真实构建出 45,291,059 字节镜像（1.7 秒，命中本地层缓存）、
+  版本自增 v2、跨团队/不存在 404、member 可读；后端单测 55 条、import-linter 19 条契约。
+
+### Fixed — Day 15（2026-12-04）
+
+- **builder 基础镜像 `docker.io` 客户端 20.10 被宿主 daemon 拒绝**（最小 API 1.44）：改用
+  `docker:27-cli` + `apk add python3`。
+- **`python:3.12-slim` 在 `docker.nju.edu.cn` 返回 403**：模板固定为本地已有的
+  `python:3.12-slim-bookworm`、`node:22-alpine`、`nginx:1.27-alpine`。
+- **`_update()` 与 repo 的 `image_id` 关键字冲突**导致构建成功后写库抛 `TypeError`、状态停在
+  building：repo 参数改名 `build_id`，并加 `_run_build_safe` 兜底落 `BUILD_CRASHED`。
+- `m08_release/*/__init__.py` 曾写入无引号中文导致 `SyntaxError`；`created_by` 误用
+  `principal.user.id`（应为 `principal.user_id`）。
+
 ### Added — Day 12（完整 AI 开发链路，2026-12-04）
 
 - **开发流水线服务（M03 `dev_service.py` / `dev_runner.py`）**：一次运行固定

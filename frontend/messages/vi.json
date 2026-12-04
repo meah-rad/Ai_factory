@@ -163,7 +163,12 @@
     "DEV_RUN_NOT_FOUND": "Lần chạy không tồn tại hoặc không thuộc nhóm hiện tại.",
     "DEV_AGENT_MISSING": "Agent cần thiết không khả dụng (thiếu vai trò, bị tắt hoặc Coder thiếu công cụ).",
     "DEV_RUN_ACTIVE": "Dự án này đang có một quy trình phát triển chạy.",
-    "DEV_RUN_NOT_CANCELLABLE": "Lần chạy này đã kết thúc, không thể hủy."
+    "DEV_RUN_NOT_CANCELLABLE": "Lần chạy này đã kết thúc, không thể hủy.",
+    "BUILD_NOT_FOUND": "Không tìm thấy bản build",
+    "BUILD_ACTIVE": "Dự án đang có bản build chạy",
+    "BUILDER_UNAVAILABLE": "Dịch vụ build không khả dụng — kiểm tra container builder",
+    "BUILD_FAILED": "Build thất bại — xem log build",
+    "BUILD_CRASHED": "Tiến trình build bị gián đoạn"
   },
   "projects": {
     "title": "Dự án",
@@ -252,7 +257,8 @@
     "openWorkspace": "Mở không gian làm việc",
     "openDevelop": "AI phát triển",
     "backToDetail": "Quay lại dự án",
-    "openTests": "Kiểm thử"
+    "openTests": "Kiểm thử",
+    "openBuilds": "Build image"
   },
   "workspace": {
     "title": "Không gian phát triển",
@@ -584,5 +590,31 @@
       "error": "Lỗi",
       "cancelled": "Đã huỷ"
     }
+  },
+  "builds": {
+    "title": "Trung tâm build",
+    "subtitle": "Đóng gói workspace thành image chạy được — lưu phiên bản, log và lý do lỗi.",
+    "loginRequired": "Đăng nhập để xem lịch sử build",
+    "goLogin": "Đăng nhập",
+    "projectFallback": "Build của dự án",
+    "backToProject": "Về dự án",
+    "build": "Bắt đầu build",
+    "building": "Đang build…",
+    "queueing": "Đang xếp hàng…",
+    "buildQueued": "Đã xếp hàng build — danh sách sẽ tự cập nhật.",
+    "dockerfileTitle": "Xem trước Dockerfile",
+    "dockerfileSource": "Nguồn",
+    "dockerfileLoading": "Đang đọc Dockerfile…",
+    "historyTitle": "Lịch sử build",
+    "empty": "Chưa có bản build nào. Bản đầu tiên sẽ là v1.",
+    "logTitle": "Log build",
+    "duration": "Thời gian",
+    "noLog": "(chưa có log)",
+    "loading": "Đang tải…",
+    "status_pending": "Đang chờ",
+    "status_building": "Đang build",
+    "status_succeeded": "Thành công",
+    "status_failed": "Thất bại",
+    "status_cancelled": "Đã huỷ"
   }
 }

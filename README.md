@@ -17,7 +17,7 @@
 |---|---|---|---|
 | Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | ✅ 已完成 |
 | Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具/开发链路） | ✅ 已完成（Day 12 ✅） |
-| Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | 🟡 进行中（Day 14 ✅） |
+| Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | 🟡 进行中（Day 15 ✅） |
 | Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ⬜ 未开始 |
 | Phase 5 | Day 26–30 | 稳定性、安全与正式验收 | ⬜ 未开始 |
 
@@ -63,11 +63,11 @@ docker compose ps
 curl -s http://localhost:8000/health | jq
 # {"status":"ok","checks":{"database":"ok","redis":"ok"},"version":"0.1.0"}
 
-# 一键自检（18 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 任务编排（DAG） / Skill 中心 / 工具调用 / 开发流水线 / 工作区可视化 / 测试中心）
+# 一键自检（19 步：配置 / 六容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 任务编排（DAG） / Skill 中心 / 工具调用 / 开发流水线 / 工作区可视化 / 测试中心 / 构建系统）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 ```
 
-### 已经可用的接口（Day 14）
+### 已经可用的接口（Day 15）
 
 ```bash
 # 注册（首次启动没有任何账号，先注册一个 owner）
@@ -325,6 +325,26 @@ curl -s "http://localhost:8000/api/v1/projects/<project_id>/tests/summary" \
 （≤ 200,000 字符），用例解析与归因是派生视图，历史输出可重放。前端页面在
 `/projects/<project_id>/tests`，项目详情页有入口。详见 [ADR-030](docs/architecture/ADR-030-test-center.md)。
 
+### 构建镜像（Day 15）
+
+```bash
+# 预览 Dockerfile（项目自带优先；否则按技术栈生成，不写盘）
+curl -s "http://localhost:8000/api/v1/projects/<project_id>/builds/dockerfile" \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+
+# 触发构建（202；后台执行；同项目已有 pending/building → 409 BUILD_ACTIVE）
+curl -s -X POST "http://localhost:8000/api/v1/projects/<project_id>/builds" \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+
+# 轮询构建（状态 / 日志 / 镜像 ID / 大小 / 耗时）
+curl -s "http://localhost:8000/api/v1/builds/<build_id>" \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+```
+
+构建由独立 `builder` 容器执行（唯一持有 `docker.sock` 的服务，backend 不挂 socket）；
+镜像 tag 固定 `aifactory/apps/<slug>:v<N>`，版本按项目自增。前端页面在
+`/projects/<project_id>/builds`。详见 [ADR-031](docs/architecture/ADR-031-build-system.md)。
+
 ### 使用 Skill（Day 10）
 
 - 版本不可变：改内容必须发新版本，`GET /skills/{id}/versions/{n}` 永远返回当时那份原文。
@@ -350,6 +370,7 @@ ai-software-factory/
 ├── skills/                 # Skill 规范与示例（SKILL.md）
 ├── templates/              # 三个内置软件模板
 ├── sandbox/                # 沙箱镜像与命令白名单
+├── builder/                # 构建侧车（唯一持有 docker.sock，固定 argv）
 ├── deploy/                 # 部署、备份、Traefik 配置
 ├── tests/                  # 跨模块契约测试
 ├── docker-compose.yml
@@ -406,7 +427,7 @@ docker compose exec backend alembic check        # 模型与库是否有漂移
 # 后端分层契约（core 不依赖业务模块 / 各模块五层 / api 不直连 repo）
 docker compose exec backend lint-imports
 
-# 单元测试（41 条：SKILL.md 解析 / 错误码契约 / 工具注册表 / 测试输出解析；与 CI 同款）
+# 单元测试（55 条：SKILL.md 解析 / 错误码契约 / 工具注册表 / 测试输出解析 / Dockerfile 模板；与 CI 同款）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test.ps1
 
 # 备份：数据库 + 工作区卷 +（可选）证书，默认保留 14 份
@@ -432,6 +453,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day13.ps1
 
 # 单独跑测试中心自检（真实运行 / 失败归因 / 通过率趋势 / 团队隔离）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day14.ps1
+
+# 单独跑构建系统自检（真实构建镜像 / 版本自增 / 失败收敛 / 团队隔离）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day15.ps1
 
 # 单独跑项目管理 / 工作区与沙箱自检
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-project.ps1

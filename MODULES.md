@@ -467,21 +467,30 @@ def parse_test_output(text: str, *, root: str | None = None) -> ParsedRun  # 纯
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
-| `m08_images` | `id, project_id, tag, commit_sha, size_bytes, build_log_path, status` | 镜像 |
-| `m08_releases` | `id, project_id, image_id, version, changelog, is_current, created_at` | 发布版本（语义化） |
-| `m08_deployments` | `id, release_id, project_id, environment, container_id, url, status, port, env_vars(jsonb), deleted_at` | 部署实例 |
+| `m08_images` | `id, project_id, version, tag, commit_sha, dockerfile, status, build_log, image_id, size_bytes, duration_ms, error_code, finished_at` | 镜像构建（Day 15 已落地） |
+| `m08_releases` | `id, project_id, image_id, version, changelog, is_current, created_at` | 发布版本（Day 18） |
+| `m08_deployments` | `id, release_id, project_id, environment, container_id, url, status, port, env_vars(jsonb), deleted_at` | 部署实例（Day 16） |
 
-**对外接口**
+**对外接口（Day 15 已实现）**
 
 ```python
-async def build_image(project_id: UUID, commit_sha: str) -> Image
-async def deploy(release_id: UUID) -> Deployment
-async def stop(deployment_id: UUID) -> None
-async def rollback(project_id: UUID, to_version: str) -> Deployment
+async def dockerfile_preview(session, principal, project_id) -> DockerfilePreviewOut
+async def start_build(principal, session, project_id) -> BuildImageOut      # 202，后台执行
+async def list_builds(principal, session, project_id, *, limit=50) -> BuildListOut
+async def get_build(principal, session, build_id) -> BuildImageOut
 ```
 
-**规则**：**所有容器操作转调 `deploy-service`**，本模块不含任何 `docker` SDK 调用（可 grep 校验：
-`backend/app/modules/m08_*` 下不得出现 `docker.from_env`）。
+**规则**：
+- 所有 docker 操作转调独立 `builder` 容器（`builder/server.py`），本模块不 import docker SDK、
+  不挂载 `docker.sock`（可 grep 校验：`backend/app/modules/m08_*` 下不得出现 `docker.from_env`）。
+- 构建上下文只能是 `/workspaces` 下项目根目录，tag 固定 `aifactory/apps/<slug>:v<N>`，
+  `version` 按项目单调递增，`commit_sha` 只作回溯标识，不参与版本冲突判断。
+- 工作区已有 `Dockerfile`（或 `docker/Dockerfile`）时以项目为准；否则按技术栈生成并**写回工作区**再构建，
+  日志与生成内容都落库，构建可复现。
+- 同一项目同一时间只允许一个 pending/building 构建（`BUILD_ACTIVE` 409）；
+  后台任务任何异常都必须把状态收敛到 failed，不允许停在 building。
+- 基础镜像固定为本地已有 tag（`python:3.12-slim-bookworm` / `node:22-alpine` /
+  `nginx:1.27-alpine` / `alpine:3.20`），避免内网镜像源不可用导致构建卡住。
 
 ---
 

@@ -22,6 +22,7 @@ from app.modules.m03_agents.api import dev as m03_dev
 from app.modules.m03_agents.api import graphs as m03_graphs
 from app.modules.m06_workspace.api import workspace as m06_workspace
 from app.modules.m07_test_center.api import tests as m07_tests
+from app.modules.m08_release.api import release as m08_release
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -45,6 +46,8 @@ api_router.include_router(m04_providers.router)
 api_router.include_router(m05_skills.router)
 # Day 14：M07 测试中心（运行历史 / 用例归因 / 通过率趋势）
 api_router.include_router(m07_tests.router)
+# Day 15：M08 发布中心（Dockerfile 预览 / 镜像构建 / 构建日志）
+api_router.include_router(m08_release.router)
 
 # ---- 业务模块（按 Day 顺序逐个接入）----
 # Day 3 : M01 用户与组织（/auth、/teams）

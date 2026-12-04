@@ -43,6 +43,7 @@ source_modules =
     app.modules.m05_skills.api
     app.modules.m06_workspace.api
     app.modules.m07_test_center.api
+    app.modules.m08_release.api
 forbidden_modules =
     app.modules.m01_users.repo
     app.modules.m02_projects.repo
@@ -50,6 +51,7 @@ forbidden_modules =
     app.modules.m04_models.repo
     app.modules.m05_skills.repo
     app.modules.m07_test_center.repo
+    app.modules.m08_release.repo
 ; 只禁直接 import：api → deps → repo 属于依赖注入的装配点，不算 HTTP 层越界
 allow_indirect_imports = True
 
@@ -174,3 +176,22 @@ source_modules =
     app.modules.m07_test_center
 forbidden_modules =
     app.modules.m03_agents
+
+[importlinter:contract:m08-layers]
+name = M08 内部分层：api → service → repo → schemas → models
+type = layers
+layers =
+    app.modules.m08_release.api
+    app.modules.m08_release.service
+    app.modules.m08_release.repo
+    app.modules.m08_release.schemas
+    app.modules.m08_release.models
+
+[importlinter:contract:m08-does-not-depend-on-agents]
+name = 依赖方向：M08 不依赖 M03（发布是项目能力，Agent 通过工作区间接参与）
+type = forbidden
+source_modules =
+    app.modules.m08_release
+forbidden_modules =
+    app.modules.m03_agents
+    app.modules.m07_test_center

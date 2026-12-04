@@ -11,7 +11,7 @@
 |---|---|---|---|
 | Phase 1 | Day 1–5 | 基础设施与架构 | ✅ 5/5 |
 | Phase 2 | Day 6–12 | AI 核心引擎 | 🟡 5/7 |
-| Phase 3 | Day 13–19 | 软件生产流水线 | 🟡 2/7 |
+| Phase 3 | Day 13–19 | 软件生产流水线 | 🟡 3/7 |
 | Phase 4 | Day 20–25 | 团队化与产品化 | ⬜ 0/6 |
 | Phase 5 | Day 26–30 | 稳定性、安全与验收 | ⬜ 0/5 |
 
@@ -252,8 +252,20 @@ tester 54.0s。16 步全量自检通过（契约仍 15 kept / 0 broken、三语 
 Day 12 的 `DEV_RUN` 已承担「失败 → 修复 → 复测」，不建第二套状态机。
 `check.ps1` 扩到 18 步，后端单测 41 条。
 
-### Day 15 — 构建系统 ⬜
+### Day 15 — 构建系统 ✅
 Dockerfile 模板、镜像构建、构建日志、失败处理、版本标识。
+
+**Day 15 实际交付（M08 构建，ADR-031）**：独立 `builder` 容器是唯一持有 `docker.sock` 的服务
+（backend 只通过内网 HTTP + `X-Builder-Token` 调用，不 import docker SDK）；工作区已有
+`Dockerfile`/`docker/Dockerfile` 时以项目为准，否则按技术栈（python/node/static/unknown）生成并
+写回工作区；tag 固定 `aifactory/apps/<slug>:v<N>`，`version` 按项目单调递增，`commit_sha` 作为回溯标识。
+构建结果落 `m08_images`（迁移 0013），日志、退出码、镜像 ID、大小、耗时全量入库；同一项目同时只允许一个
+pending/building 构建（409 `BUILD_ACTIVE`），后台任务异常也强制收敛到 failed，不允许停在 building。
+`check-day15.ps1` 真实构建出 `aifactory/apps/<project>:v1`（45,291,059 字节，1.7 秒，命中本地层缓存），
+宿主机 `docker image inspect` 命中；第二次构建版本自增为 v2；跨团队与不存在构建均 404。
+基础镜像固定为本地已有 tag（`python:3.12-slim-bookworm` / `node:22-alpine` / `nginx:1.27-alpine`）：
+内网镜像源 `docker.nju.edu.cn` 对 `python:3.12-slim` 返回 403，固定 tag 让构建不依赖外网。
+**未做**：push 到镜像仓库（V1.1）、构建缓存卷、多架构镜像、构建并发 >1。
 
 ### Day 16 — 应用部署 ⬜
 容器创建、启停、端口管理、访问地址、环境变量；引入 Traefik 路由。

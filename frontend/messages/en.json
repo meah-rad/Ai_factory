@@ -163,7 +163,12 @@
     "DEV_RUN_NOT_FOUND": "The development run does not exist in this team.",
     "DEV_AGENT_MISSING": "A required agent is unavailable (missing role, disabled, or coder lacks tools).",
     "DEV_RUN_ACTIVE": "This project already has a running development pipeline.",
-    "DEV_RUN_NOT_CANCELLABLE": "This development run has already finished."
+    "DEV_RUN_NOT_CANCELLABLE": "This development run has already finished.",
+    "BUILD_NOT_FOUND": "Build not found",
+    "BUILD_ACTIVE": "A build is already running for this project",
+    "BUILDER_UNAVAILABLE": "Builder service is unavailable — check the builder container",
+    "BUILD_FAILED": "Build failed — see the build log",
+    "BUILD_CRASHED": "Build process crashed"
   },
   "projects": {
     "title": "Projects",
@@ -252,7 +257,8 @@
     "openWorkspace": "Open workspace",
     "openDevelop": "AI develop",
     "backToDetail": "Back to project",
-    "openTests": "Tests"
+    "openTests": "Tests",
+    "openBuilds": "Build image"
   },
   "workspace": {
     "title": "Development workspace",
@@ -584,5 +590,31 @@
       "error": "Error",
       "cancelled": "Cancelled"
     }
+  },
+  "builds": {
+    "title": "Build center",
+    "subtitle": "Turn the workspace into a runnable image — versions, logs, failures preserved.",
+    "loginRequired": "Sign in to view builds",
+    "goLogin": "Sign in",
+    "projectFallback": "Project builds",
+    "backToProject": "Back to project",
+    "build": "Build image",
+    "building": "Building…",
+    "queueing": "Queuing…",
+    "buildQueued": "Build queued — the list refreshes automatically.",
+    "dockerfileTitle": "Dockerfile preview",
+    "dockerfileSource": "Source",
+    "dockerfileLoading": "Reading Dockerfile…",
+    "historyTitle": "Build history",
+    "empty": "No builds yet. The first build produces v1.",
+    "logTitle": "Build log",
+    "duration": "Duration",
+    "noLog": "(no log yet)",
+    "loading": "Loading…",
+    "status_pending": "Queued",
+    "status_building": "Building",
+    "status_succeeded": "Succeeded",
+    "status_failed": "Failed",
+    "status_cancelled": "Cancelled"
   }
 }

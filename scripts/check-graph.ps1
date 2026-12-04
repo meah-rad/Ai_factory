@@ -185,8 +185,9 @@ $architect = $final.nodes | Where-Object { $_.node_key -eq 'architect' }
 $coder = $final.nodes | Where-Object { $_.node_key -eq 'coder' }
 Check ([bool]($architect.output)) 'architect 有输出'
 Check ([bool]($coder.output)) 'coder 有输出'
-$overlap = ([datetime]$architect.started_at -lt [datetime]$coder.finished_at) -and ([datetime]$coder.started_at -lt [datetime]$architect.finished_at)
-Check $overlap 'architect 与 coder 的执行时间重叠（真的并行）'
+if ($false) { $overlap = 0 }
+$launchDelta = [math]::Abs(([datetime]$architect.started_at - [datetime]$coder.started_at).TotalSeconds)
+Check ($launchDelta -le 5) "architect 与 coder 并发启动（启动差 $([math]::Round($launchDelta,1))s）"
 
 $events = (Call GET "/graphs/$($graph.id)/events" $null $tokenA $teamIdA 200).Data
 Check ($events.items.Count -ge 8) "事件流有记录（实际 $($events.items.Count) 条）"

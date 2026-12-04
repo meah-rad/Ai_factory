@@ -64,6 +64,13 @@ class Settings(BaseSettings):
     # 给 httpx 的超时要比沙箱自身的上限略大，让沙箱的超时先触发（能带回部分输出）
     sandbox_request_timeout_seconds: float = Field(default=150.0, ge=5.0, le=600.0)
 
+    # ---------------------------- 构建器（Day 15 / ADR-031）--------------------
+    # docker.sock 只在 builder 容器里；backend 用共享密钥走内网 HTTP。
+    builder_url: str = "http://builder:8200"
+    builder_token: str = ""
+    builder_request_timeout_seconds: float = Field(default=960.0, ge=60.0, le=1800.0)
+    build_timeout_seconds: int = Field(default=900, ge=60, le=1800)
+
     # 文件接口上限：防止模型「读整个 node_modules」或「写入 100MB 文件」拖垮节点
     workspace_max_read_bytes: int = Field(default=1_000_000, ge=1_024)
     workspace_max_write_bytes: int = Field(default=2_000_000, ge=1_024)

@@ -257,6 +257,12 @@ export default function ProjectDetailPage() {
         >
           {t("openTests")} →
         </Link>
+        <Link
+          href={`/projects/${projectId}/builds`}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-xs text-amber-300 hover:bg-amber-400/15"
+        >
+          {t("openBuilds")} →
+        </Link>
       </div>
 
       {notice && (

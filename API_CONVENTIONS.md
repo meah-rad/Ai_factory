@@ -228,9 +228,12 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | M06 | `SANDBOX_UNAVAILABLE` | 503 | 沙箱不可达（**不降级为本地执行**） |
 | M07 | `TEST_RUN_FAILED` | 500 | 测试执行异常 |
 | M07 | `FIX_ATTEMPTS_EXHAUSTED` | 409 | 修复次数用尽 |
-| M08 | `IMAGE_BUILD_FAILED` | 500 | 构建失败 |
-| M08 | `DEPLOY_PORT_EXHAUSTED` | 409 | 端口池耗尽 |
-| M08 | `DEPLOY_START_FAILED` | 500 | 容器启动失败 |
+| M08 | `BUILD_NOT_FOUND` | 404 | 构建记录不存在，或不属于当前团队 |
+| M08 | `BUILD_ACTIVE` | 409 | 同一项目已有 pending/building 的构建 |
+| M08 | `BUILDER_UNAVAILABLE` | 503 | builder 服务不可达（没起来/网络不通） |
+| M08 | `BUILD_FAILED` | — | 执行级：`docker build` 非 0 退出，原因写 `m08_images.error_code` |
+| M08 | `BUILD_CRASHED` | — | 执行级：构建协程异常中断，写 `m08_images.error_code` |
+| M08 | `DEPLOY_PORT_EXHAUSTED` | 409 | 端口池耗尽（Day 16 预留） |
 | M09 | `DEPLOYMENT_NOT_RUNNING` | 409 | 未运行，无法取日志/指标 |
 | M10 | `TEMPLATE_NOT_FOUND` | 404 | |
 | M10 | `MARKET_APP_NOT_PUBLISHED` | 404 | |
@@ -452,6 +455,26 @@ Authorization: Bearer <access_token>
   只用于排序与提示，不参与通过判定；`file_path`/`line_no` 来自调用栈最后一帧。
 - 超时 120 秒（与沙箱上限一致），超时按 `error` 记录；运行异常本身记 `TEST_RUN_CRASHED`（执行级码，
   只写入运行记录，不通过 HTTP 返回）。
+
+### 9.0.9 已落地的构建中心接口（Day 15，ADR-031）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/projects/{project_id}/builds?limit=` | 构建历史（倒序，含 `build_log`） |
+| POST | `/api/v1/projects/{project_id}/builds` | **202**；按当前工作区排队构建，返回 `pending` 记录；同项目已有 pending/building → 409 `BUILD_ACTIVE` |
+| GET | `/api/v1/projects/{project_id}/builds/dockerfile` | Dockerfile 预览：`source=workspace`（仓库自带）或 `generated`（平台按技术栈生成） |
+| GET | `/api/v1/builds/{build_id}` | 构建详情（状态、日志、镜像 ID、大小、耗时） |
+
+- 触发构建需要 `project:write`，其余读接口需要 `project:read`；跨团队一律 404。
+- **唯一持有 docker.sock 的是 builder 容器**：backend 不挂 socket，只通过 `BUILDER_URL` +
+  `X-Builder-Token` 调用；builder 只接受 `/workspaces` 下的 context 与固定 tag 规则
+  `aifactory/apps/<slug>:vN`，命令用固定 argv、不经 shell。
+- **版本号按项目自增**（`v1, v2, …`），tag 全局唯一；`commit_sha` 记录构建时的提交，便于回溯。
+- 生成规则：`package.json` → Node；`requirements.txt`/`pyproject.toml`/`*.py` → Python；
+  `index.html` → 静态 Nginx；都无法识别 → 需要用户自带 Dockerfile。仓库自带 `Dockerfile`
+  （或 `docker/Dockerfile`）永远优先。
+- 失败也是记录：`status=failed` + `error_code=BUILD_FAILED` + 完整 `build_log`；builder 不可达
+  返回 503 `BUILDER_UNAVAILABLE`，构建记录同时落库。
 
 ### 9.1 团队权限矩阵（落地于 `backend/app/core/rbac.py`）
 

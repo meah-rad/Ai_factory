@@ -1,8 +1,8 @@
 ﻿#requires -Version 5.1
 <#
-    一键自检：验证 Day 1–14 验收标准
+    一键自检：验证 Day 1–15 验收标准
       1) docker compose 配置语法
-      2) 五个服务容器全部 running（且 healthy）
+      2) 六个服务容器全部 running（且 healthy）
       3) 文档一致性（ADR 文件存在、MODULES 含 M11、无陈旧 M01–M10 引用）
       4) 后端 /health 返回 200，database / redis 均 ok
       5) 前端 / 307 到默认语言；注册表里每种语言的首页、登录页、注册页、项目页都 200 且渲染本国词典
@@ -19,6 +19,8 @@
      15) 工具调用（7 个工具/白名单/步数预算/审计/项目隔离/真实改文件）
      16) 开发流水线（四角色/平台测试/自动修复/阶段留痕/并发互斥/团队隔离）
      17) 工作区可视化（目录树/编辑保存/Git diff/状态/提交后干净/路径防越界）
+     18) 测试中心（真实运行/用例解析/失败归因/通过率趋势/团队隔离）
+     19) 构建系统（Dockerfile 模板/真实镜像/构建日志/失败收敛/版本自增/团队隔离）
 
     用法： powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
            （本机只有 Windows PowerShell 5.1，没有 pwsh 7）
@@ -60,7 +62,7 @@ try {
         }
         if (-not $rows -or $rows.Count -eq 0) { throw '没有运行中的容器（先执行 docker compose up -d）' }
 
-        $expected = @('postgres', 'redis', 'sandbox', 'backend', 'frontend')
+        $expected = @('postgres', 'redis', 'sandbox', 'backend', 'frontend', 'builder')
         foreach ($name in $expected) {
             $svc = $rows | Where-Object { $_.Service -eq $name }
             if (-not $svc) { throw "缺少服务 $name" }
@@ -200,6 +202,11 @@ try {
     Test-Step '测试中心' {
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day14.ps1')
         if ($LASTEXITCODE -ne 0) { throw "check-day14.ps1 退出码 $LASTEXITCODE" }
+    }
+
+    Test-Step '构建系统' {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day15.ps1')
+        if ($LASTEXITCODE -ne 0) { throw "check-day15.ps1 退出码 $LASTEXITCODE" }
     }
 
 }finally {

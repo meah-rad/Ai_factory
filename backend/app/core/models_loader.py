@@ -24,3 +24,4 @@ def import_all_models() -> None:
     from app.modules.m04_models.models import provider  # noqa: F401
     from app.modules.m05_skills.models import skill  # noqa: F401
     from app.modules.m07_test_center.models import test_run  # noqa: F401
+    from app.modules.m08_release.models import image  # noqa: F401

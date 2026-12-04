@@ -79,6 +79,7 @@
 | ADR-28 | 开发流水线 | **固定 `planner → architect → coder → tester` 四角色；测试由平台在沙箱里跑 `python -m unittest discover -v`，以退出码判定；失败带输出回 Coder，最多 `max_fix_rounds` 轮；同项目同时只允许一个运行；四阶段各自写 `m03_dev_steps` 并累计 tokens** | 让 Tester Agent 自证「测试通过」不可复核；不改造通用 DAG 是因为回边（失败重试）会破坏其无环模型；并发改同一工作区会产生互相覆盖的幽灵改动；见 `docs/architecture/ADR-028-dev-pipeline.md` |
 | ADR-29 | 工作区可视化 | **diff 实时计算不落表；`GET /git/diff` 含未跟踪文件的合成 diff；编辑复用 `PUT /workspace/file`；不做自动保存与语法高亮** | 未提交变更随时变化，缓存只会带来失效问题；`git diff` 对未跟踪文件为空，是最容易误判的点；自动保存会让每次按键都起沙箱进程；见 `docs/architecture/ADR-029-workspace-visualization.md` |
 | ADR-30 | 测试中心 | **独立记录测试运行与用例，原始输出可重放；状态由退出码与计数判定而不由模型自评；归因是启发式的，只用于排序；修复仍由开发流水线负责，不建修复表** | 让同一份「当前代码是否通过」的答案可回看、可追踪趋势；解析失败不能阻断运行落库；见 `docs/architecture/ADR-030-test-center.md` |
+| ADR-31 | 构建系统 | **独立 `builder` 侧车唯一持有 `docker.sock`，backend 只走带密钥的内网 HTTP；上下文限定 `/workspaces` 项目根，tag 固定 `aifactory/apps/<slug>:v<N>`；工作区自带 Dockerfile 优先，否则按技术栈生成并写回；失败一律落库并收敛状态，不允许停在 building** | backend 不挂 socket 是既定安全边界；写回 Dockerfile 才能让构建可复现、可排障；版本自增避免同一 commit 重复构建互相覆盖；内网镜像源不可靠，基础镜像固定为本机已有 tag；见 `docs/architecture/ADR-031-build-system.md` |
 
 > ADR-15 与 ADR-16 是 Day 1 结束时由需求方追加的范围，两条都改变了「V1.0 不做」清单，
 > 因此以独立 ADR 文件记录背景、选项与代价，而不是直接改结论。

@@ -163,7 +163,12 @@
     "DEV_RUN_NOT_FOUND": "开发流水线运行不存在或不属于当前团队。",
     "DEV_AGENT_MISSING": "开发流水线需要的 Agent 不可用（缺少角色、被停用或 Coder 缺工具）。",
     "DEV_RUN_ACTIVE": "该项目已有正在运行的开发流水线，请等它结束或取消。",
-    "DEV_RUN_NOT_CANCELLABLE": "该开发流水线已经结束，无法取消。"
+    "DEV_RUN_NOT_CANCELLABLE": "该开发流水线已经结束，无法取消。",
+    "BUILD_NOT_FOUND": "构建记录不存在",
+    "BUILD_ACTIVE": "该项目已有构建在进行中，请稍后再试",
+    "BUILDER_UNAVAILABLE": "构建服务暂不可用，请检查 builder 容器",
+    "BUILD_FAILED": "构建失败，请查看构建日志",
+    "BUILD_CRASHED": "构建进程异常中断"
   },
   "projects": {
     "title": "项目",
@@ -252,7 +257,8 @@
     "openWorkspace": "打开工作区",
     "openDevelop": "AI 开发",
     "backToDetail": "返回项目",
-    "openTests": "测试中心"
+    "openTests": "测试中心",
+    "openBuilds": "镜像构建"
   },
   "workspace": {
     "title": "开发工作区",
@@ -584,5 +590,31 @@
       "error": "错误",
       "cancelled": "已取消"
     }
+  },
+  "builds": {
+    "title": "构建中心",
+    "subtitle": "把当前工作区构建成可运行镜像：版本、日志与失败原因都留痕。",
+    "loginRequired": "登录后查看构建记录",
+    "goLogin": "去登录",
+    "projectFallback": "项目构建",
+    "backToProject": "返回项目",
+    "build": "开始构建",
+    "building": "构建中…",
+    "queueing": "排队中…",
+    "buildQueued": "构建已排队，完成后自动刷新。",
+    "dockerfileTitle": "Dockerfile 预览",
+    "dockerfileSource": "来源",
+    "dockerfileLoading": "正在读取 Dockerfile…",
+    "historyTitle": "构建历史",
+    "empty": "还没有构建记录。第一次构建会生成 v1 镜像。",
+    "logTitle": "构建日志",
+    "duration": "耗时",
+    "noLog": "（暂无日志）",
+    "loading": "加载中…",
+    "status_pending": "排队中",
+    "status_building": "构建中",
+    "status_succeeded": "成功",
+    "status_failed": "失败",
+    "status_cancelled": "已取消"
   }
 }

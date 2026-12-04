@@ -26,14 +26,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 检查项（任何一项失败即以非 0 退出码结束，便于接 CI）：
 
 1. docker compose 配置语法正确
-2. 五个服务容器全部运行且 healthy
+2. 六个服务容器全部运行且 healthy（builder 是 Day 15 新增的构建侧车）
 3. **文档一致性**：ADR-015 / ADR-016 文件存在、`MODULES.md` 含 M11 契约、
    `ARCHITECTURE.md` 已登记 ADR-16、架构/模块/接口/README/ROADMAP 中不再有 `M01–M10` 陈旧引用
 4. `/health` 返回 200 且 database / redis 均为 ok
 5. **前端三语页面**：`/` 必须 307 到默认语言；注册表里每种语言的首页与登录页都要 200、
    `<html lang>` 正确、且渲染出该国词典里的文案（语言清单从快照读，加语言后自动多测一种）
 6. **语言资源一致性**（调用 `check-i18n.ps1`）
-7. **后端分层契约**（`import-linter`，必须 `15 kept, 0 broken`；M01–M06 各模块分层 + HTTP 层不直连 repo）
+7. **后端分层契约**（`import-linter`，必须 `19 kept, 0 broken`；M01–M08 各模块分层 + HTTP 层不直连 repo）
 8. **认证与权限**（`check-auth.ps1`）
 9. **项目管理**（`check-project.ps1`）
 10. **开发工作区与沙箱**（`check-workspace.ps1`）
@@ -45,6 +45,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 16. **开发流水线**（`check-day12.ps1`，真实跑 CRUD 需求到测试通过）
 17. **工作区可视化**（`check-day13.ps1`，编辑读回 / diff / 提交后干净 / 团队隔离）
 18. **测试中心**（`check-day14.ps1`，真实运行 / 失败归因 / 通过率趋势 / 团队隔离）
+19. **构建系统**（`check-day15.ps1`，真实构建镜像 / 版本自增 / 失败收敛 / 团队隔离）
 
 ## sync-locales.ps1
 
@@ -148,6 +149,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day14.ps1
 ```
 
 不需要模型凭据，约 15–30 秒（真实在沙箱里跑 unittest）。断言：写 2 条通过用例 → `passed`、`total=2`、`exit_code=0`；再写 `tests/test_fail.py`（断言失败 + KeyError）→ `failed`、`total=4`、`error_code=TEST_CASES_FAILED`，失败用例归因 `assertion`、`file_path=tests/test_fail.py`、`line_no=6`、消息含 `1 != 2`、堆栈非空，异常用例归因 `runtime`；汇总为 6 条用例、4 条通过、通过率 `0.6667`、2 个趋势点；历史倒序；不存在的运行 → 404 `TEST_RUN_NOT_FOUND`；另一团队读运行 → 404、读历史 → 404 `PROJECT_NOT_FOUND`；member 可读、可触发。
+## check-day15.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day15.ps1
+```
+
+真实走一次 docker 构建（首次可能要拉基础镜像；本机已缓存时约 2–10 秒）。断言：写 `app.py`
+（stdlib HTTP 服务）与 `requirements.txt` → Dockerfile 预览 `stack=python`、`source=generated`、
+含 `EXPOSE 8080` 与启动命令；POST 构建 202 → 轮询到 `succeeded`、退出码 0、`image_id` 非空、
+镜像大小 > 0、日志含 `naming to`/`Successfully tagged`，且宿主机 `docker image inspect` 命中；
+第二次构建版本自增到 v2；不存在的构建 → 404 `BUILD_NOT_FOUND`；另一团队读构建 → 404、
+读项目构建历史 → 404 `PROJECT_NOT_FOUND`；member 可读。
+
+> 基础镜像固定为本地已有的 tag（`python:3.12-slim-bookworm` 等）。内网镜像源
+> `docker.nju.edu.cn` 对部分 tag 返回 403，换 tag 前先 `docker pull` 到本机。
+
 ## check-tools.ps1
 
 ```powershell

@@ -426,8 +426,79 @@ class SkillUnavailable(AppError):
 
 
 
-# ------------------------------ 装配 ------------------------------
+class BuildNotFound(AppError):
+    """构建记录不存在，或不属于当前团队。"""
 
+    code = "BUILD_NOT_FOUND"
+    status_code = 404
+    default_message = "构建记录不存在"
+
+
+class BuildActive(AppError):
+    """同一项目同时只允许一个 pending/building 构建，避免并发改写工作区。"""
+
+    code = "BUILD_ACTIVE"
+    status_code = 409
+    default_message = "该项目已有构建在进行中，请稍后再试"
+
+
+class BuilderUnavailable(AppError):
+    """builder 服务不可达：构建器没起来或网络不通，属于依赖故障。"""
+
+    code = "BUILDER_UNAVAILABLE"
+    status_code = 503
+    default_message = "构建服务不可用，请检查 builder 容器"
+
+
+class DeployTargetNotFound(AppError):
+    """项目尚未配置部署目标。"""
+
+    code = "DEPLOY_TARGET_NOT_FOUND"
+    status_code = 404
+    default_message = "该项目还没有部署目标"
+
+
+class DeployTargetConflict(AppError):
+    """同一个项目只能有一个部署目标；域名也不能被其他项目占用。"""
+
+    code = "DEPLOY_TARGET_CONFLICT"
+    status_code = 409
+    default_message = "部署目标冲突：项目已有目标，或域名已被其他项目占用"
+
+
+class DeploymentNotFound(AppError):
+    """部署记录不存在，或不属于当前团队。"""
+
+    code = "DEPLOYMENT_NOT_FOUND"
+    status_code = 404
+    default_message = "部署记录不存在"
+
+
+class DeployImageMissing(AppError):
+    """要部署的镜像不存在：没构建过，或构建未成功。"""
+
+    code = "DEPLOY_IMAGE_MISSING"
+    status_code = 422
+    default_message = "要部署的镜像不存在或尚未构建成功"
+
+
+class DeployActive(AppError):
+    """同一项目同时只允许一个 pending/deploying 部署。"""
+
+    code = "DEPLOY_ACTIVE"
+    status_code = 409
+    default_message = "该项目已有部署在进行中，请稍后再试"
+
+
+class DeployUnavailable(AppError):
+    """builder 服务不可达，部署无法执行。"""
+
+    code = "DEPLOY_UNAVAILABLE"
+    status_code = 503
+    default_message = "部署服务不可用，请检查 builder 容器"
+
+
+# ------------------------------ 装配 ------------------------------
 _ENVELOPE_KEYS = ("code", "message", "details", "request_id")
 
 
