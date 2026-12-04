@@ -278,6 +278,38 @@
 - **`check-pipeline.ps1` 自检自身写错**：缺角色用例把 A 的 token 配 B 的 team → 404 噪声；
   增加「未创建成功就退出」的守卫。
 
+### Added — Day 12（完整 AI 开发链路，2026-12-04）
+
+- **开发流水线服务（M03 `dev_service.py` / `dev_runner.py`）**：一次运行固定
+  `planner → architect → coder → tester`；平台在沙箱里跑 `python -m unittest discover -v`，
+  用**真实退出码**判定通过与否，失败则带着失败输出让 Coder 修复，最多 `max_fix_rounds` 轮。
+  测试由平台执行而不是 Tester Agent「自评」，保证判定与模型无关、可复核。
+- **两张表（迁移 0011）**：`m03_dev_runs`（team/project/requirement/status/stage/round/
+  max_fix_rounds/agent_snapshot/output/test_exit_code/total_tokens/error，索引
+  `(team_id, created_at)`、`(project_id, created_at)`）与 `m03_dev_steps`
+  （run/stage/round/agent 快照/status/tokens/latency/error，索引 `run_id`）。
+- **接口（前缀 `/dev-runs`）**：`POST` 202 + 后台执行、`GET` 列表（按项目过滤）、`GET /{id}`
+  轮询、`POST /{id}/cancel`；同项目并发 → 409 `DEV_RUN_ACTIVE`，缺角色/缺 Coder 工具 →
+  422 `DEV_AGENT_MISSING`，跨团队 404 `DEV_RUN_NOT_FOUND`。
+- **按角色解析 Agent**：可显式传 `agent_ids`，否则取团队里第一个启用的同类 Agent；
+  Coder 必须绑定 `read_file/write_file/list_dir`，缺工具在扣费前就拒绝。
+- **前端**：`/[locale]/projects/{id}/develop` 页——需求输入、四角色选择、修复轮次、
+  启动/取消、2 秒轮询、阶段时间线（含 tokens 与耗时）、测试退出码与最终摘要；
+  项目详情页加入口。三语词典 `dev.*` 与 4 个错误码。
+- **自检**：`scripts/check-day12.ps1` 真实跑通「客户信息管理系统（CRUD）」，断言
+  `succeeded`、`test_exit_code=0`、阶段齐全、工作区里有生成的文件与测试文件；
+  `check.ps1` 扩到 16 步。
+- 文档：`docs/architecture/ADR-028-dev-pipeline.md`；`API_CONVENTIONS.md` §8 增 4 个错误码、
+  §9.0.7 增接口与规则；`MODULES.md` 补 M03 流水线表与服务接口。
+
+### Fixed — Day 12（2026-12-04）
+
+- 新建运行的响应不能直接 `model_validate(run)`：flush 后未显式赋值的可空列不在
+  `__dict__`（`server_default` 也没回填），`steps` 又是 `selectin` 关系，同步序列化会
+  触发 `MissingGreenlet`。改为「先 COMMIT + refresh，再逐字段构造 `DevRunOut`，最后排后台任务」。
+- 编辑 `.ps1` 时用 PowerShell `Get-Content`（默认按 GBK 解码）读写会破坏中文与换行；
+  已改用 .NET UTF-8 读写并重新补齐 BOM。
+
 ### Added — Day 11（工具调用，2026-12-04）
 
 - **工具注册表（`core/tool_runtime.py`）**：`ToolContext` / `ToolOutcome` / `ToolSpec`（OpenAI

@@ -205,9 +205,21 @@ Day 5 实测：`check.ps1` 10 步全绿（五容器 healthy、三语 12 个页�
 **未做**：同轮多个工具调用的并行执行、工具级审批（Day 26 安全加固再收紧）、
 流式输出工具调用、`run_command` 的超时自定义（沿用沙箱默认 30s）。
 
-### Day 12 — 完整 AI 开发链路 ⬜
-- [ ] 端到端：需求 → Planner → Architect → Coder → Tester → 修复 → 结果
+### Day 12 — 完整 AI 开发链路 ✅
+- [x] 端到端：需求 → Planner → Architect → Coder → Tester → 修复 → 结果
 **验收**：完成「客户信息管理系统（增删改查）」真实开发任务。
+**落地**：`m03_dev_runs` + `m03_dev_steps`（迁移 0011），`dev_service` 固定四角色
+（显式 ID 或按角色解析，Coder 必须带 `read_file/write_file/list_dir`）+ `dev_runner`
+后台串行执行：plan → design → code → 平台测试 →（失败带输出进 fix）→ tester → summary。
+测试由平台确定性执行 `python -m unittest discover -v`，退出码与输出入库；同一项目
+同时只允许一个 pending/running 运行，可取消（阶段边界生效）。
+**实测**（`scripts/check-day12.ps1`，真实 glm）：`status=succeeded`、`test_exit_code=0`、
+`steps=5`、`total_tokens=54290`、耗时 226s；工作区生成 `app.py` 与
+`tests/test_customers.py`；阶段耗时 plan 23.8s / design 22.4s / code 125.8s /
+tester 54.0s。16 步全量自检通过（契约仍 15 kept / 0 broken、三语 469 key）。
+**未做**：同项目并行运行、失败自动重跑整个设计阶段、测试覆盖率采集、前端实时日志流。
+**已知取舍**：推理模型（glm-5.3-flash）在 architect 阶段给 14000 tokens 会被网关 504；
+四阶段预算压到 3000/5000/8000/4000 并限制输出字数后稳定（ADR-028）。
 
 ---
 

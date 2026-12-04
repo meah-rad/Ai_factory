@@ -238,12 +238,18 @@ export default function ProjectDetailPage() {
         </span>
       </section>
 
-      <div className="mt-4">
+      <div className="mt-4 flex flex-wrap gap-2">
         <Link
           href={`/projects/${projectId}/workspace`}
           className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-white/5"
         >
           {t("openWorkspace")} →
+        </Link>
+        <Link
+          href={`/projects/${projectId}/develop`}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 text-xs text-emerald-300 hover:bg-emerald-400/15"
+        >
+          {t("openDevelop")} →
         </Link>
       </div>
 

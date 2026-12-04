@@ -1,4 +1,4 @@
-# AI Software Factory V1.0
+﻿# AI Software Factory V1.0
 
 把自然语言需求变成**可运行、可部署、可迭代**的软件：需求 → PRD → 任务 DAG → 多 Agent 开发 →
 自动测试与修复 → Docker 镜像 → 发布为独立应用 → 看日志、改需求、继续迭代。
@@ -16,7 +16,7 @@
 | 阶段 | 天 | 内容 | 状态 |
 |---|---|---|---|
 | Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | ✅ 已完成 |
-| Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具） | 🟡 进行中（Day 11 ✅） |
+| Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具/开发链路） | ✅ 已完成（Day 12 ✅） |
 | Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | ⬜ 未开始 |
 | Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ⬜ 未开始 |
 | Phase 5 | Day 26–30 | 稳定性、安全与正式验收 | ⬜ 未开始 |
@@ -63,11 +63,11 @@ docker compose ps
 curl -s http://localhost:8000/health | jq
 # {"status":"ok","checks":{"database":"ok","redis":"ok"},"version":"0.1.0"}
 
-# 一键自检（15 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 任务编排（DAG） / Skill 中心 / 工具调用）
+# 一键自检（16 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 任务编排（DAG） / Skill 中心 / 工具调用 / 开发流水线）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 ```
 
-### 已经可用的接口（Day 11）
+### 已经可用的接口（Day 12）
 
 ```bash
 # 注册（首次启动没有任何账号，先注册一个 owner）
@@ -274,6 +274,26 @@ curl -s -X POST http://localhost:8000/api/v1/agents/<agent_id>/run \
 
 工具调用安全边界与 M06 完全一致：相对路径不能越界、命令必须命中沙箱白名单（无 `sh`/`bash`）、
 归档项目禁止写与执行；工具的可预期失败会作为 `role=tool` 的文本回给模型，让它自己改路径/命令。
+
+### 使用开发流水线（Day 12）
+
+准备好四个角色（`planner` / `architect` / `coder` / `tester`）的启用 Agent，且 Coder 绑定
+`read_file` / `write_file` / `list_dir`；然后给一个项目提需求：
+
+```bash
+curl -s -X POST http://localhost:8000/api/v1/dev-runs \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>" \
+  -H "Content-Type: application/json" \
+  -d '{"project_id":"<project_id>","requirement":"做一个客户信息管理系统：客户增删改查、邮箱唯一校验，并写单元测试","max_fix_rounds":1}'
+
+# 轮询（202 之后后台执行）
+curl -s http://localhost:8000/api/v1/dev-runs/<run_id> \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+```
+
+判定不靠模型：平台在沙箱里跑 `python -m unittest discover -v`，真实退出码写 `test_exit_code`；
+失败会把输出交回 Coder 修，最多 `max_fix_rounds` 轮。前端页面在
+`/projects/<project_id>/develop`，项目详情页有入口。详见 [ADR-028](docs/architecture/ADR-028-dev-pipeline.md)。
 
 
 - 版本不可变：改内容必须发新版本，`GET /skills/{id}/versions/{n}` 永远返回当时那份原文。

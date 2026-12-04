@@ -1,4 +1,4 @@
-# 脚本（Windows PowerShell 5.1）
+﻿# 脚本（Windows PowerShell 5.1）
 
 > 本机只有 Windows PowerShell 5.1（没有 `pwsh` 7），所以入口统一写 `powershell`。
 > 脚本文件必须是 **UTF-8 with BOM**：无 BOM 时 5.1 会按 GBK 解析中文注释并报出
@@ -42,6 +42,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 13. **任务编排 DAG**（`check-graph.ps1`，真实跑图）
 14. **Skill 中心**（`check-skills.ps1`，真实调用一次模型）
 15. **工具调用**（`check-tools.ps1`，真实写文件 + `git status`）
+16. **开发流水线**（`check-day12.ps1`，真实跑 CRUD 需求到测试通过）
 
 ## sync-locales.ps1
 
@@ -150,6 +151,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-tools.ps1
 真实运行，模型调用 `write_file` 写 `tools-day11.txt`（内容 `TOOL-OK`）再 `git_status`：
 `run.status=ok`、`tool_calls >= 2` 且全部 `ok`、文件内容可从工作区接口读回、
 `m03_agent_tool_calls` 有对应行；跨团队读该 Agent → 404 `AGENT_NOT_FOUND`。
+
+## check-day12.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day12.ps1
+```
+
+需要 `.secrets/providers.local.json`（真实跑完整开发链路，约 5–10 分钟）。断言：
+建四个角色 Agent 后用非法角色调用 → 422 `DEV_AGENT_MISSING`；`POST /dev-runs` → 202，
+同项目再发一次 → 409 `DEV_RUN_ACTIVE`；轮询到 `succeeded`、`test_exit_code=0`；
+步骤表齐全 `plan/design/code/test/tester`；工作区里真实生成 `app.py` 与 `tests/test_*.py`；
+`GET /dev-runs?project_id=` 能查到；跨团队 404 `DEV_RUN_NOT_FOUND`；终态取消 → 409 `DEV_RUN_NOT_CANCELLABLE`。
+
+> Architect/Coder 是推理模型，`max_tokens` 给足（12000+），否则推理占满预算、正文为零会得到
+> `MODEL_PROVIDER_ERROR`（`upstream_code=length`）。
 
 ## test.ps1
 

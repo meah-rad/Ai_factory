@@ -206,6 +206,10 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | M03 | `GRAPH_INVALID_STATE` | 409 | 状态机不允许该操作（如对终态暂停、对已成功节点重试） |
 | M03 | `GRAPH_ROLE_MISSING` | 409 | 团队缺少某个角色的启用 Agent（`details.missing`） |
 | M03 | `GRAPH_INTERRUPTED` | 409 | 任务图因后端重启被标记中断，需重新发起 |
+| M03 | `DEV_RUN_NOT_FOUND` | 404 | 开发流水线运行不存在，或不属于当前团队 |
+| M03 | `DEV_AGENT_MISSING` | 422 | 缺少某个角色的启用 Agent，或 Coder 未绑定写文件工具（`details.missing_roles` / `missing_tools`） |
+| M03 | `DEV_RUN_ACTIVE` | 409 | 同一项目已有 pending/running 的开发运行（`details.project_id`） |
+| M03 | `DEV_RUN_NOT_CANCELLABLE` | 409 | 运行已结束或已取消，不能再取消（`details.status`） |
 | M04 | `MODEL_PROVIDER_NOT_FOUND` | 404 | 供应商不存在，或不属于当前团队 |
 | M04 | `MODEL_PROVIDER_NAME_EXISTS` | 409 | 同团队内供应商名称重复 |
 | M04 | `MODEL_PROVIDER_DISABLED` | 409 | 供应商已停用，不能调用 |
@@ -409,6 +413,25 @@ Authorization: Bearer <access_token>
   顺序拼接，总预算 16000 字符，超限 422 `SKILL_PROMPT_TOO_LARGE`。
 - 每次运行把 Skill 快照写进 `m03_agent_runs.input.skills`，并通过 `RunOut.skills` 返回
   （`slug/name/version/semver/enabled/injected/checksum`），事后再改 Skill 不影响历史解释。
+
+### 9.0.7 已落地的开发流水线接口（Day 12，ADR-028）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/dev-runs?project_id=&limit=` | 团队内开发运行列表（含步骤） |
+| POST | `/api/v1/dev-runs` | **202**；`{project_id, requirement(10..20000), agent_ids?, max_fix_rounds?(0..3)}`，返回初始快照，后台开跑 |
+| GET | `/api/v1/dev-runs/{id}` | 运行详情：`status/stage/round/test_exit_code/output/steps[]`，轮询用 |
+| POST | `/api/v1/dev-runs/{id}/cancel` | 取消排队/运行中的任务，在阶段边界生效；只对 `pending/running` 有效 |
+
+- 发起与取消需要 `project:write`，读需要 `project:read`；跨团队一律 404 `DEV_RUN_NOT_FOUND`。
+- **四角色**：`planner → architect → coder → tester`；不传 `agent_ids` 时按角色取团队里第一个启用的 Agent。
+  缺角色 → 422 `DEV_AGENT_MISSING`，Coder 必须绑定 `read_file/write_file/list_dir`（否则无法改工作区）。
+- **测试由平台跑**：`python -m unittest discover -v` 在沙箱内执行，真实退出码写 `test_exit_code`，
+  不依赖 Tester Agent 的自我判断；Tester 只负责读测试输出与代码 diff 做归因。
+- 测试失败 → 带失败输出让 Coder 修复，最多 `max_fix_rounds` 轮；每轮 `round` 递增，步骤表记录 `stage/round`。
+- 同一项目同时只允许一个 `pending/running` 运行（409 `DEV_RUN_ACTIVE`）；执行串行，避免并发改同一工作区。
+- 每一步写 `m03_dev_steps`（阶段、角色、Agent 版本快照、tokens、耗时、错误），最终摘要进 `output.summary`。
+- 后端重启会把未完成的运行标成 `failed` 并写明原因（V1.0 不自动续跑，避免重复扣费与半成品文件）。
 
 ### 9.1 团队权限矩阵（落地于 `backend/app/core/rbac.py`）
 

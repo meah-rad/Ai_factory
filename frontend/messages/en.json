@@ -159,7 +159,11 @@
     "SKILL_MANIFEST_INVALID": "SKILL.md is not valid: check the required front-matter fields.",
     "SKILL_VERSION_CONFLICT": "Version conflict: the slug is taken, or the content/version repeats an existing version.",
     "SKILL_PROMPT_TOO_LARGE": "Bound skill text exceeds the context budget (16,000 characters); trim or bind fewer skills.",
-    "SKILL_UNAVAILABLE": "A bound skill no longer exists, so the run was stopped; rebind it on the Agents page."
+    "SKILL_UNAVAILABLE": "A bound skill no longer exists, so the run was stopped; rebind it on the Agents page.",
+    "DEV_RUN_NOT_FOUND": "The development run does not exist in this team.",
+    "DEV_AGENT_MISSING": "A required agent is unavailable (missing role, disabled, or coder lacks tools).",
+    "DEV_RUN_ACTIVE": "This project already has a running development pipeline.",
+    "DEV_RUN_NOT_CANCELLABLE": "This development run has already finished."
   },
   "projects": {
     "title": "Projects",
@@ -245,7 +249,9 @@
     "editName": "Rename",
     "save": "Save",
     "saving": "Saving…",
-    "openWorkspace": "Open workspace"
+    "openWorkspace": "Open workspace",
+    "openDevelop": "AI develop",
+    "backToDetail": "Back to project"
   },
   "workspace": {
     "title": "Development workspace",
@@ -464,5 +470,52 @@
     "resume": "Resume",
     "listMeta": "{nodes} nodes · {tokens} tokens",
     "blocked": "Blocked by a failed predecessor"
+  },
+  "dev": {
+    "badge": "Day 12",
+    "title": "AI development pipeline",
+    "subtitle": "Requirement → design → code → test → fix → verdict",
+    "loading": "Loading…",
+    "loginRequired": "Sign in to use the development pipeline.",
+    "login": "Sign in",
+    "requirement": "Requirement",
+    "requirementHint": "e.g. a customer management system with CRUD, validation and unit tests.",
+    "requirementTooShort": "Write at least 10 characters.",
+    "rounds": "Max fix rounds",
+    "roles": {
+      "planner": "Planner",
+      "architect": "Architect",
+      "coder": "Coder",
+      "tester": "Tester"
+    },
+    "missingAgent": "No enabled agent for this role",
+    "missingRoles": "Missing roles",
+    "hint": "The coder really reads and writes the project workspace; the platform runs python -m unittest discover -v in the sandbox and trusts its exit code.",
+    "start": "Start development",
+    "starting": "Starting…",
+    "cancel": "Cancel run",
+    "startedNotice": "Pipeline started; this page refreshes automatically.",
+    "cancelledNotice": "Cancel requested: it stops at the next stage boundary.",
+    "timeline": "Timeline",
+    "waiting": "Waiting for the first step…",
+    "showOutput": "Show output",
+    "testExit": "Test exit code",
+    "result": "Result",
+    "roundsUsed": "Fix rounds used",
+    "status": {
+      "pending": "Queued",
+      "running": "Running",
+      "succeeded": "Passed",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "stages": {
+      "plan": "Plan",
+      "design": "Design",
+      "code": "Code",
+      "test": "Test",
+      "fix": "Fix",
+      "tester": "Review"
+    }
   }
 }

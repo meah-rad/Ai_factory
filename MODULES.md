@@ -175,6 +175,33 @@ async def assert_project_in_team(session, project_id, team_id) -> None    # 供 
   status(ok|error|denied), exit_code, duration_ms, output_preview(4000), error_code, created_at`，
   索引 `(run_id, step)`、`(team_id, created_at)`；同一份快照也随 `RunOut.tool_calls` 返回。
 
+**Day 12 开发流水线（ADR-028，`dev_service.py` / `dev_runner.py`）**
+
+固定四阶段 `plan → design → code → test → (fix → test)* → tester → summary`，四类 Agent 缺一不可：
+
+| 表 | 关键列 | 说明 |
+|---|---|---|
+| `m03_dev_runs` | `id, team_id, project_id, requirement(10–20000), status, stage, round(≥0), max_fix_rounds(0–3), agent_snapshot(jsonb), output(jsonb), test_exit_code, total_tokens, error_*, created_by, started_at, finished_at` | `status ∈ pending/running/succeeded/failed/cancelled`；索引 `(team_id, created_at)`、`(project_id, created_at)` |
+| `m03_dev_steps` | `id, run_id, stage, round, agent_id/agent_name/agent_version, status, input_text, output(jsonb), tokens, latency_ms, error_*` | 每阶段先写 `running` 再回填结果，前端时间线直接读 |
+
+```python
+async def create_dev_run(principal, session, payload) -> DevRunOut      # project:write，同项目并发 409
+async def list_dev_runs(principal, session, *, project_id=None, limit=50) -> list[DevRunOut]
+async def get_dev_run(principal, session, run_id) -> DevRunOut          # 跨团队 404
+async def cancel_dev_run(principal, session, run_id) -> DevRunOut       # 仅 pending/running
+def schedule(run_id) -> None                                            # 后台串行执行
+```
+
+- **测试由平台执行**：`python -m unittest discover -v` 通过 `core.tool_runtime.execute_tool`
+  调 M06 的 `run_command`（沙箱白名单），以真实 `exit_code` 写 `test_exit_code`；Tester Agent
+  只做「读测试输出 + 代码 diff → 缺陷归因」。这样判定与模型无关，事后可复核。
+- 修复轮：测试失败时把失败输出交给 Coder，`round` 递增，最多 `max_fix_rounds` 轮；
+  仍失败则整个运行 `failed`，保留最后一次测试输出。
+- 为什么复用 Agent 的 `execute_agent` 而不是另写模型调用：Agent 版本快照、Skill 注入、
+  工具循环、用量计费都只在一处，流水线只负责阶段编排。
+- 为什么并发是 1、且同项目互斥：两个运行同时改同一工作区会产生互相覆盖的「幽灵改动」，
+  且模型调用成本不可控；串行 + 409 让用户明确排队。
+
 **Day 9 已落地的表（通用任务编排，ADR-024）**
 
 | 表 | 关键列 | 说明 |

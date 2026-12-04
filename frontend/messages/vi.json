@@ -159,7 +159,11 @@
     "SKILL_MANIFEST_INVALID": "SKILL.md không hợp lệ: kiểm tra các trường front-matter bắt buộc.",
     "SKILL_VERSION_CONFLICT": "Xung đột phiên bản: slug đã được dùng, hoặc nội dung/số phiên bản trùng với phiên bản đã có.",
     "SKILL_PROMPT_TOO_LARGE": "Nội dung kỹ năng vượt ngân sách ngữ cảnh (16.000 ký tự); hãy rút gọn hoặc bớt liên kết.",
-    "SKILL_UNAVAILABLE": "Kỹ năng đã liên kết không còn tồn tại nên lần chạy bị dừng; hãy liên kết lại ở trang Agent."
+    "SKILL_UNAVAILABLE": "Kỹ năng đã liên kết không còn tồn tại nên lần chạy bị dừng; hãy liên kết lại ở trang Agent.",
+    "DEV_RUN_NOT_FOUND": "Lần chạy không tồn tại hoặc không thuộc nhóm hiện tại.",
+    "DEV_AGENT_MISSING": "Agent cần thiết không khả dụng (thiếu vai trò, bị tắt hoặc Coder thiếu công cụ).",
+    "DEV_RUN_ACTIVE": "Dự án này đang có một quy trình phát triển chạy.",
+    "DEV_RUN_NOT_CANCELLABLE": "Lần chạy này đã kết thúc, không thể hủy."
   },
   "projects": {
     "title": "Dự án",
@@ -245,7 +249,9 @@
     "editName": "Đổi tên",
     "save": "Lưu",
     "saving": "Đang lưu…",
-    "openWorkspace": "Mở không gian làm việc"
+    "openWorkspace": "Mở không gian làm việc",
+    "openDevelop": "AI phát triển",
+    "backToDetail": "Quay lại dự án"
   },
   "workspace": {
     "title": "Không gian phát triển",
@@ -464,5 +470,52 @@
     "resume": "Tiếp tục",
     "listMeta": "{nodes} nút · {tokens} tokens",
     "blocked": "Nút trước thất bại nên nút này không chạy"
+  },
+  "dev": {
+    "badge": "Ngày 12",
+    "title": "Quy trình phát triển AI",
+    "subtitle": "Yêu cầu → thiết kế → lập trình → kiểm thử → sửa → kết luận",
+    "loading": "Đang tải…",
+    "loginRequired": "Đăng nhập để dùng quy trình phát triển.",
+    "login": "Đăng nhập",
+    "requirement": "Mô tả yêu cầu",
+    "requirementHint": "Ví dụ: hệ thống quản lý khách hàng có thêm/sửa/xóa, kiểm tra dữ liệu và unit test.",
+    "requirementTooShort": "Yêu cầu cần ít nhất 10 ký tự.",
+    "rounds": "Số vòng sửa tối đa",
+    "roles": {
+      "planner": "Phân tích yêu cầu (Planner)",
+      "architect": "Thiết kế kỹ thuật (Architect)",
+      "coder": "Lập trình (Coder)",
+      "tester": "Kiểm thử (Tester)"
+    },
+    "missingAgent": "Chưa có Agent đang bật cho vai trò này",
+    "missingRoles": "Thiếu vai trò",
+    "hint": "Coder thao tác thật trên workspace; nền tảng chạy python -m unittest discover -v trong sandbox và lấy mã thoát làm chuẩn.",
+    "start": "Bắt đầu phát triển",
+    "starting": "Đang khởi động…",
+    "cancel": "Hủy chạy",
+    "startedNotice": "Quy trình đã bắt đầu, trang sẽ tự động làm mới.",
+    "cancelledNotice": "Đã yêu cầu hủy: sẽ dừng ở ranh giới giai đoạn.",
+    "timeline": "Dòng thời gian",
+    "waiting": "Đang chờ bước đầu tiên…",
+    "showOutput": "Xem kết quả",
+    "testExit": "Mã thoát kiểm thử",
+    "result": "Kết quả",
+    "roundsUsed": "Số vòng sửa đã dùng",
+    "status": {
+      "pending": "Đang chờ",
+      "running": "Đang chạy",
+      "succeeded": "Đạt",
+      "failed": "Không đạt",
+      "cancelled": "Đã hủy"
+    },
+    "stages": {
+      "plan": "Phân tích",
+      "design": "Thiết kế",
+      "code": "Lập trình",
+      "test": "Kiểm thử",
+      "fix": "Sửa lỗi",
+      "tester": "Đánh giá"
+    }
   }
 }

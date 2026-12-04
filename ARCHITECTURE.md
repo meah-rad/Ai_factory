@@ -76,6 +76,7 @@
 | ADR-25 | Skill 中心 | **SKILL.md（YAML front-matter + 正文）为唯一真相；整数版本只增、semver/checksum 不重复；不做 i18n/软删，只停用；绑定在 Agent 版本上，执行时把 Skill 正文注入 system prompt 并把快照写入 run；缺失 fail-closed、停用跳过、总预算 16000 字符** | 自由文本无法回答「上次用的是哪一版」；版本不可变让每次 run 可复现；停用代替删除避免绑定悬空；按字符而非 token 计价才能在三处（API/UI/执行前）用同一把尺子；见 `docs/architecture/ADR-025-skill-center.md` |
 | ADR-26 | 内网部署与身份演进 | **内网单机 + 反向代理终结 TLS；内网域名 + 自签证书（mkcert 本地 CA），80 只跳转、不启用 HSTS；先保留邮箱自注册，飞书按 `m01_user_identities(provider, external_id)` 映射表增量接入，不改 JWT 与用户主键** | 内网没有公网域名，HTTP 下 `crypto.subtle`/`Secure` Cookie 都不可用；把 open_id 塞进用户表会让「一人多身份」无法表达、换企业即污染；见 `docs/architecture/ADR-026-intranet-deployment-and-identity.md` |
 | ADR-27 | Agent 工具调用 | **协议与注册表放 `core/tool_runtime.py`，实现由 M06 注册、`app.main` 装配；工具只在项目工作区执行（路径校验 + 沙箱白名单）；`max_steps` 硬约束工具循环；每次调用写 `m03_agent_tool_calls` 并随 run 返回；可预期失败回给模型自纠，不判整次运行失败** | M03 不能依赖 M06（import-linter 已钉死），但工具必然横跨两者；模型循环是最容易烧钱的故障模式，必须硬失败；只存 `run.output` 无法按 run/团队索引审计；见 `docs/architecture/ADR-027-agent-tool-calling.md` |
+| ADR-28 | 开发流水线 | **固定 `planner → architect → coder → tester` 四角色；测试由平台在沙箱里跑 `python -m unittest discover -v`，以退出码判定；失败带输出回 Coder，最多 `max_fix_rounds` 轮；同项目同时只允许一个运行；四阶段各自写 `m03_dev_steps` 并累计 tokens** | 让 Tester Agent 自证「测试通过」不可复核；不改造通用 DAG 是因为回边（失败重试）会破坏其无环模型；并发改同一工作区会产生互相覆盖的幽灵改动；见 `docs/architecture/ADR-028-dev-pipeline.md` |
 
 > ADR-15 与 ADR-16 是 Day 1 结束时由需求方追加的范围，两条都改变了「V1.0 不做」清单，
 > 因此以独立 ADR 文件记录背景、选项与代价，而不是直接改结论。

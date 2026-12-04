@@ -313,6 +313,37 @@ class AgentStepsExceeded(AppError):
     default_message = "Agent 的工具调用步数超过上限"
 
 
+# ------------------------------ M03 开发流水线（Day 12） ------------------------------
+
+
+class DevRunNotFound(AppError):
+    code = "DEV_RUN_NOT_FOUND"
+    status_code = 404
+    default_message = "开发流水线运行不存在"
+
+
+class DevAgentMissing(AppError):
+    """缺角色或选中的 Agent 被停用：在扣费前拒绝，别让一次运行跑一半才失败。"""
+
+    code = "DEV_AGENT_MISSING"
+    status_code = 422
+    default_message = "开发流水线需要的 Agent 不可用"
+
+
+class DevRunActive(AppError):
+    """同一项目同时只允许一个开发运行，避免两个 Agent 在同一工作区互相覆盖。"""
+
+    code = "DEV_RUN_ACTIVE"
+    status_code = 409
+    default_message = "该项目已有正在运行的开发流水线"
+
+
+class DevRunNotCancellable(AppError):
+    code = "DEV_RUN_NOT_CANCELLABLE"
+    status_code = 409
+    default_message = "该开发流水线已经结束，无法取消"
+
+
 # ------------------------------ M03 流水线（Day 8） ------------------------------
 
 
