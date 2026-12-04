@@ -233,7 +233,14 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | M08 | `BUILDER_UNAVAILABLE` | 503 | builder 服务不可达（没起来/网络不通） |
 | M08 | `BUILD_FAILED` | — | 执行级：`docker build` 非 0 退出，原因写 `m08_images.error_code` |
 | M08 | `BUILD_CRASHED` | — | 执行级：构建协程异常中断，写 `m08_images.error_code` |
-| M08 | `DEPLOY_PORT_EXHAUSTED` | 409 | 端口池耗尽（Day 16 预留） |
+| M08 | `DEPLOY_TARGET_NOT_FOUND` | 404 | 项目还没有部署目标，先 PUT `/deploy-target` |
+| M08 | `DEPLOY_TARGET_CONFLICT` | 409 | 域名已被其他项目占用（`details.app_host`） |
+| M08 | `DEPLOYMENT_NOT_FOUND` | 404 | 部署记录不存在，或不属于当前团队 |
+| M08 | `DEPLOY_IMAGE_MISSING` | 422 | 镜像不是本项目成功构建的 tag（`details.image_ref`） |
+| M08 | `DEPLOY_ACTIVE` | 409 | 同一项目已有 pending/deploying 的部署 |
+| M08 | `DEPLOY_UNAVAILABLE` | 503 | builder 或容器运行时不可达 |
+| M08 | `DEPLOY_CONTAINER_FAILED` | — | 执行级：`docker run` 非 0 退出，日志写 `m08_deployments.log` |
+| M08 | `DEPLOY_CRASHED` | — | 执行级：部署协程异常中断，写 `m08_deployments.error_code` |
 | M09 | `DEPLOYMENT_NOT_RUNNING` | 409 | 未运行，无法取日志/指标 |
 | M10 | `TEMPLATE_NOT_FOUND` | 404 | |
 | M10 | `MARKET_APP_NOT_PUBLISHED` | 404 | |
@@ -475,6 +482,29 @@ Authorization: Bearer <access_token>
   （或 `docker/Dockerfile`）永远优先。
 - 失败也是记录：`status=failed` + `error_code=BUILD_FAILED` + 完整 `build_log`；builder 不可达
   返回 503 `BUILDER_UNAVAILABLE`，构建记录同时落库。
+
+### 9.0.10 已落地的部署接口（Day 16，ADR-032）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/projects/{project_id}/deploy-target` | 读取部署目标（未配置返回 `null`） |
+| PUT | `/api/v1/projects/{project_id}/deploy-target` | 创建或更新目标；首次分配 9100–9199 端口，之后端口固定 |
+| GET | `/api/v1/projects/{project_id}/deployment-plan` | 部署页上下文：目标、可部署镜像、已占端口、`base_domain` |
+| POST | `/api/v1/projects/{project_id}/deployments` | **202**；`body` 二选一：`{"image_ref": "..."}` 或 `{"build_id": "..."}`；同项目已有 pending/deploying → 409 `DEPLOY_ACTIVE` |
+| GET | `/api/v1/projects/{project_id}/deployments?limit=` | 部署历史（倒序，含日志） |
+| GET | `/api/v1/deployments/{deployment_id}` | 部署详情 |
+| POST | `/api/v1/deployments/{deployment_id}/stop` | 停止容器（`deployed` → `stopped`） |
+| POST | `/api/v1/deployments/{deployment_id}/start` | 重新启动（`stopped` → `deployed`） |
+
+- 部署需要 `project:write`，读接口需要 `project:read`；跨团队一律 404。
+- 一个项目一个目标（`m08_deploy_targets`）；每次上线追加一条 `m08_deployments`，`revision` 自增；
+  容器名 `aif-app-<slug>-v<N>`，宿主端口映射到容器 `8080`，网络固定 `aif-edge`。
+- backend 仍不碰 docker.sock：容器启停都发到 builder 的 `/containers/*`；builder 只接受
+  `aif-app-*` 容器名与 9100–9199 端口。
+- 路由：Traefik 3.1 的 Docker provider 只支持 Docker API 1.24（本机 Engine 29 最低 1.44），
+  因此部署时由 builder 同时写 `traefik-dynamic` 卷里的 file provider 配置；停止时把文件
+  改名为 `.yml.off`，启动时恢复。真实内网部署时把 `DEPLOY_BASE_DOMAIN` 换成内网域名即可。
+- 重新部署会先停掉上一版仍在运行的容器（单实例）；历史记录保留，供 Day 18 回滚。
 
 ### 9.1 团队权限矩阵（落地于 `backend/app/core/rbac.py`）
 

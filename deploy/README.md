@@ -1,25 +1,32 @@
 # deploy/ — 平台部署、备份、路由
 
-## 现状（Day 1）
+## 现状（Day 16）
 
-平台自身就是仓库根的 `docker-compose.yml`：
+平台自身就是仓库根的 `docker-compose.yml`，共七个服务（backend / frontend / postgres / redis / sandbox / builder / traefik）：
 
 ```bash
-cp .env.example .env      # 改掉 POSTGRES_PASSWORD / SECRET_KEY
+cp .env.example .env      # 改掉 POSTGRES_PASSWORD / SECRET_KEY / BUILDER_TOKEN
 docker compose up -d --build
-docker compose ps         # 期望 4 个服务全部 (healthy)
+docker compose ps         # 期望 7 个服务全部 (healthy)
 ```
 
-## 计划中的内容
+用户应用：项目页「部署」→ 平台在 `9100–9199` 分配宿主端口，builder 用
+`aif-edge` 网络启动 `aif-app-<slug>-v<N>` 容器并打 Traefik label，
+访问地址是 `http://<app_host>`（默认 `apps.localhost`，Host 由 Traefik 路由）。
+内网部署时把 `.env` 的 `DEPLOY_BASE_DOMAIN` 换成内网域名，并在 DNS 上
+把 `*.apps.<内网域名>` 指到本机即可；TLS 建议在 Traefik 前面加一层反向代理
+（见 ADR-026 / ADR-032）。
+
+## 目录
 
 ```
 deploy/
-├── backup/           # Day 27：pg_dump 全量 + 保留策略
-├── traefik/          # Day 16：动态路由、TLS、用户应用 label 约定
+├── traefik/dynamic.yml  # 不用 Docker provider 时的等价路由（参考）
+├── backup/              # 计划：pg_dump + 保留策略（scripts/backup.ps1 已可用）
 ├── compose/
-│   ├── platform.yml  # 平台（生产用，与根 compose 同源）
-│   └── app.tpl.yml   # 用户应用模板（deploy-service 渲染）
-└── systemd/          # 可选：宿主开机自启
+│   ├── platform.yml     # 计划：生产用平台 compose（与根 compose 同源）
+│   └── app.tpl.yml      # 计划：用户应用模板（当前由 builder 直接 docker run）
+└── systemd/             # 可选：宿主开机自启
 ```
 
 ## 部署拓扑（ARCHITECTURE §3.2 / §8）
@@ -29,11 +36,12 @@ deploy/
 | `frontend` | 3000 → 宿主 | edge |
 | `backend` | 8000 → 宿主 | edge + internal |
 | `postgres` / `redis` | 不发布 | 仅 internal |
-| `traefik` | 80/443 | edge |
-| 用户应用 | 从 `APP_PORT_RANGE` 分配 | 独立 compose project |
+| `builder` | 8200（内网） | internal |
+| `traefik` | 80（`TRAEFIK_HTTP_PORT`） | edge |
+| 用户应用 | 9100–9199 → 容器 8080 | edge（`aif-edge`） |
 
 ## 安全提醒
 
-`deploy-service`（Day 16）是**唯一**持有 `/var/run/docker.sock` 的组件。
-在那之前，平台里没有任何组件能操作 Docker —— 这是刻意的，宁可暂时没有功能，
-也不要先给 backend 挂上 socket 再"以后收紧"。
+`builder` 是**唯一**持有 `/var/run/docker.sock` 的组件；backend 只通过
+`http://builder:8200` + `X-Builder-Token` 调用它，且 builder 只接受
+`/workspaces` 下的构建上下文与 `aif-app-*` 容器名。不要给 backend 挂 socket。

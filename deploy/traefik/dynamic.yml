@@ -1,0 +1,32 @@
+# Traefik 动态配置（Day 16）
+#
+# 平台默认使用 Docker provider：部署时 builder 给每个应用容器打上
+#   traefik.enable=true
+#   traefik.http.routers.<name>.rule=Host(`<app_host>`)
+#   traefik.http.routers.<name>.entrypoints=web
+#   traefik.http.services.<name>.loadbalancer.server.port=8080
+# Traefik 监听 aif-edge 网络上的 8080 端口。
+#
+# 本文件是「不用 Docker provider 时」的等价静态描述，供内网自定义域名 /
+# 独立 Traefik 实例参考；默认 compose 不加载它（未挂载到 /etc/traefik/dynamic）。
+
+http:
+  routers:
+    platform-api:
+      rule: "Host(`api.apps.localhost`)"
+      entryPoints: [web]
+      service: platform-api
+    platform-ops:
+      rule: "Host(`ops.apps.localhost`)"
+      entryPoints: [web]
+      service: platform-ops
+
+  services:
+    platform-api:
+      loadBalancer:
+        servers:
+          - url: "http://backend:8000"
+    platform-ops:
+      loadBalancer:
+        servers:
+          - url: "http://frontend:3000"

@@ -168,7 +168,15 @@
     "BUILD_ACTIVE": "A build is already running for this project",
     "BUILDER_UNAVAILABLE": "Builder service is unavailable — check the builder container",
     "BUILD_FAILED": "Build failed — see the build log",
-    "BUILD_CRASHED": "Build process crashed"
+    "BUILD_CRASHED": "Build process crashed",
+    "DEPLOY_TARGET_NOT_FOUND": "Deployment target not found; save one first.",
+    "DEPLOY_TARGET_CONFLICT": "That host is already used by another project.",
+    "DEPLOYMENT_NOT_FOUND": "Deployment not found.",
+    "DEPLOY_IMAGE_MISSING": "The image does not exist or belongs to another project.",
+    "DEPLOY_ACTIVE": "A deployment is already running for this project.",
+    "DEPLOY_UNAVAILABLE": "The deployment service is unavailable; try again later.",
+    "DEPLOY_CONTAINER_FAILED": "The container failed to start; check the deployment log.",
+    "DEPLOY_CRASHED": "The deployment process crashed; please retry."
   },
   "projects": {
     "title": "Projects",
@@ -258,7 +266,8 @@
     "openDevelop": "AI develop",
     "backToDetail": "Back to project",
     "openTests": "Tests",
-    "openBuilds": "Build image"
+    "openBuilds": "Build image",
+    "openDeploy": "Deploy"
   },
   "workspace": {
     "title": "Development workspace",
@@ -616,5 +625,42 @@
     "status_succeeded": "Succeeded",
     "status_failed": "Failed",
     "status_cancelled": "Cancelled"
+  },
+  "deploy": {
+    "badge": "Day 16",
+    "title": "Deployments",
+    "subtitle": "Ship a built image as a reachable service.",
+    "loginRequired": "Sign in and pick a team to manage deployments.",
+    "loading": "Loading deployment settings…",
+    "targetTitle": "Deployment target",
+    "targetHint": "One domain and port per project; redeploying replaces the old container.",
+    "hostLabel": "Application host",
+    "envLabel": "Environment variables",
+    "envHint": "One KEY=VALUE per line, up to 20 entries, uppercase keys.",
+    "portLabel": "Host port",
+    "save": "Save target",
+    "update": "Update target",
+    "saving": "Saving…",
+    "saved": "Deployment target saved.",
+    "deployTitle": "Deploy",
+    "deployHint": "Pick a successful build; one deployment per project at a time.",
+    "imageLabel": "Image",
+    "noImage": "No image to deploy yet — run a build first.",
+    "deploy": "Deploy",
+    "deploying": "Deploying…",
+    "queued": "Deployment queued; the status refreshes automatically.",
+    "historyTitle": "Deployments",
+    "historyEmpty": "No deployments yet.",
+    "logTitle": "Deployment log",
+    "logEmpty": "(no log yet)",
+    "open": "Open app",
+    "stop": "Stop",
+    "start": "Start",
+    "single": "Single instance; the platform assigns the port.",
+    "status_pending": "Pending",
+    "status_deploying": "Deploying",
+    "status_deployed": "Running",
+    "status_failed": "Failed",
+    "status_stopped": "Stopped"
   }
 }

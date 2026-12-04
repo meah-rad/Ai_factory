@@ -468,16 +468,24 @@ def parse_test_output(text: str, *, root: str | None = None) -> ParsedRun  # 纯
 | 表 | 关键列 | 说明 |
 |---|---|---|
 | `m08_images` | `id, project_id, version, tag, commit_sha, dockerfile, status, build_log, image_id, size_bytes, duration_ms, error_code, finished_at` | 镜像构建（Day 15 已落地） |
+| `m08_deploy_targets` | `id, project_id, kind(traefik|port), app_host, port, image_ref, env(jsonb), enabled, last_deployment_id, last_deployed_at` | 项目部署目标；域名与端口全局唯一（Day 16） |
+| `m08_deployments` | `id, target_id, project_id, revision, image_ref, container_name, port, url, status, log, error_code, started_at, finished_at` | 每次上线一条，`revision` 按项目自增（Day 16） |
 | `m08_releases` | `id, project_id, image_id, version, changelog, is_current, created_at` | 发布版本（Day 18） |
-| `m08_deployments` | `id, release_id, project_id, environment, container_id, url, status, port, env_vars(jsonb), deleted_at` | 部署实例（Day 16） |
 
-**对外接口（Day 15 已实现）**
+**对外接口（Day 15 构建 / Day 16 部署）**
 
 ```python
 async def dockerfile_preview(session, principal, project_id) -> DockerfilePreviewOut
 async def start_build(principal, session, project_id) -> BuildImageOut      # 202，后台执行
 async def list_builds(principal, session, project_id, *, limit=50) -> BuildListOut
 async def get_build(principal, session, build_id) -> BuildImageOut
+
+async def get_target(principal, session, project_id) -> DeployTargetOut | None
+async def upsert_target(principal, session, project_id, payload) -> DeployTargetOut
+async def plan(principal, session, project_id) -> DeployPlanOut
+async def deploy(principal, session, project_id, payload) -> DeploymentOut   # 202，后台执行
+async def stop_deployment(principal, session, deployment_id) -> DeploymentOut
+async def start_deployment(principal, session, deployment_id) -> DeploymentOut
 ```
 
 **规则**：
@@ -491,6 +499,12 @@ async def get_build(principal, session, build_id) -> BuildImageOut
   后台任务任何异常都必须把状态收敛到 failed，不允许停在 building。
 - 基础镜像固定为本地已有 tag（`python:3.12-slim-bookworm` / `node:22-alpine` /
   `nginx:1.27-alpine` / `alpine:3.20`），避免内网镜像源不可用导致构建卡住。
+- 部署目标一个项目一条：域名全局唯一、端口从 9100–9199 分配且首次分配后固定；
+  只有「本项目成功构建的 tag」能部署（`DEPLOY_IMAGE_MISSING` 422）。
+- 部署是异步的：POST 只占位（`pending` + `revision`），builder 启容器，失败也落库；
+  重新部署会先停掉上一版容器（单实例），历史记录保留供 Day 18 回滚。
+- Traefik 3.1 的 Docker provider 与 Engine 29 API 不兼容，路由改由 builder 写
+  `aif-traefik-dynamic` 卷的 file provider 配置（ADR-032）；backend 仍然不碰 socket。
 
 ---
 

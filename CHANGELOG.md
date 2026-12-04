@@ -278,6 +278,34 @@
 - **`check-pipeline.ps1` 自检自身写错**：缺角色用例把 A 的 token 配 B 的 team → 404 噪声；
   增加「未创建成功就退出」的守卫。
 
+### Added — Day 16（应用部署，2026-12-04）
+
+- **M08 部署中心**：`m08_deploy_targets`（项目一个目标：域名 + 9100–9199 端口 + env）与
+  `m08_deployments`（每次上线一条，`revision` 自增、日志与失败原因落库）；迁移 `0014`。
+- **部署 API**：`GET/PUT /projects/{id}/deploy-target`、`GET /projects/{id}/deployment-plan`、
+  `POST/GET /projects/{id}/deployments`、`GET /deployments/{id}`、`POST /deployments/{id}/stop|start`；
+  部署异步（202 + 轮询），同项目并发 409 `DEPLOY_ACTIVE`。
+- **builder 容器操作**：`/containers/run|stop|start|inspect`，固定 argv、只接受
+  `aif-app-<slug>-vN` 容器名与 9100–9199 端口；backend 仍不碰 docker.sock。
+- **Traefik 接入**：`aif-traefik`（80，accesslog JSON 到 `aif-traefik-logs` 卷）；
+  因 v3.1 Docker provider 与 Engine 29 API 不兼容，部署时由 builder 把路由写到
+  `aif-traefik-dynamic` 卷（file provider 热加载），停止时置为 `.yml.off`。
+- **前端部署页** `/projects/[id]/deploy`：域名/env 配置、选镜像部署、历史与日志、停止/启动、
+  1.5s 轮询；项目详情页入口；三语 `deploy.*`（35 key）。
+- **自检** `scripts/check-day16.ps1`：真实构建 → 部署 → 容器端口 + Traefik Host 访问 →
+  停止/启动 → `revision=2` → 域名冲突/非法镜像/跨团队；已纳入 `check.ps1` 第 20 步。
+- 文档：`ADR-032-app-deployment.md`、`API_CONVENTIONS` §8/§9.0.10、`MODULES` M08、
+  `deploy/README.md` 与 `deploy/traefik/dynamic.yml`。
+
+### Fixed — Day 16（2026-12-04）
+
+- 部署服务漏 `deploy_repo` 导入导致 500（`NameError: name 'repo' is not defined`）。
+- Traefik 3.1 的 Docker provider 报 `Error response from daemon:`（API 1.24 vs 1.44），
+  改为 file provider，`DOCKER_API_VERSION=1.44` 保留给未来切回。
+- 验收脚本用 `Invoke-WebRequest` 取到的是字节数组（PS 5.1 无 charset 时），统一改 `curl.exe`；
+  `docker inspect` 的 Go 模板在 PowerShell 下被剥引号，改读 `{{json .Config.Labels}}`。
+- builder 镜像首次重建命中旧层（`COPY server.py` 未生效），用 `--no-cache` 重建后确认。
+
 ### Added — Day 15（构建系统，2026-12-04）
 
 - **独立 `builder` 侧车（`builder/server.py`）**：唯一持有 `docker.sock` 的服务，只接受

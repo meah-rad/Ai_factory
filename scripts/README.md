@@ -26,7 +26,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 检查项（任何一项失败即以非 0 退出码结束，便于接 CI）：
 
 1. docker compose 配置语法正确
-2. 六个服务容器全部运行且 healthy（builder 是 Day 15 新增的构建侧车）
+2. 七个服务容器全部运行且 healthy（builder 是 Day 15 的构建侧车，traefik 是 Day 16 的入口代理）
 3. **文档一致性**：ADR-015 / ADR-016 文件存在、`MODULES.md` 含 M11 契约、
    `ARCHITECTURE.md` 已登记 ADR-16、架构/模块/接口/README/ROADMAP 中不再有 `M01–M10` 陈旧引用
 4. `/health` 返回 200 且 database / redis 均为 ok
@@ -46,6 +46,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 17. **工作区可视化**（`check-day13.ps1`，编辑读回 / diff / 提交后干净 / 团队隔离）
 18. **测试中心**（`check-day14.ps1`，真实运行 / 失败归因 / 通过率趋势 / 团队隔离）
 19. **构建系统**（`check-day15.ps1`，真实构建镜像 / 版本自增 / 失败收敛 / 团队隔离）
+20. **应用部署**（`check-day16.ps1`，真实容器 / Traefik 路由 / 启停 / 冲突与隔离）
 
 ## sync-locales.ps1
 
@@ -164,6 +165,25 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day15.ps1
 
 > 基础镜像固定为本地已有的 tag（`python:3.12-slim-bookworm` 等）。内网镜像源
 > `docker.nju.edu.cn` 对部分 tag 返回 403，换 tag 前先 `docker pull` 到本机。
+
+## check-day16.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day16.ps1
+```
+
+真实构建 + 真实启动容器 + 真实 HTTP 访问（约 30–90 秒）。断言：构建 v1 后 `PUT /deploy-target`
+分配 9100–9199 端口且回读一致；`POST /deployments` 202 → 轮询 `deployed`、`revision=1`、
+容器名 `aif-app-*`；直连端口与 Traefik `Host` 都返回应用内容；`docker inspect` 状态 running
+且带 `traefik.enable=true`；stop → `stopped`、直连不通，start → `deployed` 且可访问；
+第二次部署 `revision=2`；域名被别的项目占用 → 409 `DEPLOY_TARGET_CONFLICT`；未构建的镜像 →
+422 `DEPLOY_IMAGE_MISSING`；不存在的部署 → 404 `DEPLOYMENT_NOT_FOUND`；跨团队 404。
+脚本结束会停掉本次启动的容器。
+
+> Traefik v3.1 的 Docker provider 与 Engine 29（最低 API 1.44）不兼容，路由由 builder 写
+> `aif-traefik-dynamic` 卷的 file provider YAML（停止时改名为 `.yml.off`）。
+> PowerShell 5.1 的 `Invoke-WebRequest` 在响应无 charset 时会把 `.Content` 当字节数组，
+> 本脚本统一用 `curl.exe`；`docker inspect` 的 Go 模板引号会被 PS 剥掉，改读 `{{json .Config.Labels}}`。
 
 ## check-tools.ps1
 

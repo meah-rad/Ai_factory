@@ -11,7 +11,7 @@
 |---|---|---|---|
 | Phase 1 | Day 1–5 | 基础设施与架构 | ✅ 5/5 |
 | Phase 2 | Day 6–12 | AI 核心引擎 | 🟡 5/7 |
-| Phase 3 | Day 13–19 | 软件生产流水线 | 🟡 3/7 |
+| Phase 3 | Day 13–19 | 软件生产流水线 | 🟡 4/7 |
 | Phase 4 | Day 20–25 | 团队化与产品化 | ⬜ 0/6 |
 | Phase 5 | Day 26–30 | 稳定性、安全与验收 | ⬜ 0/5 |
 
@@ -267,10 +267,21 @@ pending/building 构建（409 `BUILD_ACTIVE`），后台任务异常也强制收
 内网镜像源 `docker.nju.edu.cn` 对 `python:3.12-slim` 返回 403，固定 tag 让构建不依赖外网。
 **未做**：push 到镜像仓库（V1.1）、构建缓存卷、多架构镜像、构建并发 >1。
 
-### Day 16 — 应用部署 ⬜
+### Day 16 — 应用部署 ✅
 容器创建、启停、端口管理、访问地址、环境变量；引入 Traefik 路由。
-**M11 前置**：Traefik 打开 `accesslog`（JSON）落到 `deploy/traefik/logs/access.log` 共享卷
+**M11 前置**：Traefik 打开 `accesslog`（JSON）落到 `aif-traefik-logs` 共享卷
 —— 这一步必须在任何应用上线前完成，否则上线期的数据永久缺失（ADR-016）。
+
+**实际交付（2026-12-04）**：`m08_deploy_targets`（域名 + 9100–9199 固定端口 + env）与
+`m08_deployments`（revision 自增、日志、失败码）；8 个部署接口，异步 202 + 轮询，
+同项目并发 409；builder 新增 `/containers/run|stop|start|inspect`，固定 argv 与容器名白名单；
+真实容器 + Traefik Host 访问通过（`day16-c81cb919.apps.localhost` → 9103），stop/start 与
+`revision=2` 验证通过；前端 `/projects/[id]/deploy` 页与三语 35 key。
+**已知取舍**：本机 Traefik v3.1 的 Docker provider 与 Engine 29（最低 API 1.44）不兼容，
+升级镜像又拉不到，因此**路由改由 builder 写 file provider 动态 YAML**（`aif-traefik-dynamic` 卷，
+`.yml.off` 表示停止）；`DOCKER_API_VERSION=1.44` 保留，未来可切回 Docker provider。
+**未做**：TLS/443（按 ADR-026 由内网反向代理终结）、容器日志采集（Day 17/27）、健康探针、
+多副本与滚动更新（V1.1）。
 
 ### Day 17 — 运行管理 ⬜
 容器状态、重启、日志、异常检测、CPU/内存监控。

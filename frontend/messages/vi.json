@@ -168,7 +168,15 @@
     "BUILD_ACTIVE": "Dự án đang có bản build chạy",
     "BUILDER_UNAVAILABLE": "Dịch vụ build không khả dụng — kiểm tra container builder",
     "BUILD_FAILED": "Build thất bại — xem log build",
-    "BUILD_CRASHED": "Tiến trình build bị gián đoạn"
+    "BUILD_CRASHED": "Tiến trình build bị gián đoạn",
+    "DEPLOY_TARGET_NOT_FOUND": "Không tìm thấy mục tiêu triển khai; hãy lưu trước.",
+    "DEPLOY_TARGET_CONFLICT": "Tên miền đã được dự án khác sử dụng.",
+    "DEPLOYMENT_NOT_FOUND": "Không tìm thấy lần triển khai.",
+    "DEPLOY_IMAGE_MISSING": "Image không tồn tại hoặc thuộc dự án khác.",
+    "DEPLOY_ACTIVE": "Dự án đang có một lần triển khai chạy.",
+    "DEPLOY_UNAVAILABLE": "Dịch vụ triển khai tạm thời không khả dụng.",
+    "DEPLOY_CONTAINER_FAILED": "Container không khởi động được; xem nhật ký.",
+    "DEPLOY_CRASHED": "Tiến trình triển khai bị gián đoạn; hãy thử lại."
   },
   "projects": {
     "title": "Dự án",
@@ -258,7 +266,8 @@
     "openDevelop": "AI phát triển",
     "backToDetail": "Quay lại dự án",
     "openTests": "Kiểm thử",
-    "openBuilds": "Build image"
+    "openBuilds": "Build image",
+    "openDeploy": "Triển khai"
   },
   "workspace": {
     "title": "Không gian phát triển",
@@ -616,5 +625,42 @@
     "status_succeeded": "Thành công",
     "status_failed": "Thất bại",
     "status_cancelled": "Đã huỷ"
+  },
+  "deploy": {
+    "badge": "Ngày 16",
+    "title": "Triển khai ứng dụng",
+    "subtitle": "Đưa image đã build thành dịch vụ có thể truy cập.",
+    "loginRequired": "Đăng nhập và chọn nhóm để quản lý triển khai.",
+    "loading": "Đang tải cấu hình triển khai…",
+    "targetTitle": "Mục tiêu triển khai",
+    "targetHint": "Mỗi dự án một tên miền và cổng; triển khai lại sẽ thay container cũ.",
+    "hostLabel": "Tên miền ứng dụng",
+    "envLabel": "Biến môi trường",
+    "envHint": "Mỗi dòng một KEY=VALUE, tối đa 20 mục, khóa viết hoa.",
+    "portLabel": "Cổng máy chủ",
+    "save": "Lưu mục tiêu",
+    "update": "Cập nhật mục tiêu",
+    "saving": "Đang lưu…",
+    "saved": "Đã lưu mục tiêu triển khai.",
+    "deployTitle": "Triển khai",
+    "deployHint": "Chọn một bản build thành công; mỗi dự án chỉ một triển khai tại một thời điểm.",
+    "imageLabel": "Image",
+    "noImage": "Chưa có image để triển khai — hãy build trước.",
+    "deploy": "Triển khai",
+    "deploying": "Đang triển khai…",
+    "queued": "Đã xếp hàng triển khai; trạng thái sẽ tự cập nhật.",
+    "historyTitle": "Lịch sử triển khai",
+    "historyEmpty": "Chưa có lần triển khai nào.",
+    "logTitle": "Nhật ký triển khai",
+    "logEmpty": "(chưa có nhật ký)",
+    "open": "Mở ứng dụng",
+    "stop": "Dừng",
+    "start": "Khởi động",
+    "single": "Chạy một phiên bản; nền tảng tự cấp cổng.",
+    "status_pending": "Đang chờ",
+    "status_deploying": "Đang triển khai",
+    "status_deployed": "Đang chạy",
+    "status_failed": "Thất bại",
+    "status_stopped": "Đã dừng"
   }
 }

@@ -168,7 +168,15 @@
     "BUILD_ACTIVE": "该项目已有构建在进行中，请稍后再试",
     "BUILDER_UNAVAILABLE": "构建服务暂不可用，请检查 builder 容器",
     "BUILD_FAILED": "构建失败，请查看构建日志",
-    "BUILD_CRASHED": "构建进程异常中断"
+    "BUILD_CRASHED": "构建进程异常中断",
+    "DEPLOY_TARGET_NOT_FOUND": "部署目标不存在，请先保存部署目标。",
+    "DEPLOY_TARGET_CONFLICT": "这个域名已经被其他项目占用。",
+    "DEPLOYMENT_NOT_FOUND": "部署记录不存在。",
+    "DEPLOY_IMAGE_MISSING": "指定的镜像不存在或不属于这个项目。",
+    "DEPLOY_ACTIVE": "这个项目已有部署在进行中，请等待完成。",
+    "DEPLOY_UNAVAILABLE": "部署服务暂时不可用，请稍后重试。",
+    "DEPLOY_CONTAINER_FAILED": "容器启动失败，请查看部署日志。",
+    "DEPLOY_CRASHED": "部署进程异常中断，请重试。"
   },
   "projects": {
     "title": "项目",
@@ -258,7 +266,8 @@
     "openDevelop": "AI 开发",
     "backToDetail": "返回项目",
     "openTests": "测试中心",
-    "openBuilds": "镜像构建"
+    "openBuilds": "镜像构建",
+    "openDeploy": "部署"
   },
   "workspace": {
     "title": "开发工作区",
@@ -616,5 +625,42 @@
     "status_succeeded": "成功",
     "status_failed": "失败",
     "status_cancelled": "已取消"
+  },
+  "deploy": {
+    "badge": "Day 16",
+    "title": "应用部署",
+    "subtitle": "把构建好的镜像部署为可访问的服务。",
+    "loginRequired": "登录并选择团队后可以管理部署。",
+    "loading": "正在加载部署信息…",
+    "targetTitle": "部署目标",
+    "targetHint": "每个项目一个域名与端口，重新部署会替换旧容器。",
+    "hostLabel": "应用域名",
+    "envLabel": "环境变量",
+    "envHint": "每行一个 KEY=VALUE，最多 20 项，键必须是大写。",
+    "portLabel": "宿主端口",
+    "save": "保存目标",
+    "update": "更新目标",
+    "saving": "保存中…",
+    "saved": "部署目标已保存。",
+    "deployTitle": "部署",
+    "deployHint": "选择一次成功构建的镜像上线；同一项目同时只允许一个部署。",
+    "imageLabel": "镜像",
+    "noImage": "还没有可部署的镜像，请先完成一次构建。",
+    "deploy": "部署",
+    "deploying": "部署中…",
+    "queued": "部署已排队，状态会自动刷新。",
+    "historyTitle": "部署记录",
+    "historyEmpty": "还没有部署记录。",
+    "logTitle": "部署日志",
+    "logEmpty": "（暂无日志）",
+    "open": "打开应用",
+    "stop": "停止",
+    "start": "启动",
+    "single": "单实例运行，端口由平台自动分配。",
+    "status_pending": "排队中",
+    "status_deploying": "部署中",
+    "status_deployed": "运行中",
+    "status_failed": "失败",
+    "status_stopped": "已停止"
   }
 }

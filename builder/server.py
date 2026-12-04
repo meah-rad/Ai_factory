@@ -28,6 +28,47 @@ ENV_KEY_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
 DEPLOY_NETWORK = os.environ.get("DEPLOY_NETWORK", "aif-edge")
 DEPLOY_PORT_START = int(os.environ.get("DEPLOY_PORT_START", "9100"))
 DEPLOY_PORT_END = int(os.environ.get("DEPLOY_PORT_END", "9199"))
+# Traefik 3.1 的 Docker provider 只讲 Docker API 1.24，而本机 Engine 29 最低 1.44，
+# 因此路由走 file provider：builder 启动/停止容器时同步写动态配置。
+TRAEFIK_DYNAMIC_DIR = os.environ.get("TRAEFIK_DYNAMIC_DIR", "")
+HOST_IN_RULE = re.compile(r"Host\(`([a-z0-9.-]+)`\)")
+
+
+def _traefik_config_path(name: str) -> Path:
+    return Path(TRAEFIK_DYNAMIC_DIR) / f"{name}.yml"
+
+
+def _traefik_route(name: str, host: str) -> None:
+    """为容器写一条 file provider 路由（幂等）。"""
+    if not TRAEFIK_DYNAMIC_DIR or not HOST_IN_RULE.fullmatch(f"Host(`{host}`)"):
+        return
+    text = (
+        "http:\n"
+        "  routers:\n"
+        f"    {name}:\n"
+        f"      rule: Host(`{host}`)\n"
+        "      entryPoints: [web]\n"
+        f"      service: {name}\n"
+        "  services:\n"
+        f"    {name}:\n"
+        "      loadBalancer:\n"
+        "        servers:\n"
+        f"          - url: http://{name}:8080\n"
+    )
+    Path(TRAEFIK_DYNAMIC_DIR).mkdir(parents=True, exist_ok=True)
+    _traefik_config_path(name).write_text(text, encoding="utf-8")
+
+
+def _traefik_toggle(name: str, enabled: bool) -> None:
+    if not TRAEFIK_DYNAMIC_DIR:
+        return
+    path = _traefik_config_path(name)
+    parked = path.with_suffix(".yml.off")
+    if enabled and parked.exists():
+        parked.replace(path)
+    elif not enabled and path.exists():
+        path.replace(parked)
+
 
 _build_lock = threading.Lock()
 
@@ -117,7 +158,21 @@ def _containers_run(payload: dict) -> tuple[int, dict]:
     ]
     code, log = _docker(argv, timeout=120)
     if code != 0:
+        _traefik_toggle(name, False)
         return _error(f"docker run 失败（退出码 {code}）", status=422, log=log)
+
+    host = ""
+    for key, value in labels.items():
+        if key.endswith(".rule"):
+            match = HOST_IN_RULE.search(value)
+            if match:
+                host = match.group(1)
+                break
+    if host:
+        try:
+            _traefik_route(name, host)
+        except OSError as exc:
+            log = (log + f"\n[traefik] 写路由失败：{exc}").strip()
     return 200, {"ok": True, "container": name, "log": log, "port": port}
 
 
@@ -128,6 +183,7 @@ def _container_op(payload: dict, action: str) -> tuple[int, dict]:
     code, log = _docker(["docker", action, name], timeout=120)
     if code != 0:
         return _error(f"docker {action} 失败（退出码 {code}）", status=422, log=log)
+    _traefik_toggle(name, action == "start")
     return 200, {"ok": True, "container": name, "log": log}
 
 

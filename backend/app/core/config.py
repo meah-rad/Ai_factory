@@ -71,6 +71,14 @@ class Settings(BaseSettings):
     builder_request_timeout_seconds: float = Field(default=960.0, ge=60.0, le=1800.0)
     build_timeout_seconds: int = Field(default=900, ge=60, le=1800)
 
+    # ---------------------------- 部署（Day 16 / ADR-032）----------------------
+    # 应用统一挂在 aif-edge，由 Traefik 按 Host 路由；端口段与域名都可配置。
+    deploy_base_domain: str = "apps.localhost"
+    deploy_port_start: int = Field(default=9100, ge=1, le=65535)
+    deploy_port_end: int = Field(default=9199, ge=1, le=65535)
+    deploy_network: str = "aif-edge"
+    deploy_request_timeout_seconds: float = Field(default=180.0, ge=10.0, le=600.0)
+
     # 文件接口上限：防止模型「读整个 node_modules」或「写入 100MB 文件」拖垮节点
     workspace_max_read_bytes: int = Field(default=1_000_000, ge=1_024)
     workspace_max_write_bytes: int = Field(default=2_000_000, ge=1_024)
