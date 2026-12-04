@@ -282,7 +282,19 @@
     "committed": "Đã cam kết {sha} ({count} tệp)",
     "commits": "Lịch sử cam kết",
     "noCommits": "Chưa có cam kết",
-    "branch": "Nhánh"
+    "branch": "Nhánh",
+    "edit": "Sửa",
+    "saved": "Đã lưu vào workspace.",
+    "save": "Lưu",
+    "saving": "Đang lưu…",
+    "cancel": "Hủy",
+    "viewDiff": "Xem diff",
+    "diff": "Diff",
+    "diffEmpty": "Không có thay đổi chưa commit",
+    "diffTruncated": "Diff quá dài, đã cắt bớt.",
+    "newFilePlaceholder": "Đường dẫn tệp mới, ví dụ src/main.py",
+    "create": "Tạo",
+    "created": "Đã tạo tệp."
   },
   "models": {
     "badge": "Ngày 6 · Kết nối mô hình",

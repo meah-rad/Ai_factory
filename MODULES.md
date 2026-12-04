@@ -383,10 +383,19 @@ async def read_file(session, principal, project_id, path) -> FileOut            
 async def write_file(session, principal, project_id, path, content, commit_message=None)
 async def delete_file(session, principal, project_id, path) -> None
 async def git_status(session, principal, project_id) -> GitStatusOut
+async def git_diff(session, principal, project_id, path="") -> GitDiffOut          # Day 13：未提交 diff，未跟踪合成
 async def git_log(session, principal, project_id, limit=20) -> GitLogOut
 async def commit(session, principal, project_id, message) -> CommitOut           # 无变更 → 422
 async def exec_command(session, principal, project_id, argv, timeout_seconds=30, env=None) -> ExecOut
 ```
+
+**Day 13 新增：Git diff 查询**（`GET /projects/{id}/workspace/git/diff?path=`）
+
+- 实时计算 `git diff --no-color HEAD`（不落表），上限 200,000 字符，超出标记 `truncated`；
+- `path` 为空 = 整个工作区；否则只算该文件/目录，越界仍 400 `WORKSPACE_PATH_ESCAPE`；
+- 未跟踪文件在 `git diff` 中为空：接口补合成 diff（`new file mode` + 全部 `+` 行），
+  全量模式最多补 50 个未跟踪文件；
+- 前端工作区页面据此提供「编辑 / 保存 / 查看 diff / 新建文件」，保存复用 `PUT /workspace/file`。
 
 **Day 11 新增：Agent 工具**（`backend/app/modules/m06_workspace/service/workspace_tools.py`）
 

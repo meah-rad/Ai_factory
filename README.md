@@ -1,4 +1,4 @@
-﻿# AI Software Factory V1.0
+# AI Software Factory V1.0
 
 把自然语言需求变成**可运行、可部署、可迭代**的软件：需求 → PRD → 任务 DAG → 多 Agent 开发 →
 自动测试与修复 → Docker 镜像 → 发布为独立应用 → 看日志、改需求、继续迭代。
@@ -17,7 +17,7 @@
 |---|---|---|---|
 | Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | ✅ 已完成 |
 | Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具/开发链路） | ✅ 已完成（Day 12 ✅） |
-| Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | ⬜ 未开始 |
+| Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | 🟡 进行中（Day 13 ✅） |
 | Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ⬜ 未开始 |
 | Phase 5 | Day 26–30 | 稳定性、安全与正式验收 | ⬜ 未开始 |
 
@@ -63,11 +63,11 @@ docker compose ps
 curl -s http://localhost:8000/health | jq
 # {"status":"ok","checks":{"database":"ok","redis":"ok"},"version":"0.1.0"}
 
-# 一键自检（16 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 任务编排（DAG） / Skill 中心 / 工具调用 / 开发流水线）
+# 一键自检（17 步：配置 / 五容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 任务编排（DAG） / Skill 中心 / 工具调用 / 开发流水线 / 工作区可视化）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 ```
 
-### 已经可用的接口（Day 12）
+### 已经可用的接口（Day 13）
 
 ```bash
 # 注册（首次启动没有任何账号，先注册一个 owner）
@@ -295,6 +295,19 @@ curl -s http://localhost:8000/api/v1/dev-runs/<run_id> \
 失败会把输出交回 Coder 修，最多 `max_fix_rounds` 轮。前端页面在
 `/projects/<project_id>/develop`，项目详情页有入口。详见 [ADR-028](docs/architecture/ADR-028-dev-pipeline.md)。
 
+### 查看与编辑工作区（Day 13）
+
+```bash
+# 未提交变更的 diff（path 省略 = 整个工作区；未跟踪文件会合成 new file diff）
+curl -s "http://localhost:8000/api/v1/projects/<project_id>/workspace/git/diff?path=app.py" \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+```
+
+前端在 `/projects/<project_id>/workspace`：文件树、预览、编辑保存、新建文件、按行着色的 diff、
+Git 状态与提交。保存仍走 `PUT /workspace/file`，路径防护与归档只读完全复用。
+详见 [ADR-029](docs/architecture/ADR-029-workspace-visualization.md)。
+
+### 使用 Skill（Day 10）
 
 - 版本不可变：改内容必须发新版本，`GET /skills/{id}/versions/{n}` 永远返回当时那份原文。
 - 执行时把 enabled 的 Skill 正文注入 system prompt（预算 16000 字符）；缺失 409 `SKILL_UNAVAILABLE`，
@@ -395,6 +408,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-skills.ps1
 
 # 单独跑工具调用自检（真实写文件 + git status，含一次模型调用）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-tools.ps1
+
+# 单独跑工作区可视化自检（编辑读回 / diff / 提交后干净 / 团队隔离）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day13.ps1
 
 # 单独跑项目管理 / 工作区与沙箱自检
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-project.ps1

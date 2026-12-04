@@ -50,6 +50,27 @@ export interface GitLog {
   entries: GitCommit[];
 }
 
+export interface GitDiff {
+  path: string;
+  diff: string;
+  truncated: boolean;
+}
+
+export interface CommitResult {
+  sha: string;
+  message: string;
+  files_changed: number;
+}
+
+export function joinPath(base: string, name: string): string {
+  return base ? `${base}/${name}` : name;
+}
+
+export function parentPath(path: string): string {
+  const index = path.lastIndexOf("/");
+  return index < 0 ? "" : path.slice(0, index);
+}
+
 export function formatBytes(size: number | null | undefined): string {
   if (size === null || size === undefined) return "—";
   if (size < 1024) return `${size} B`;

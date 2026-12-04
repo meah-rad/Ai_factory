@@ -1,4 +1,4 @@
-﻿# 脚本（Windows PowerShell 5.1）
+# 脚本（Windows PowerShell 5.1）
 
 > 本机只有 Windows PowerShell 5.1（没有 `pwsh` 7），所以入口统一写 `powershell`。
 > 脚本文件必须是 **UTF-8 with BOM**：无 BOM 时 5.1 会按 GBK 解析中文注释并报出
@@ -43,6 +43,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 14. **Skill 中心**（`check-skills.ps1`，真实调用一次模型）
 15. **工具调用**（`check-tools.ps1`，真实写文件 + `git status`）
 16. **开发流水线**（`check-day12.ps1`，真实跑 CRUD 需求到测试通过）
+17. **工作区可视化**（`check-day13.ps1`，编辑读回 / diff / 提交后干净 / 团队隔离）
 
 ## sync-locales.ps1
 
@@ -152,8 +153,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-tools.ps1
 `run.status=ok`、`tool_calls >= 2` 且全部 `ok`、文件内容可从工作区接口读回、
 `m03_agent_tool_calls` 有对应行；跨团队读该 Agent → 404 `AGENT_NOT_FOUND`。
 
-## check-day12.ps1
+> Architect/Coder 是推理模型：预算给太大（如 14000）会被网关 504，给太小会被推理占满而正文为零
+> （`MODEL_PROVIDER_ERROR`，`upstream_code=length`）。实测可用区间是 3000–8000，见脚本里的注释。
 
+## check-day13.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day13.ps1
+```
+
+只断言接口语义，约 10 秒。断言：写 `src/app.py` v1 并提交 → 目录树含 `src` 与
+`src/app.py`；覆盖写 v2 后读回一致；`git/status` 的条目状态为 ` M`；已提交文件的 diff
+同时含 `-'v1'` 与 `+'v2'` 行和 `@@`；未跟踪的 `README.md` diff 有 `new file mode` 与
+`+# demo`；全量 diff 同时包含两个文件；提交后 `dirty=false`、单文件 diff 为空、`git log`
+至少 3 条且首条不是旧提交；`path=../etc/passwd` → 400 `WORKSPACE_PATH_ESCAPE`；
+另一团队读 diff → 404 `PROJECT_NOT_FOUND`；member 可读 diff → 200。
+
+## check-day12.ps1
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day12.ps1
 ```

@@ -77,6 +77,7 @@
 | ADR-26 | 内网部署与身份演进 | **内网单机 + 反向代理终结 TLS；内网域名 + 自签证书（mkcert 本地 CA），80 只跳转、不启用 HSTS；先保留邮箱自注册，飞书按 `m01_user_identities(provider, external_id)` 映射表增量接入，不改 JWT 与用户主键** | 内网没有公网域名，HTTP 下 `crypto.subtle`/`Secure` Cookie 都不可用；把 open_id 塞进用户表会让「一人多身份」无法表达、换企业即污染；见 `docs/architecture/ADR-026-intranet-deployment-and-identity.md` |
 | ADR-27 | Agent 工具调用 | **协议与注册表放 `core/tool_runtime.py`，实现由 M06 注册、`app.main` 装配；工具只在项目工作区执行（路径校验 + 沙箱白名单）；`max_steps` 硬约束工具循环；每次调用写 `m03_agent_tool_calls` 并随 run 返回；可预期失败回给模型自纠，不判整次运行失败** | M03 不能依赖 M06（import-linter 已钉死），但工具必然横跨两者；模型循环是最容易烧钱的故障模式，必须硬失败；只存 `run.output` 无法按 run/团队索引审计；见 `docs/architecture/ADR-027-agent-tool-calling.md` |
 | ADR-28 | 开发流水线 | **固定 `planner → architect → coder → tester` 四角色；测试由平台在沙箱里跑 `python -m unittest discover -v`，以退出码判定；失败带输出回 Coder，最多 `max_fix_rounds` 轮；同项目同时只允许一个运行；四阶段各自写 `m03_dev_steps` 并累计 tokens** | 让 Tester Agent 自证「测试通过」不可复核；不改造通用 DAG 是因为回边（失败重试）会破坏其无环模型；并发改同一工作区会产生互相覆盖的幽灵改动；见 `docs/architecture/ADR-028-dev-pipeline.md` |
+| ADR-29 | 工作区可视化 | **diff 实时计算不落表；`GET /git/diff` 含未跟踪文件的合成 diff；编辑复用 `PUT /workspace/file`；不做自动保存与语法高亮** | 未提交变更随时变化，缓存只会带来失效问题；`git diff` 对未跟踪文件为空，是最容易误判的点；自动保存会让每次按键都起沙箱进程；见 `docs/architecture/ADR-029-workspace-visualization.md` |
 
 > ADR-15 与 ADR-16 是 Day 1 结束时由需求方追加的范围，两条都改变了「V1.0 不做」清单，
 > 因此以独立 ADR 文件记录背景、选项与代价，而不是直接改结论。

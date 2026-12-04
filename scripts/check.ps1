@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 <#
-    一键自检：验证 Day 1–12 验收标准
+    一键自检：验证 Day 1–13 验收标准
       1) docker compose 配置语法
       2) 五个服务容器全部 running（且 healthy）
       3) 文档一致性（ADR 文件存在、MODULES 含 M11、无陈旧 M01–M10 引用）
@@ -16,6 +16,9 @@
      12) Agent 框架（模板/版本不可变/结构化执行/启停/团队隔离）
      13) 任务编排（DAG）（四角色协作/状态流转/有限重试/取消/团队隔离）
      14) Skill 中心（SKILL.md 解析/不可变版本/启停/绑定 Agent/注入执行/团队隔离）
+     15) 工具调用（7 个工具/白名单/步数预算/审计/项目隔离/真实改文件）
+     16) 开发流水线（四角色/平台测试/自动修复/阶段留痕/并发互斥/团队隔离）
+     17) 工作区可视化（目录树/编辑保存/Git diff/状态/提交后干净/路径防越界）
 
     用法： powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
            （本机只有 Windows PowerShell 5.1，没有 pwsh 7）
@@ -187,6 +190,11 @@ try {
     Test-Step '开发流水线' {
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day12.ps1')
         if ($LASTEXITCODE -ne 0) { throw "check-day12.ps1 退出码 $LASTEXITCODE" }
+    }
+
+    Test-Step '工作区可视化' {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day13.ps1')
+        if ($LASTEXITCODE -ne 0) { throw "check-day13.ps1 退出码 $LASTEXITCODE" }
     }
 
 }finally {

@@ -282,7 +282,19 @@
     "committed": "Committed {sha} ({count} files)",
     "commits": "Commit history",
     "noCommits": "No commits yet",
-    "branch": "Branch"
+    "branch": "Branch",
+    "edit": "Edit",
+    "saved": "Saved to the workspace.",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "viewDiff": "View diff",
+    "diff": "Diff",
+    "diffEmpty": "No uncommitted changes",
+    "diffTruncated": "Diff is too long and was truncated.",
+    "newFilePlaceholder": "New file path, e.g. src/main.py",
+    "create": "Create",
+    "created": "File created."
   },
   "models": {
     "badge": "Day 6 · Model access",

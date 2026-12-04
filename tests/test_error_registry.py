@@ -34,14 +34,16 @@ DOC = ROOT / "API_CONVENTIONS.md"
 _DOC_ROW = re.compile(r"^\|\s*([^|]+?)\s*\|\s*`([A-Z][A-Z0-9_]+)`\s*\|\s*(\d{3})\s*\|", re.M)
 _CODE_LITERAL = re.compile(r'\bcode\s*=\s*"([A-Z][A-Z0-9_]+)"')
 
-# graph_runner 把这些码写进 m03_task_nodes.error_code，属于「执行级」错误，
-# 不进 HTTP 错误码表（§8 只登记 API 响应里的 code）。
+# graph_runner 把这些码写进 m03_task_nodes.error_code、dev_runner 写进
+# m03_dev_runs.error_code，属于「执行级」错误，不进 HTTP 错误码表
+# （§8 只登记 API 响应里的 code）。
 _RUN_LEVEL_CODES = {
     "GRAPH_CRASHED",
     "GRAPH_BLOCKED",
     "GRAPH_NODE_FAILED",
     "STEP_TIMEOUT",
     "STEP_CRASHED",
+    "DEV_RUN_CRASHED",
 }
 
 

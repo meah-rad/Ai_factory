@@ -282,7 +282,19 @@
     "committed": "已提交 {sha}（{count} 个文件）",
     "commits": "提交历史",
     "noCommits": "还没有提交",
-    "branch": "分支"
+    "branch": "分支",
+    "edit": "编辑",
+    "saved": "已保存到工作区。",
+    "save": "保存",
+    "saving": "保存中…",
+    "cancel": "取消",
+    "viewDiff": "查看 diff",
+    "diff": "Diff",
+    "diffEmpty": "没有未提交的变更",
+    "diffTruncated": "Diff 过长，已截断显示。",
+    "newFilePlaceholder": "新文件路径，例如 src/main.py",
+    "create": "新建",
+    "created": "文件已创建。"
   },
   "models": {
     "badge": "Day 6 · 模型接入",

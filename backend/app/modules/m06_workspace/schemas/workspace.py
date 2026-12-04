@@ -55,6 +55,13 @@ class GitStatusOut(BaseModel):
     entries: list[GitStatusEntry]
 
 
+class GitDiffOut(BaseModel):
+    # 空字符串表示该文件没有未提交的变更（已提交/未跟踪文件由 service 兜底）。
+    path: str
+    diff: str
+    truncated: bool = False
+
+
 class GitCommitEntry(BaseModel):
     sha: str
     subject: str

@@ -23,6 +23,7 @@ from ..schemas.workspace import (
     ExecOut,
     FileOut,
     FileWriteIn,
+    GitDiffOut,
     GitLogOut,
     GitStatusOut,
     TreeOut,
@@ -105,6 +106,17 @@ async def git_status(
     project_id: ProjectId, session: SessionDep, principal: PrincipalDep
 ) -> GitStatusOut:
     return await workspace_service.git_status(session, principal, project_id)
+
+
+@router.get("/git/diff", response_model=GitDiffOut)
+async def git_diff(
+    project_id: ProjectId,
+    session: SessionDep,
+    principal: PrincipalDep,
+    path: Annotated[str, Query(max_length=512)] = "",
+) -> GitDiffOut:
+    """未提交变更的 unified diff；不传 path 返回整个工作区。"""
+    return await workspace_service.git_diff(session, principal, project_id, path=path)
 
 
 @router.get("/git/log", response_model=GitLogOut)

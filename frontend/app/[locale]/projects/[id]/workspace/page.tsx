@@ -11,8 +11,10 @@ import { readSession } from "@/lib/session";
 import { formatDateTime } from "@/lib/projects";
 import {
   formatBytes,
+  type CommitResult,
   type FileContent,
   type GitCommit,
+  type GitDiff,
   type GitStatus,
   type Tree,
   type WorkspaceInfo,
@@ -41,6 +43,10 @@ export default function WorkspacePage() {
   const [tree, setTree] = useState<Tree | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [file, setFile] = useState<FileContent | null>(null);
+  const [draft, setDraft] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [diff, setDiff] = useState<GitDiff | null>(null);
+  const [newPath, setNewPath] = useState("");
   const [gitStatus, setGitStatus] = useState<GitStatus | null>(null);
   const [commits, setCommits] = useState<GitCommit[]>([]);
   const [message, setMessage] = useState("");
@@ -125,6 +131,8 @@ export default function WorkspacePage() {
 
   const openFile = async (path: string) => {
     setError("");
+    setEditing(false);
+    setDiff(null);
     try {
       const data = await apiRequest<FileContent>(
         `/projects/${projectId}/workspace/file?path=${encodeURIComponent(path)}`,
@@ -132,10 +140,88 @@ export default function WorkspacePage() {
         { auth: true },
       );
       setFile(data);
+      setDraft(data.content);
       setNotice("");
     } catch (err) {
       setFile(null);
       setError(describe(err));
+    }
+  };
+
+  const saveFile = async () => {
+    if (!file || busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const updated = await apiRequest<FileContent>(
+        `/projects/${projectId}/workspace/file`,
+        {
+          method: "PUT",
+          body: JSON.stringify({ path: file.path, content: draft }),
+        },
+        { auth: true },
+      );
+      setFile(updated);
+      setEditing(false);
+      setNotice(t("saved"));
+      await Promise.all([loadTree(), loadGit()]);
+    } catch (err) {
+      setError(describe(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const viewDiff = async () => {
+    if (!file) return;
+    setError("");
+    try {
+      const data = await apiRequest<GitDiff>(
+        `/projects/${projectId}/workspace/git/diff?path=${encodeURIComponent(file.path)}`,
+        {},
+        { auth: true },
+      );
+      setDiff(data);
+    } catch (err) {
+      setError(describe(err));
+    }
+  };
+
+  const viewWorkspaceDiff = async () => {
+    setError("");
+    try {
+      const data = await apiRequest<GitDiff>(
+        `/projects/${projectId}/workspace/git/diff`,
+        {},
+        { auth: true },
+      );
+      setDiff(data);
+    } catch (err) {
+      setError(describe(err));
+    }
+  };
+
+  const createFile = async (event: FormEvent) => {
+    event.preventDefault();
+    const path = newPath.trim().replace(/^\/+/, "");
+    if (!path || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await apiRequest<FileContent>(
+        `/projects/${projectId}/workspace/file`,
+        { method: "PUT", body: JSON.stringify({ path, content: "" }) },
+        { auth: true },
+      );
+      setNewPath("");
+      setNotice(t("created"));
+      await Promise.all([loadTree(), loadGit()]);
+      await openFile(path);
+    } catch (err) {
+      setError(describe(err));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -146,7 +232,7 @@ export default function WorkspacePage() {
     setError("");
     setNotice("");
     try {
-      const result = await apiRequest<{ sha: string; files_changed: number }>(
+      const result = await apiRequest<CommitResult>(
         `/projects/${projectId}/workspace/git/commit`,
         { method: "POST", body: JSON.stringify({ message: message.trim() }) },
         { auth: true },
@@ -260,6 +346,22 @@ export default function WorkspacePage() {
                 <span className="rounded px-1.5 py-0.5">/</span>
                 <span className="ml-auto">{count}</span>
               </div>
+              <form onSubmit={createFile} className="flex gap-1.5 border-b border-line px-3 py-2">
+                <input
+                  value={newPath}
+                  onChange={(event) => setNewPath(event.target.value)}
+                  placeholder={t("newFilePlaceholder")}
+                  maxLength={512}
+                  className="min-w-0 flex-1 rounded border border-line bg-transparent px-2 py-1 text-xs outline-none focus:border-primary"
+                />
+                <button
+                  type="submit"
+                  disabled={busy || !newPath.trim()}
+                  className="rounded border border-line px-2 py-1 text-xs text-muted hover:border-primary/50 hover:text-fg disabled:opacity-40"
+                >
+                  {t("create")}
+                </button>
+              </form>
               <ul className="max-h-[420px] overflow-auto py-1 text-sm">
                 {(tree?.entries ?? []).map((entry) => {
                   const depth = entry.path.split("/").length - 1;
@@ -310,32 +412,124 @@ export default function WorkspacePage() {
 
             <div className="space-y-6">
               <section className="rounded-xl border border-line bg-panel">
-                <header className="flex items-center justify-between border-b border-line px-4 py-3 text-sm font-medium">
-                  <span>{file ? file.path : t("preview")}</span>
+                <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 text-sm font-medium">
+                  <span className="truncate">{file ? file.path : t("preview")}</span>
                   {file ? (
-                    <span className="text-[11px] font-normal text-muted">
-                      {formatBytes(file.size)}
+                    <span className="flex items-center gap-2 text-[11px] font-normal text-muted">
+                      <span>{formatBytes(file.size)}</span>
+                      {editing ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void saveFile()}
+                            disabled={busy}
+                            className="rounded border border-primary/50 bg-primary/15 px-2 py-1 text-primary disabled:opacity-40"
+                          >
+                            {busy ? t("saving") : t("save")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditing(false);
+                              setDraft(file.content);
+                            }}
+                            disabled={busy}
+                            className="rounded border border-line px-2 py-1 hover:text-fg disabled:opacity-40"
+                          >
+                            {t("cancel")}
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setEditing(true)}
+                            className="rounded border border-line px-2 py-1 hover:text-fg"
+                          >
+                            {t("edit")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void viewDiff()}
+                            className="rounded border border-line px-2 py-1 hover:text-fg"
+                          >
+                            {t("viewDiff")}
+                          </button>
+                        </>
+                      )}
                     </span>
                   ) : null}
                 </header>
                 {file ? (
-                  <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-words px-4 py-3 text-xs leading-relaxed text-fg/90">
-                    {file.content}
-                  </pre>
+                  editing ? (
+                    <textarea
+                      value={draft}
+                      onChange={(event) => setDraft(event.target.value)}
+                      spellCheck={false}
+                      className="h-[420px] w-full resize-y bg-transparent px-4 py-3 font-mono text-xs leading-relaxed outline-none"
+                    />
+                  ) : (
+                    <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-words px-4 py-3 text-xs leading-relaxed text-fg/90">
+                      {file.content}
+                    </pre>
+                  )
                 ) : (
                   <p className="px-4 py-8 text-center text-xs text-muted">{t("noFileSelected")}</p>
                 )}
               </section>
 
+              {diff ? (
+                <section className="rounded-xl border border-line bg-panel">
+                  <header className="flex items-center justify-between border-b border-line px-4 py-3 text-sm font-medium">
+                    <span className="truncate">
+                      {t("diff")} · {diff.path || "/"}
+                    </span>
+                    <span className="text-[11px] font-normal text-muted">
+                      {diff.diff.trim() ? null : t("diffEmpty")}
+                    </span>
+                  </header>
+                  <pre className="max-h-[360px] overflow-auto px-4 py-3 font-mono text-xs leading-relaxed">
+                    {diff.diff.split("\n").map((line, index) => (
+                      <div
+                        key={index}
+                        className={
+                          line.startsWith("+") && !line.startsWith("+++")
+                            ? "text-emerald-300"
+                            : line.startsWith("-") && !line.startsWith("---")
+                              ? "text-rose-300"
+                              : line.startsWith("@@")
+                                ? "text-cyan-300"
+                                : "text-fg/80"
+                        }
+                      >
+                        {line || " "}
+                      </div>
+                    ))}
+                  </pre>
+                  {diff.truncated ? (
+                    <p className="border-t border-line px-4 py-2 text-[11px] text-muted">
+                      {t("diffTruncated")}
+                    </p>
+                  ) : null}
+                </section>
+              ) : null}
+
               <section className="rounded-xl border border-line bg-panel">
                 <header className="flex items-center justify-between border-b border-line px-4 py-3 text-sm font-medium">
                   <span>{t("gitStatus")}</span>
-                  <span
-                    className={`text-[11px] font-normal ${
-                      gitStatus?.dirty ? "text-amber-300" : "text-emerald-300"
-                    }`}
-                  >
-                    {gitStatus?.dirty ? t("dirty") : t("clean")}
+                  <span className="flex items-center gap-2 text-[11px] font-normal">
+                    <button
+                      type="button"
+                      onClick={() => void viewWorkspaceDiff()}
+                      className="rounded border border-line px-2 py-0.5 text-muted hover:text-fg"
+                    >
+                      {t("viewDiff")}
+                    </button>
+                    <span
+                      className={gitStatus?.dirty ? "text-amber-300" : "text-emerald-300"}
+                    >
+                      {gitStatus?.dirty ? t("dirty") : t("clean")}
+                    </span>
                   </span>
                 </header>
                 <ul className="max-h-40 overflow-auto px-4 py-2 text-xs">

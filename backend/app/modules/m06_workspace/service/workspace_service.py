@@ -41,6 +41,7 @@ from ..schemas.workspace import (
     ExecOut,
     FileOut,
     GitCommitEntry,
+    GitDiffOut,
     GitLogOut,
     GitStatusEntry,
     GitStatusOut,
@@ -411,6 +412,68 @@ async def git_status(
             continue
         entries.append(GitStatusEntry(status=line[:2], path=line[3:].strip()))
     return GitStatusOut(branch=branch, dirty=bool(entries), entries=entries)
+
+
+MAX_DIFF_CHARS = 200_000
+
+
+async def git_diff(
+    session: AsyncSession,
+    principal: Principal,
+    project_id: uuid.UUID,
+    *,
+    path: str = "",
+) -> GitDiffOut:
+    """返回未提交变更的 unified diff（相对 HEAD，含暂存与未暂存）。
+
+    未跟踪文件在 `git diff` 里是空的 —— 这里补一份「新增文件」的合成 diff，
+    让界面上的「查看 diff」对新文件也有意义。空 path 表示整个工作区。
+    """
+    require_permission(principal, "project:read")
+    project = await _load_project(session, principal, project_id)
+    team_slug = await _team_slug(session, project)
+    root = workspace_root_dir(team_slug, project.slug)
+    if not await _is_initialized(root):
+        raise WorkspaceFileNotFound("工作区尚未初始化")
+
+    relative = normalize_relative(path)
+    args = ["diff", "--no-color", "HEAD"]
+    if relative:
+        args += ["--", relative]
+    result = await _git(root, args)
+    text = result.stdout
+
+    async def _untracked_diff(rel_path: str) -> str:
+        target = resolve_in_workspace(root, rel_path)
+        if not target.is_file():
+            return ""
+        raw = target.read_bytes()
+        _assert_text(raw)
+        body = raw.decode("utf-8", errors="replace")
+        lines = body.splitlines()
+        return (
+            f"diff --git a/{rel_path} b/{rel_path}\n"
+            "new file mode 100644\n"
+            "--- /dev/null\n"
+            f"+++ b/{rel_path}\n"
+            f"@@ -0,0 +1,{max(1, len(lines))} @@\n"
+            + "".join(f"+{line}\n" for line in lines)
+        )
+
+    if not text.strip() and relative:
+        status = await _git(root, ["status", "--porcelain=v1", "--", relative])
+        if status.stdout.lstrip().startswith("??"):
+            text = await _untracked_diff(relative)
+    elif not relative:
+        # 全量 diff 也要覆盖未跟踪文件（git diff 不含它们）。
+        status = await _git(root, ["status", "--porcelain=v1"])
+        for line in status.stdout.splitlines()[:50]:
+            if not line.startswith("?? "):
+                continue
+            text += await _untracked_diff(line[3:].strip())
+
+    truncated = len(text) > MAX_DIFF_CHARS
+    return GitDiffOut(path=relative, diff=text[:MAX_DIFF_CHARS], truncated=truncated)
 
 
 async def git_log(

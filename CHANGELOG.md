@@ -310,6 +310,32 @@
 - 编辑 `.ps1` 时用 PowerShell `Get-Content`（默认按 GBK 解码）读写会破坏中文与换行；
   已改用 .NET UTF-8 读写并重新补齐 BOM。
 
+### Added — Day 13（工作区可视化，2026-12-04）
+
+- **Git diff 接口**：`GET /projects/{id}/workspace/git/diff?path=`，返回未提交变更的
+  unified diff（`{path, diff, truncated}`，上限 200,000 字符）；`path` 为空表示整个工作区。
+  未跟踪文件在 `git diff` 里是空的，接口会合成 `new file mode` + 所有 `+` 行，单文件与
+  全量两种模式都覆盖。
+- **工作区页面可编辑**：文件预览在只读态提供「编辑 / 查看 diff」，编辑态是等宽 `textarea`
+  与「保存 / 取消」；保存走既有 `PUT /workspace/file`（路径归一、符号链接防逃逸、归档只读
+  全部复用），成功后刷新目录树与 Git 状态。
+- **新文件**：目录树下方输入相对路径直接新建，创建后进入编辑态；新建空文件也会显示
+  「new file」合成 diff。
+- **Diff 展示**：按行着色（`+` 绿、`-` 红、`@@` 青），`diffEmpty` 与 `diffTruncated`
+  明确提示空 diff / 被截断；Git 状态区头部增加「查看 diff」。
+- **自检**：`scripts/check-day13.ps1`——树/编辑读回/status ` M`/已提交文件 diff 含 `-v1`
+  与 `+v2`/未跟踪文件 diff/全量 diff/提交后干净且 log 递增/`../etc/passwd` 400/
+  跨团队 404/member 可读；`check.ps1` 扩到 17 步。
+- 文档：`docs/architecture/ADR-029-workspace-visualization.md`；`API_CONVENTIONS.md`
+  §9 工作区表增 `GET /git/diff`；`MODULES.md` M06 补接口说明；README 与 scripts/README 同步。
+
+### Fixed — Day 13（2026-12-04）
+
+- `git_diff` 在整库模式下把 `"."` 传给沙箱，被路径校验拒绝成 400
+  `WORKSPACE_PATH_ESCAPE`：改为不传 pathspec（`git diff --no-color HEAD`）。
+- `git_log` 的签名行与 `require_permission` 被编辑工具拼到同一行，导致
+  `IndentationError` 与后端重启循环；已修复并重建镜像。
+
 ### Added — Day 11（工具调用，2026-12-04）
 
 - **工具注册表（`core/tool_runtime.py`）**：`ToolContext` / `ToolOutcome` / `ToolSpec`（OpenAI

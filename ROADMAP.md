@@ -11,7 +11,7 @@
 |---|---|---|---|
 | Phase 1 | Day 1–5 | 基础设施与架构 | ✅ 5/5 |
 | Phase 2 | Day 6–12 | AI 核心引擎 | 🟡 5/7 |
-| Phase 3 | Day 13–19 | 软件生产流水线 | ⬜ 0/7 |
+| Phase 3 | Day 13–19 | 软件生产流水线 | 🟡 1/7 |
 | Phase 4 | Day 20–25 | 团队化与产品化 | ⬜ 0/6 |
 | Phase 5 | Day 26–30 | 稳定性、安全与验收 | ⬜ 0/5 |
 
@@ -225,8 +225,20 @@ tester 54.0s。16 步全量自检通过（契约仍 15 kept / 0 broken、三语 
 
 ## Phase 3：软件生产流水线（Day 13–19）
 
-### Day 13 — 开发工作区可视化 ⬜
+### Day 13 — 开发工作区可视化 ✅
 文件树 / 查看 / 编辑 / diff / Git 状态（Agent 执行过程的实时视图统一放在 Day 24，避免两处各做一半）。
+
+- [x] `GET /projects/{id}/workspace/git/diff?path=`：unified diff，≤200,000 字符，
+  `path` 为空 = 整个工作区；**未跟踪文件合成 `new file` diff**（单文件与全量都覆盖）
+- [x] 工作区页面：只读态「编辑 / 查看 diff」，编辑态等宽 `textarea` +「保存 / 取消」，
+  保存复用 `PUT /workspace/file`（路径归一、符号链接防逃逸、归档只读）
+- [x] 新建文件（相对路径，创建后进入编辑态）、diff 按行着色、空/截断提示
+- [x] 自检 `check-day13.ps1`：树/编辑读回/status ` M`/`-v1 +v2` diff/未跟踪 diff/
+  全量 diff/提交后干净且 log 递增/`../etc/passwd` 400/跨团队 404/member 可读
+- 实测：`check-day13.ps1` 全绿；`check.ps1` 扩到 17 步；i18n 481 key；前端构建通过。
+- ADR-029 记录「diff 实时计算不落表、编辑复用写接口、不做自动保存」的取舍。
+  **未做**：语法高亮、按 commit 查看历史 diff（接口已预留 `base/target` 扩展空间）、
+  协同编辑与文件冲突提示（V1.1）。
 
 ### Day 14 — 自动化测试 ⬜
 单测执行、结果采集、失败归因、错误回传 Agent、自动修复任务。

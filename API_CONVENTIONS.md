@@ -305,6 +305,7 @@ Authorization: Bearer <access_token>
 | PUT | `/api/v1/projects/{id}/workspace/file` | `{path, content, commit_message?}`；可选提交 |
 | DELETE | `/api/v1/projects/{id}/workspace/file?path=` | 204；非空目录 → 422 |
 | GET | `/api/v1/projects/{id}/workspace/git/status` | `{branch, dirty, entries:[{status, path}]}` |
+| GET | `/api/v1/projects/{id}/workspace/git/diff?path=` | 未提交变更的 unified diff `{path, diff, truncated}`；`path` 为空 = 整个工作区；未跟踪文件合成 `new file` diff；≤200,000 字符 |
 | GET | `/api/v1/projects/{id}/workspace/git/log?limit=` | 提交历史（`sha, subject, author, committed_at`），1–100 |
 | POST | `/api/v1/projects/{id}/workspace/git/commit` | `{message}`；无变更 → 422；返回 `{sha, message, files_changed}` |
 | POST | `/api/v1/projects/{id}/workspace/exec` | 在沙箱内执行白名单命令：`{argv[1..64], timeout_seconds 1..120, env}` |
