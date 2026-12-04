@@ -176,7 +176,7 @@ Agent 版本的运行行为会变**。运行记录里存了当次 checksum 快�
 |---|---|---|
 | D1 远端仓库 | `github.com/meah-rad/Ai_factory` | ✅ 已推送 main（2a72fb3 起） |
 | D2 模型与预算 | 测试期继续用现有两家；正式由用户自配，额度不限 | ✅ 保持现状 |
-| D3 测试与 CI | 采用 | ✅ 22 条单测 + GitHub Actions（lint-imports / pytest / typecheck / build） |
+| D3 测试与 CI | 采用 | ✅ 29 条单测 + GitHub Actions（lint-imports / pytest / typecheck / build） |
 | D4 部署形态 | 内网单机，自建域名 + 自签证书 | ✅ `ADR-026`，`deploy/certs/` 与备份纳入 |
 | D5 身份体系 | 先自注册，后续接飞书 | ✅ `ADR-026` 预留 `m01_user_identities` 映射 |
 | D6 Skill 版本策略 | 跟随最新 + 项目可锁定 | ⬜ 项目绑定版本字段随 M02/M05 联调补 |
