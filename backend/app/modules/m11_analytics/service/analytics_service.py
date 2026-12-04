@@ -1,0 +1,320 @@
+"""M11 使用分析：access.log 增量采集、日汇总、评分卡与查询（Day 17）。
+
+不引入 Celery：lifespan 里的周期任务足够跑内网单机（ADR-033），
+采集位点落 `m11_ingest_cursors`，进程重启后从上次 offset 继续。
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import get_settings
+from app.core.errors import AnalyticsRangeInvalid, ProjectNotFound, TeamRequired
+from app.core.principal import Principal
+from app.core.rbac import require_permission
+from app.modules.m02_projects.repo import project_repo
+from app.modules.m11_analytics.models.analytics import VisitEvent
+from app.modules.m11_analytics.repo import analytics_repo
+from app.modules.m11_analytics.schemas.analytics import (
+    AppUsageOut,
+    IngestResultOut,
+    TeamUsageOut,
+    UsagePointOut,
+    UsageSummaryOut,
+)
+from app.modules.m11_analytics.service.analytics_parser import (
+    grade_for,
+    parse_access_line,
+    score_for,
+)
+
+logger = logging.getLogger(__name__)
+
+INGEST_SOURCE = "traefik"
+MAX_LINES_PER_TICK = 20_000
+RANGE_DAYS = {"24h": 1, "7d": 7, "30d": 30}
+
+
+@dataclass(frozen=True, slots=True)
+class IngestResult:
+    events: int
+    skipped: int
+    offset: int
+    log_path: str
+
+
+def range_start(range: str) -> datetime:
+    days = RANGE_DAYS.get(range)
+    if days is None:
+        raise AnalyticsRangeInvalid(details={"allowed": sorted(RANGE_DAYS)})
+    return datetime.now(UTC) - timedelta(days=days)
+
+
+def _parse_lines(lines: list[bytes], *, salt: str) -> tuple[list, int]:
+    parsed = []
+    skipped = 0
+    for raw in lines:
+        text = raw.decode("utf-8", errors="replace")
+        item = parse_access_line(text, salt=salt)
+        if item is None:
+            skipped += 1
+        else:
+            parsed.append(item)
+    return parsed, skipped
+
+
+async def ingest_traefik(session: AsyncSession, *, salt: str) -> IngestResult:
+    settings = get_settings()
+    path = Path(settings.traefik_log_dir) / "access.log"
+    cursor = await analytics_repo.get_cursor(session, INGEST_SOURCE)
+    if not path.exists():
+        return IngestResult(0, 0, cursor.offset if cursor else 0, str(path))
+
+    stat = path.stat()
+    offset = 0
+    if cursor is not None and cursor.inode == stat.st_ino and stat.st_size >= cursor.offset:
+        offset = cursor.offset
+    offset = min(offset, stat.st_size)
+
+    lines: list[bytes] = []
+    with path.open("rb") as handle:
+        handle.seek(offset)
+        for _ in range(MAX_LINES_PER_TICK):
+            line = handle.readline()
+            if not line:
+                break
+            lines.append(line)
+        new_offset = handle.tell()
+
+    parsed, skipped = _parse_lines(lines, salt=salt)
+    if not parsed:
+        await analytics_repo.upsert_cursor(
+            session, source=INGEST_SOURCE, inode=stat.st_ino, offset=new_offset
+        )
+        await session.commit()
+        return IngestResult(0, skipped, new_offset, str(path))
+
+    routers = await analytics_repo.deployment_map(session)
+    events: list[VisitEvent] = []
+    for item in parsed:
+        target = routers.get(item.router)
+        if target is None:
+            skipped += 1
+            continue
+        deployment_id, project_id, team_id = target
+        events.append(
+            VisitEvent(
+                team_id=team_id,
+                project_id=project_id,
+                deployment_id=deployment_id,
+                ts=item.ts,
+                method=item.method,
+                path=item.path,
+                status=item.status,
+                duration_ms=item.duration_ms,
+                bytes_out=item.bytes_out,
+                ip_hash=item.ip_hash,
+                ua_family=item.ua_family,
+                referer_host=item.referer_host,
+                session_id=item.session_id,
+            )
+        )
+
+    await analytics_repo.add_events(session, events)
+    await analytics_repo.upsert_cursor(
+        session, source=INGEST_SOURCE, inode=stat.st_ino, offset=new_offset
+    )
+    await session.commit()
+    logger.info(
+        "analytics_ingested",
+        extra={"events": len(events), "skipped": skipped, "offset": new_offset},
+    )
+    return IngestResult(len(events), skipped, new_offset, str(path))
+
+
+async def rollup_day(session: AsyncSession, day) -> int:
+    rows = await analytics_repo.day_rows(session, day=day)
+    for row in rows:
+        score, factors = score_for(
+            pv=int(row.pv or 0),
+            uv=int(row.uv or 0),
+            sessions=int(row.sessions or 0),
+            errors=int(row.errors_5xx or 0),
+        )
+        await analytics_repo.upsert_daily(
+            session,
+            project_id=row.project_id,
+            team_id=row.team_id,
+            day=day,
+            pv=int(row.pv or 0),
+            uv=int(row.uv or 0),
+            sessions=int(row.sessions or 0),
+            errors_5xx=int(row.errors_5xx or 0),
+            p95_ms=int(row.p95_ms or 0),
+            bytes_out=int(row.bytes_out or 0),
+        )
+        await analytics_repo.upsert_scorecard(
+            session,
+            project_id=row.project_id,
+            day=day,
+            score=score,
+            grade=grade_for(score),
+            factors=factors,
+        )
+    await session.commit()
+    return len(rows)
+
+
+async def _load_project(session: AsyncSession, principal: Principal, project_id: uuid.UUID):
+    if principal.active_team_id is None:
+        raise TeamRequired()
+    project = await project_repo.get(
+        session, project_id=project_id, team_id=principal.active_team_id
+    )
+    if project is None:
+        raise ProjectNotFound()
+    return project
+
+
+def _points(rows) -> list[UsagePointOut]:
+    points: list[UsagePointOut] = []
+    for metric, score in rows:
+        points.append(
+            UsagePointOut(
+                day=metric.day,
+                pv=metric.pv,
+                uv=metric.uv,
+                sessions=metric.sessions,
+                errors_5xx=metric.errors_5xx,
+                p95_ms=metric.p95_ms,
+                bytes_out=metric.bytes_out,
+                score=score.score if score else None,
+                grade=score.grade if score else None,
+            )
+        )
+    return points
+
+
+async def project_usage(
+    principal: Principal,
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    *,
+    range: str = "7d",
+) -> UsageSummaryOut:
+    project = await _load_project(session, principal, project_id)
+    require_permission(principal, "analytics:read", team_id=project.team_id, scope="detail")
+    start = range_start(range)
+    stats = await analytics_repo.range_stats(
+        session, project_id=project.id, team_id=project.team_id, start=start
+    )
+    rows = await analytics_repo.daily_rows(
+        session, project_id=project.id, start_day=start.date()
+    )
+    latest = await analytics_repo.latest_scorecard(session, project_id=project.id)
+    pv = stats["pv"]
+    has_data = pv > 0 or bool(rows)
+    return UsageSummaryOut(
+        project_id=project.id,
+        range=range,
+        pv=pv,
+        uv=stats["uv"],
+        sessions=stats["sessions"],
+        errors_5xx=stats["errors_5xx"],
+        error_rate=round(stats["errors_5xx"] / pv, 4) if pv else 0.0,
+        p95_ms=stats["p95_ms"],
+        bytes_out=stats["bytes_out"],
+        score=latest.score if latest and has_data else None,
+        grade=latest.grade if latest and has_data else None,
+        has_data=has_data,
+        points=_points(rows),
+    )
+
+
+async def team_usage(
+    principal: Principal, session: AsyncSession, *, range: str = "7d"
+) -> TeamUsageOut:
+    if principal.active_team_id is None:
+        raise TeamRequired()
+    require_permission(principal, "analytics:read", team_id=principal.active_team_id, scope="summary")
+    start = range_start(range)
+    rows = await analytics_repo.team_stats(
+        session, team_id=principal.active_team_id, start=start
+    )
+    apps: list[AppUsageOut] = []
+    for row in rows:
+        score, _ = score_for(
+            pv=int(row.pv or 0),
+            uv=int(row.uv or 0),
+            sessions=int(row.sessions or 0),
+            errors=int(row.errors_5xx or 0),
+        )
+        apps.append(
+            AppUsageOut(
+                project_id=row.project_id,
+                project_name=row.name,
+                slug=row.slug,
+                pv=int(row.pv or 0),
+                uv=int(row.uv or 0),
+                sessions=int(row.sessions or 0),
+                errors_5xx=int(row.errors_5xx or 0),
+                p95_ms=int(row.p95_ms or 0),
+                score=score,
+                grade=grade_for(score),
+            )
+        )
+    return TeamUsageOut(
+        range=range,
+        apps=apps,
+        total_pv=sum(app.pv for app in apps),
+        total_uv=sum(app.uv for app in apps),
+        total_errors=sum(app.errors_5xx for app in apps),
+        generated_at=datetime.now(UTC),
+    )
+
+
+async def ingest_now(principal: Principal, session: AsyncSession) -> IngestResultOut:
+    if principal.active_team_id is None:
+        raise TeamRequired()
+    require_permission(principal, "team:manage", team_id=principal.active_team_id)
+    settings = get_settings()
+    result = await ingest_traefik(session, salt=settings.secret_key)
+    await rollup_day(session, datetime.now(UTC).date())
+    return IngestResultOut(
+        events=result.events,
+        skipped=result.skipped,
+        offset=result.offset,
+        log_path=result.log_path,
+    )
+
+
+async def ingest_loop() -> None:
+    """周期采集 + 日汇总 + 过期清理；异常只记日志，不终止循环。"""
+    from app.core.db import get_session_factory
+
+    settings = get_settings()
+    factory = get_session_factory()
+    while True:
+        try:
+            today = datetime.now(UTC).date()
+            async with factory() as session:
+                result = await ingest_traefik(session, salt=settings.secret_key)
+                if result.events:
+                    await rollup_day(session, today)
+                cutoff = datetime.now(UTC) - timedelta(days=settings.analytics_event_retention_days)
+                removed = await analytics_repo.purge_before(session, cutoff=cutoff)
+                await session.commit()
+                if removed:
+                    logger.info("analytics_purged", extra={"events": removed})
+        except asyncio.CancelledError:  # pragma: no cover - 正常停机路径
+            raise
+        except Exception:  # noqa: BLE001 - 采集失败不应拖垮服务
+            logger.exception("analytics_ingest_failed")
+        await asyncio.sleep(settings.analytics_ingest_interval_seconds)

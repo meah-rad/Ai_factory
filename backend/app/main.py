@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -52,8 +53,28 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     except Exception:  # noqa: BLE001 - 恢复失败不该阻止服务启动
         logger.exception("graph_recovery_failed")
 
+    # Day 17：常驻后台任务（不引入 Celery，单机内网够用，ADR-033）。
+    background: list[asyncio.Task] = []
+    if settings.runtime_sampler_enabled:
+        from app.modules.m09_runtime.service import runtime_service
+
+        background.append(
+            asyncio.create_task(runtime_service.sampler_loop(), name="runtime-sampler")
+        )
+    if settings.analytics_ingest_enabled:
+        from app.modules.m11_analytics.service import analytics_service
+
+        background.append(
+            asyncio.create_task(analytics_service.ingest_loop(), name="analytics-ingest")
+        )
+
     yield
     logger.info("app_stopping")
+
+    for task in background:
+        task.cancel()
+    if background:
+        await asyncio.gather(*background, return_exceptions=True)
 
     await close_sandbox_client()
     await dispose_engine()

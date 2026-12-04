@@ -269,6 +269,18 @@ export default function ProjectDetailPage() {
         >
           {t("openDeploy")} →
         </Link>
+        <Link
+          href={`/projects/${projectId}/runtime`}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-400/10 px-3 py-1.5 text-xs text-cyan-300 hover:bg-cyan-400/15"
+        >
+          {t("openRuntime")} →
+        </Link>
+        <Link
+          href={`/projects/${projectId}/usage`}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-violet-400/40 bg-violet-400/10 px-3 py-1.5 text-xs text-violet-300 hover:bg-violet-400/15"
+        >
+          {t("openUsage")} →
+        </Link>
       </div>
 
       {notice && (

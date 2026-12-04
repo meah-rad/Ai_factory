@@ -510,24 +510,33 @@ async def start_deployment(principal, session, deployment_id) -> DeploymentOut
 
 ## M09 运行管理中心
 
-**职责**：已部署应用的「现在怎么样」。
+**职责**：已部署应用的「现在怎么样」——容器状态、资源采样、日志与异常。
 
 **拥有的表**
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
-| `m09_container_stats` | `id(bigserial), deployment_id, cpu_pct, mem_mb, net_rx, net_tx, sampled_at` | 采样（按天分区可后续加） |
-| `m09_log_entries` | `id(bigserial), deployment_id, ts, stream(stdout/stderr), message` | 结构化日志 |
+| `m09_container_stats` | `id(bigserial), team_id, project_id, deployment_id, container_name, cpu_pct, mem_mb, net_rx_mb, net_tx_mb, sampled_at` | 采样点，索引 `(deployment_id, sampled_at)` |
+| `m09_log_entries` | `id(bigserial), deployment_id, ts, stream(stdout/stderr), message, created_at` | 日志原文（单行 ≤ 8KB，保留 14 天） |
 
-**对外接口**
+**对外接口（已落地）**
 
 ```python
-async def tail_logs(deployment_id: UUID, since: datetime, limit: int) -> list[LogEntry]
-async def stream_logs(deployment_id: UUID) -> AsyncIterator[LogEntry]   # SSE 数据源
-async def health_snapshot(deployment_id: UUID) -> HealthSnapshot
+async def overview(principal, session, project_id) -> RuntimeOverviewOut          # 实时状态 + 最新采样 + 异常
+async def sample_project(principal, session, project_id) -> RuntimeOverviewOut   # 立即采样（202）
+async def recent_stats(principal, session, project_id, *, deployment_id=None, limit=100)
+async def logs(principal, session, deployment_id, *, tail=200) -> LogListOut
+async def restart(principal, session, deployment_id) -> RuntimeContainerOut
 ```
 
-**规则**：日志入库前做长度截断（单行 ≤ 8KB），保留期 14 天（Day 28 加清理任务）。
+**关键规则**
+
+1. 数据全部来自 builder（`docker inspect / stats / logs`），backend 仍然不碰 `docker.sock`。
+2. 后台 `sampler_loop` 每 30 秒采样所有 `deployed` 容器（`RUNTIME_SAMPLER_ENABLED`），
+   单次失败只记日志，不影响主流程。
+3. 异常判据：容器未 running、`restart_count > 0`、CPU ≥ 80%、内存 ≥ 512MB；
+   阈值当前写在 `runtime_service.evaluate_anomalies`，后续可配置化。
+4. 日志「读取即入库」：先落 `m09_log_entries` 再返回最近 500 行；单行超过 8KB 截断。
 
 ---
 
@@ -564,43 +573,48 @@ async def clone_from_market(app_id: UUID, team_id: UUID) -> UUID
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
-| `m11_visit_events` | `id(bigserial), app_id, deployment_id, ts, method, path, status, duration_ms, bytes_out, ip_hash, ua_family, referer_host, session_id` | 原始事件，**30 天**后清理；`uniq(app_id, ts, path, ip_hash)` 兜底幂等 |
-| `m11_app_metrics_daily` | `app_id, day, pv, uv_approx, uv_exact, sessions, errors_5xx, p95_ms, bytes_out, cpu_seconds, mem_mb_hours` | PK `(app_id, day)`，永久保留 |
-| `m11_app_scorecards` | `app_id, day, score, grade, factors(jsonb), computed_at` | PK `(app_id, day)`，每日一行 |
-| `m11_ingest_cursors` | `source(uniq), inode, offset, updated_at` | 日志增量位点（防重读/漏读） |
+| `m11_visit_events` | `id(bigserial), team_id, project_id, deployment_id, ts, method, path, status, duration_ms, bytes_out, ip_hash, ua_family, referer_host, session_id` | 原始事件，**30 天**后清理；索引 `(project_id, ts)`、`(team_id, ts)`、`(ts)` |
+| `m11_app_metrics_daily` | `project_id, day, pv, uv, sessions, errors_5xx, p95_ms, bytes_out, cpu_seconds, mem_mb_hours` | PK `(project_id, day)`，永久保留 |
+| `m11_app_scorecards` | `project_id, day, score, grade, factors(jsonb), computed_at` | PK `(project_id, day)`，每日一行 |
+| `m11_ingest_cursors` | `source(pk), inode, offset, updated_at` | 日志增量位点（防重读/漏读） |
+| `m11_project_notes` | `project_id(pk), note, updated_by, updated_at` | 运营备注（Day 18+ 使用） |
 
-**采集管线**（Celery beat，全部幂等可重跑）
+**采集管线（asyncio 后台任务，幂等可重跑；不引入 Celery，ADR-033）**
 
 | 任务 | 频率 | 动作 |
 |---|---|---|
-| `analytics.ingest_traefik` | 60s | 从 `deploy/traefik/logs/access.log` 按 inode+offset 增量解析 → 批量插入 |
-| `analytics.rollup_daily` | 每小时（对昨日与今日） | 聚合到 `m11_app_metrics_daily`，`ON CONFLICT DO UPDATE` |
-| `analytics.score_apps` | 每日 03:00 UTC | 计算 score/grade/factors |
+| `analytics_service.ingest_loop` | 60s | 读 `/traefik-logs/access.log`，按 inode+offset 增量解析 → 批量插入；随后汇总当天 |
+| `rollup_day(day)` | 每次采集后 / 手动重算 | 聚合到 `m11_app_metrics_daily`（`ON CONFLICT DO UPDATE`）并写评分卡 |
+| `prune` | 每次采集后 | 删除超过 30 天的 `m11_visit_events` |
 
-**对外接口**
+**对外接口（已落地）**
 
 ```python
-async def record_events(events: list[VisitEvent]) -> int                      # 入库，返回写入数
-async def rollup(app_id: UUID, day: date) -> DailyMetrics                     # 重算某天
-async def series(app_id: UUID, rng: Range) -> list[DailyMetrics]              # 24h/7d/30d
-async def summary(app_id: UUID, rng: Range) -> UsageSummary                   # 卡片用：pv/uv/错误率/资源
-async def team_overview(team_id: UUID, rng: Range) -> list[AppUsageRow]       # 按 score 降序
-async def scorecard(app_id: UUID) -> Scorecard                                # 含 factors 与 insufficient_data
-async def resource_usage(app_id: UUID, since: datetime) -> ResourceUsage      # 代理 M09 采样，供评分复用
+async def ingest_traefik(session, *, salt: str) -> IngestResult          # 增量解析 access.log
+async def rollup_day(session, day: date) -> int                          # 重算某天 + 评分卡
+async def project_usage(principal, session, project_id, *, range="7d") -> UsageSummaryOut
+async def team_usage(principal, session, *, range="7d") -> TeamUsageOut
+async def ingest_now(principal, session) -> IngestResultOut              # 需要 team:manage
+async def ingest_loop() -> None                                          # lifespan 周期任务
 ```
 
 **关键规则**
 
-1. **零侵入**：不要求被统计应用配合埋点，数据只来自网关日志；`session_id` 仅在应用带
-   `aif_sid` cookie（Day 22 模板）时才有值，此时才产出 `uv_exact`。
-2. **隐私**：`ip_hash = sha256(团队盐 + client_ip)[:16]`；不存明文 IP、完整 UA、请求体、
-   query 参数值；导出 CSV 不含 `ip_hash`/`session_id`。
-3. **数据不足不许编**：日 PV < 7 或周 PV < 50 → `grade=null` + `insufficient_data`。
-4. **评分透明**：`factors` 必须能还原每一分的来源；权重取 `m02_project_configs.analytics.score_weights`。
+1. **零侵入**：不要求应用埋点，数据只来自 Traefik access.log；router 名去掉 `@file`
+   后缀后映射到 `m08_deployments.container_name`，从而归属到项目和团队。
+2. **隐私**：`ip_hash = sha256(团队盐 + client_ip)[:32]`；`session_id =
+   sha256(团队盐 + ip + ua)[:16]`；不存明文 IP、完整 UA、请求体与 query 参数值；
+   UA 只保留 family（chrome/firefox/safari/edge/wechat/curl/bot/other）。
+3. **口径**：PV 按请求数；UV 为区间内 `distinct ip_hash`（跨天不去重）；P95 用
+   `percentile_cont`；`errors_5xx` 只统计 5xx；评分 `score_for` 由 UV(40) + 会话深度(30)
+   + 错误率(20) + 回访(10) 构成，`grade` A≥80/B≥60/C≥40/D≥20/E。
+4. **原始输出即事实**：解析失败的日志行计入 `skipped`，不猜测、不补全。
 5. **只建议不执行**：M11 不触发任何删除、下线、停止部署的动作。
 
-**验收**：Day 24 看板上能看到「本周访问人数 / 周环比 / 资源消耗 / 评分与建议」，
-且能展开看到评分因子；Day 28 分区与清理生效。
+**验收（Day 17 实测）**：`check-day17.ps1` 真实部署一个 Python 服务，经 Traefik
+访问 5 次（含 1 个 500），增量采集后 `pv=6, uv=1, errors_5xx=1, p95=2ms`；
+运行总览 `running`、采样 `cpu=0.02%, mem=13.11MB`、重启后仍可访问；
+非法 range 422、成员采集 403、跨团队 404。
 
 ---
 

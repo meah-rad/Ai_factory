@@ -63,6 +63,12 @@ export function PageHeader() {
         >
           {t("graphs")}
         </Link>
+        <Link
+          href="/analytics"
+          className="text-muted-foreground transition-colors hover:text-foreground"
+        >
+          {t("analytics")}
+        </Link>
         <AccountMenu />
         <LocaleSwitcher />
       </nav>

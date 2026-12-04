@@ -192,13 +192,110 @@ def _container_inspect(payload: dict) -> tuple[int, dict]:
     if not isinstance(name, str) or not CONTAINER_RE.match(name):
         return _error("name 必须匹配 aif-app-<slug>")
     code, log = _docker(
-        ["docker", "inspect", "-f", "{{.State.Status}} {{.State.ExitCode}}", name], timeout=30
+        [
+            "docker",
+            "inspect",
+            "-f",
+            "{{.State.Status}} {{.State.ExitCode}} {{.RestartCount}} {{.State.StartedAt}}",
+            name,
+        ],
+        timeout=30,
     )
     if code != 0:
         return 404, {"ok": False, "error": "容器不存在", "log": log}
-    status_text = log.split()[0] if log else "unknown"
-    exit_code = int(log.split()[1]) if len(log.split()) > 1 else 0
-    return 200, {"ok": True, "container": name, "status": status_text, "exit_code": exit_code}
+    parts = log.split()
+    status_text = parts[0] if parts else "unknown"
+    exit_code = int(parts[1]) if len(parts) > 1 and parts[1].lstrip("-").isdigit() else 0
+    restart_count = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 0
+    started_at = parts[3] if len(parts) > 3 else ""
+    return 200, {
+        "ok": True,
+        "container": name,
+        "status": status_text,
+        "exit_code": exit_code,
+        "restart_count": restart_count,
+        "started_at": started_at,
+    }
+
+
+_SIZE_UNITS = {
+    "b": 1.0 / (1024 * 1024),
+    "kb": 1.0 / 1024,
+    "kib": 1.0 / 1024,
+    "mb": 1.0,
+    "mib": 1.0,
+    "gb": 1024.0,
+    "gib": 1024.0,
+}
+
+
+def _size_mb(value: str) -> float:
+    """把 `12.34MiB` / `1.2kB` / `0B` 解析成 MB（容器 stats 输出格式）。"""
+    text = (value or "").strip().replace(" ", "")
+    for unit in ("KiB", "MiB", "GiB", "kB", "MB", "GB", "B"):
+        if text.lower().endswith(unit.lower()):
+            number = text[: len(text) - len(unit)]
+            try:
+                return round(float(number) * _SIZE_UNITS[unit.lower()], 2)
+            except ValueError:
+                return 0.0
+    return 0.0
+
+
+def _container_logs(payload: dict) -> tuple[int, dict]:
+    name = payload.get("name")
+    if not isinstance(name, str) or not CONTAINER_RE.match(name):
+        return _error("name 必须匹配 aif-app-<slug>")
+    try:
+        tail = int(payload.get("tail", 200))
+    except (TypeError, ValueError):
+        return _error("tail 必须是整数")
+    tail = max(1, min(tail, 500))
+    code, log = _docker(["docker", "logs", "--tail", str(tail), "--timestamps", name], timeout=30)
+    if code != 0:
+        return 404, {"ok": False, "error": "读取容器日志失败", "log": log}
+    return 200, {"ok": True, "container": name, "log": log}
+
+
+def _container_stats(payload: dict) -> tuple[int, dict]:
+    name = payload.get("name")
+    if not isinstance(name, str) or not CONTAINER_RE.match(name):
+        return _error("name 必须匹配 aif-app-<slug>")
+    code, log = _docker(["docker", "stats", "--no-stream", "--format", "{{json .}}", name], timeout=30)
+    if code != 0:
+        return 404, {"ok": False, "error": "读取容器统计失败", "log": log}
+    try:
+        raw = json.loads(log.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return 422, {"ok": False, "error": "无法解析 docker stats 输出", "log": log}
+    cpu_text = str(raw.get("CPUPerc", "0%")).rstrip("%")
+    try:
+        cpu_pct = round(float(cpu_text), 2)
+    except ValueError:
+        cpu_pct = 0.0
+    mem_usage = str(raw.get("MemUsage", "0B / 0B")).split("/")[0]
+    net_parts = str(raw.get("NetIO", "0B / 0B")).split("/")
+    net_rx = _size_mb(net_parts[0]) if net_parts else 0.0
+    net_tx = _size_mb(net_parts[1]) if len(net_parts) > 1 else 0.0
+    return 200, {
+        "ok": True,
+        "container": name,
+        "cpu_pct": cpu_pct,
+        "mem_mb": _size_mb(mem_usage),
+        "net_rx_mb": net_rx,
+        "net_tx_mb": net_tx,
+    }
+
+
+def _container_restart(payload: dict) -> tuple[int, dict]:
+    name = payload.get("name")
+    if not isinstance(name, str) or not CONTAINER_RE.match(name):
+        return _error("name 必须匹配 aif-app-<slug>")
+    code, log = _docker(["docker", "restart", name], timeout=120)
+    if code != 0:
+        return _error(f"docker restart 失败（退出码 {code}）", status=422, log=log)
+    _traefik_toggle(name, True)
+    return 200, {"ok": True, "container": name, "log": log}
 
 
 def _build(payload: dict) -> tuple[int, dict]:
@@ -326,10 +423,39 @@ class Handler(BaseHTTPRequestHandler):
             status, body = _container_inspect({"name": (query.get("name") or [""])[0]})
             self._send(status, body)
             return
+        if self.path.startswith("/containers/logs"):
+            if not self._authorized():
+                return
+            from urllib.parse import parse_qs, urlparse
+
+            query = parse_qs(urlparse(self.path).query)
+            status, body = _container_logs(
+                {
+                    "name": (query.get("name") or [""])[0],
+                    "tail": (query.get("tail") or ["200"])[0],
+                }
+            )
+            self._send(status, body)
+            return
+        if self.path.startswith("/containers/stats"):
+            if not self._authorized():
+                return
+            from urllib.parse import parse_qs, urlparse
+
+            query = parse_qs(urlparse(self.path).query)
+            status, body = _container_stats({"name": (query.get("name") or [""])[0]})
+            self._send(status, body)
+            return
         self._send(404, {"ok": False, "error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802
-        if self.path not in {"/build", "/containers/run", "/containers/stop", "/containers/start"}:
+        if self.path not in {
+            "/build",
+            "/containers/run",
+            "/containers/stop",
+            "/containers/start",
+            "/containers/restart",
+        }:
             self._send(404, {"ok": False, "error": "not found"})
             return
         if not self._authorized():
@@ -352,6 +478,8 @@ class Handler(BaseHTTPRequestHandler):
             status, body = _containers_run(payload)
         elif self.path == "/containers/stop":
             status, body = _container_op(payload, "stop")
+        elif self.path == "/containers/restart":
+            status, body = _container_restart(payload)
         else:
             status, body = _container_op(payload, "start")
         duration_ms = int((time.monotonic() - started) * 1000)

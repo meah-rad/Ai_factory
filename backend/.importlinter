@@ -44,6 +44,8 @@ source_modules =
     app.modules.m06_workspace.api
     app.modules.m07_test_center.api
     app.modules.m08_release.api
+    app.modules.m09_runtime.api
+    app.modules.m11_analytics.api
 forbidden_modules =
     app.modules.m01_users.repo
     app.modules.m02_projects.repo
@@ -52,6 +54,8 @@ forbidden_modules =
     app.modules.m05_skills.repo
     app.modules.m07_test_center.repo
     app.modules.m08_release.repo
+    app.modules.m09_runtime.repo
+    app.modules.m11_analytics.repo
 ; 只禁直接 import：api → deps → repo 属于依赖注入的装配点，不算 HTTP 层越界
 allow_indirect_imports = True
 
@@ -195,3 +199,39 @@ source_modules =
 forbidden_modules =
     app.modules.m03_agents
     app.modules.m07_test_center
+
+[importlinter:contract:m09-layers]
+name = M09 内部分层：api → service → repo → schemas → models
+type = layers
+layers =
+    app.modules.m09_runtime.api
+    app.modules.m09_runtime.service
+    app.modules.m09_runtime.repo
+    app.modules.m09_runtime.schemas
+    app.modules.m09_runtime.models
+
+[importlinter:contract:m09-does-not-depend-on-agents]
+name = 依赖方向：M09 不依赖 M03（运行管理是独立能力）
+type = forbidden
+source_modules =
+    app.modules.m09_runtime
+forbidden_modules =
+    app.modules.m03_agents
+
+[importlinter:contract:m11-layers]
+name = M11 内部分层：api → service → repo → schemas → models
+type = layers
+layers =
+    app.modules.m11_analytics.api
+    app.modules.m11_analytics.service
+    app.modules.m11_analytics.repo
+    app.modules.m11_analytics.schemas
+    app.modules.m11_analytics.models
+
+[importlinter:contract:m11-does-not-depend-on-agents]
+name = 依赖方向：M11 不依赖 M03（使用分析只认部署与项目）
+type = forbidden
+source_modules =
+    app.modules.m11_analytics
+forbidden_modules =
+    app.modules.m03_agents

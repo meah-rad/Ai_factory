@@ -11,7 +11,7 @@
 |---|---|---|---|
 | Phase 1 | Day 1–5 | 基础设施与架构 | ✅ 5/5 |
 | Phase 2 | Day 6–12 | AI 核心引擎 | 🟡 5/7 |
-| Phase 3 | Day 13–19 | 软件生产流水线 | 🟡 4/7 |
+| Phase 3 | Day 13–19 | 软件生产流水线 | 🟡 5/7 |
 | Phase 4 | Day 20–25 | 团队化与产品化 | ⬜ 0/6 |
 | Phase 5 | Day 26–30 | 稳定性、安全与验收 | ⬜ 0/5 |
 
@@ -283,10 +283,19 @@ pending/building 构建（409 `BUILD_ACTIVE`），后台任务异常也强制收
 **未做**：TLS/443（按 ADR-026 由内网反向代理终结）、容器日志采集（Day 17/27）、健康探针、
 多副本与滚动更新（V1.1）。
 
-### Day 17 — 运行管理 ⬜
+### Day 17 — 运行管理 ✅
 容器状态、重启、日志、异常检测、CPU/内存监控。
-**M11 建表与管线**：`m11_*` 四表 + `analytics.ingest_traefik` / `rollup_daily` 两个 Celery 任务
-+ 「应用使用」基础接口（`summary` / `series`）。
+**M11 建表与管线**：`m11_*` 五表 + `analytics.ingest_traefik` / `rollup_day` 两个后台任务
++ 「应用使用」基础接口（`usage` / `apps`）。
+**实际交付**：M09 两表（`m09_container_stats`、`m09_log_entries`）与五个接口
+（runtime 总览/立即采样/采样历史/日志/重启）；M11 五表（`m11_visit_events`、
+`m11_app_metrics_daily`、`m11_app_scorecards`、`m11_ingest_cursors`、`m11_project_notes`）
+与三个接口（项目 `usage`、团队 `apps`、手动 `ingest`）；lifespan 启动 30s 采样与 60s
+采集/汇总/清理（ADR-033，不用 Celery）。前端新增运行监控页、使用分析页与团队分析页。
+**实测**：真实部署后 `runtime` 返回 running、采样 `cpu=0.02% / mem=13.11MB`、容器日志可读、
+重启后仍可访问；经 Traefik 访问 5 次（含 1 个 500）后采集 `pv=6, uv=1, errors_5xx=1,
+p95=2ms`；非法 range 422、member 采集 403、跨团队 404。
+**未做**：Prometheus 指标导出、日志 SSE 流、采样阈值可配置（Day 18 之后）。
 
 ### Day 18 — 版本管理 ⬜
 Git commit / tag、Release 记录、开发版 vs 发布版、历史版本回滚。

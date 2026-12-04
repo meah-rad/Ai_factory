@@ -13,7 +13,8 @@
     "agents": "Agents",
     "delete": "Delete",
     "skills": "Skills",
-    "graphs": "Orchestration"
+    "graphs": "Orchestration",
+    "analytics": "Analytics"
   },
   "home": {
     "badge": "Day 3 done · accounts and teams are live",
@@ -176,7 +177,9 @@
     "DEPLOY_ACTIVE": "A deployment is already running for this project.",
     "DEPLOY_UNAVAILABLE": "The deployment service is unavailable; try again later.",
     "DEPLOY_CONTAINER_FAILED": "The container failed to start; check the deployment log.",
-    "DEPLOY_CRASHED": "The deployment process crashed; please retry."
+    "DEPLOY_CRASHED": "The deployment process crashed; please retry.",
+    "CONTAINER_NOT_FOUND": "Container not found or already removed",
+    "ANALYTICS_RANGE_INVALID": "Invalid range; only 24h / 7d / 30d are supported"
   },
   "projects": {
     "title": "Projects",
@@ -267,7 +270,9 @@
     "backToDetail": "Back to project",
     "openTests": "Tests",
     "openBuilds": "Build image",
-    "openDeploy": "Deploy"
+    "openDeploy": "Deploy",
+    "openRuntime": "Runtime",
+    "openUsage": "Usage"
   },
   "workspace": {
     "title": "Development workspace",
@@ -662,5 +667,78 @@
     "status_deployed": "Running",
     "status_failed": "Failed",
     "status_stopped": "Stopped"
+  },
+  "runtime": {
+    "badge": "Runtime center",
+    "title": "Runtime monitoring",
+    "subtitle": "Container status, resource samples, logs and anomalies",
+    "loginRequired": "Sign in to view runtime monitoring.",
+    "loading": "Loading…",
+    "loadFailed": "Could not load runtime data.",
+    "empty": "No containers to monitor yet",
+    "emptyHint": "Deploy the app on the Deploy page; containers appear here automatically.",
+    "refresh": "Refresh",
+    "sample": "Sample now",
+    "sampling": "Sampling…",
+    "sampled": "Sample taken",
+    "restart": "Restart",
+    "restarting": "Restarting…",
+    "restarted": "Restarted",
+    "logs": "Logs",
+    "logsTitle": "Container logs",
+    "logsEmpty": "No logs yet",
+    "statsTitle": "Resource samples",
+    "statsEmpty": "No samples yet",
+    "time": "Time",
+    "net": "Network MB",
+    "anomaly_container_not_running": "Container is not running",
+    "anomaly_container_restarted": "Container has restarted",
+    "anomaly_cpu_high": "CPU is high",
+    "anomaly_memory_high": "Memory is high"
+  },
+  "usage": {
+    "badge": "App value",
+    "title": "Usage analytics",
+    "subtitle": "Traffic, users, error rate and score",
+    "loginRequired": "Sign in to view usage analytics.",
+    "loading": "Loading…",
+    "loadFailed": "Could not load usage data.",
+    "empty": "No traffic yet",
+    "emptyHint": "The app needs real visitors after deployment; or click “Collect now” to turn Traefik logs into metrics.",
+    "range_24h": "24 hours",
+    "range_7d": "7 days",
+    "range_30d": "30 days",
+    "ingest": "Collect now",
+    "ingesting": "Collecting…",
+    "ingested": "Collection finished",
+    "pv": "PV",
+    "uv": "UV",
+    "sessions": "Sessions",
+    "errorRate": "Error rate",
+    "p95": "P95 latency",
+    "bytes": "Traffic",
+    "score": "Score",
+    "scoreHint": "Score combines UV, visit depth, error rate and return visits; data comes from Traefik access.log (IP hashed).",
+    "trendTitle": "Daily traffic",
+    "noTrend": "No daily rollup yet"
+  },
+  "analytics": {
+    "badge": "App value",
+    "title": "App analytics",
+    "subtitle": "Compare usage across apps in this team",
+    "loginRequired": "Sign in to view app analytics.",
+    "loading": "Loading…",
+    "loadFailed": "Could not load analytics data.",
+    "totalPv": "Total PV",
+    "totalUv": "Total UV",
+    "totalErrors": "5xx errors",
+    "empty": "No app has traffic yet",
+    "emptyHint": "Deploy apps and generate traffic to see the comparison.",
+    "app": "App",
+    "errorRate": "Error rate",
+    "score": "Score",
+    "range_24h": "24 hours",
+    "range_7d": "7 days",
+    "range_30d": "30 days"
   }
 }

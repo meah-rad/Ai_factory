@@ -242,6 +242,7 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | M08 | `DEPLOY_CONTAINER_FAILED` | — | 执行级：`docker run` 非 0 退出，日志写 `m08_deployments.log` |
 | M08 | `DEPLOY_CRASHED` | — | 执行级：部署协程异常中断，写 `m08_deployments.error_code` |
 | M09 | `DEPLOYMENT_NOT_RUNNING` | 409 | 未运行，无法取日志/指标 |
+| M09 | `CONTAINER_NOT_FOUND` | 404 | 部署记录还在，但 builder 找不到对应容器 |
 | M10 | `TEMPLATE_NOT_FOUND` | 404 | |
 | M10 | `MARKET_APP_NOT_PUBLISHED` | 404 | |
 | M11 | `ANALYTICS_RANGE_INVALID` | 422 | `range` 不是 `24h/7d/30d`（或超出保留期） |
@@ -505,6 +506,27 @@ Authorization: Bearer <access_token>
   因此部署时由 builder 同时写 `traefik-dynamic` 卷里的 file provider 配置；停止时把文件
   改名为 `.yml.off`，启动时恢复。真实内网部署时把 `DEPLOY_BASE_DOMAIN` 换成内网域名即可。
 - 重新部署会先停掉上一版仍在运行的容器（单实例）；历史记录保留，供 Day 18 回滚。
+
+### 9.0.11 已落地的运行与使用分析接口（Day 17，ADR-033）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/projects/{project_id}/runtime` | 容器总览：状态、退出码、重启次数、最新 CPU/内存、异常列表 |
+| POST | `/api/v1/projects/{project_id}/runtime/sample` | **202**；立即采样一次并返回最新总览 |
+| GET | `/api/v1/projects/{project_id}/runtime/stats?deployment_id=&limit=` | 历史采样点 |
+| GET | `/api/v1/deployments/{deployment_id}/logs?tail=` | 容器日志（1–500 行，读取即入库） |
+| POST | `/api/v1/deployments/{deployment_id}/restart` | 重启容器并恢复路由 |
+| GET | `/api/v1/projects/{project_id}/usage?range=24h\|7d\|30d` | 项目使用量：PV/UV/会话/5xx/P95/评分 + 日点 |
+| GET | `/api/v1/analytics/apps?range=` | 团队内应用对比（按 PV 降序） |
+| POST | `/api/v1/analytics/ingest` | 手动增量采集 access.log（需要 `team:manage`） |
+
+- 运行数据需要 `project:read`，重启需要 `project:write`；使用分析需要 `analytics:read`
+  （owner/admin/member/viewer），手动采集需要 `team:manage`（owner/admin）；跨团队一律 404。
+- 采样：后台每 30 秒对所有 `deployed` 容器执行，单次失败只记日志；异常判据为未 running、
+  `restart_count > 0`、CPU ≥ 80%、内存 ≥ 512MB。
+- 采集：`m11_ingest_cursors` 记录 inode+offset 增量读取；日志轮转或截断时从头重读；
+  `skipped` 计入解析失败行。采集完成后汇总当天并清理超过 30 天的事件。
+- 隐私：只存 `ip_hash`（盐 + IP）、UA family 与会话哈希，不存明文 IP/完整 UA/query 值。
 
 ### 9.1 团队权限矩阵（落地于 `backend/app/core/rbac.py`）
 

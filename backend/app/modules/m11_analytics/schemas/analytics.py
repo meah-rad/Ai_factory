@@ -1,0 +1,67 @@
+"""M11 使用分析的接口模型（Day 17）。"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+
+from pydantic import BaseModel, Field
+
+Range = str
+
+
+class UsagePointOut(BaseModel):
+    day: date
+    pv: int = 0
+    uv: int = 0
+    sessions: int = 0
+    errors_5xx: int = 0
+    p95_ms: int = 0
+    bytes_out: int = 0
+    score: int | None = None
+    grade: str | None = None
+
+
+class UsageSummaryOut(BaseModel):
+    project_id: uuid.UUID
+    range: str
+    pv: int = 0
+    uv: int = 0
+    sessions: int = 0
+    errors_5xx: int = 0
+    error_rate: float = 0.0
+    p95_ms: int = 0
+    bytes_out: int = 0
+    score: int | None = None
+    grade: str | None = None
+    has_data: bool = False
+    points: list[UsagePointOut] = Field(default_factory=list)
+
+
+class AppUsageOut(BaseModel):
+    project_id: uuid.UUID
+    project_name: str
+    slug: str
+    pv: int = 0
+    uv: int = 0
+    sessions: int = 0
+    errors_5xx: int = 0
+    p95_ms: int = 0
+    score: int | None = None
+    grade: str | None = None
+
+
+class TeamUsageOut(BaseModel):
+    range: str
+    apps: list[AppUsageOut] = Field(default_factory=list)
+    total_pv: int = 0
+    total_uv: int = 0
+    total_errors: int = 0
+    generated_at: datetime
+
+
+class IngestResultOut(BaseModel):
+    events: int
+    skipped: int
+    offset: int
+    log_path: str

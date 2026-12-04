@@ -498,6 +498,22 @@ class DeployUnavailable(AppError):
     default_message = "部署服务不可用，请检查 builder 容器"
 
 
+class ContainerNotFound(AppError):
+    """部署记录还在，但对应容器已被删除/重建。"""
+
+    code = "CONTAINER_NOT_FOUND"
+    status_code = 404
+    default_message = "容器不存在或已被删除"
+
+
+class AnalyticsRangeInvalid(AppError):
+    """使用分析只支持固定的几个时间窗口。"""
+
+    code = "ANALYTICS_RANGE_INVALID"
+    status_code = 422
+    default_message = "时间范围不合法，只支持 24h / 7d / 30d"
+
+
 # ------------------------------ 装配 ------------------------------
 _ENVELOPE_KEYS = ("code", "message", "details", "request_id")
 

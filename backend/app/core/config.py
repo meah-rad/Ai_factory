@@ -79,6 +79,16 @@ class Settings(BaseSettings):
     deploy_network: str = "aif-edge"
     deploy_request_timeout_seconds: float = Field(default=180.0, ge=10.0, le=600.0)
 
+    # ---------------------- 运行管理 / 使用分析（Day 17）-----------------------
+    # Traefik 的 accesslog 与 backend 共享同一个卷；解析失败不影响服务启动。
+    traefik_log_dir: Path = Path("/traefik-logs")
+    runtime_sampler_enabled: bool = True
+    runtime_sample_interval_seconds: int = Field(default=30, ge=10, le=600)
+    runtime_retention_days: int = Field(default=14, ge=1, le=90)
+    analytics_ingest_enabled: bool = True
+    analytics_ingest_interval_seconds: int = Field(default=60, ge=15, le=600)
+    analytics_event_retention_days: int = Field(default=30, ge=1, le=365)
+
     # 文件接口上限：防止模型「读整个 node_modules」或「写入 100MB 文件」拖垮节点
     workspace_max_read_bytes: int = Field(default=1_000_000, ge=1_024)
     workspace_max_write_bytes: int = Field(default=2_000_000, ge=1_024)

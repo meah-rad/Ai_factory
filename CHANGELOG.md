@@ -278,6 +278,35 @@
 - **`check-pipeline.ps1` 自检自身写错**：缺角色用例把 A 的 token 配 B 的 team → 404 噪声；
   增加「未创建成功就退出」的守卫。
 
+### Added — Day 17（运行管理 + 使用分析，2026-12-04）
+
+- **M09 运行中心（迁移 0015）**：`m09_container_stats`（CPU/内存/网络采样）与
+  `m09_log_entries`（日志原文）；后台 30s 采样所有 `deployed` 容器，异常判据为
+  未 running / 重启次数 > 0 / CPU ≥ 80% / 内存 ≥ 512MB。
+- **M09 API**：`GET /projects/{id}/runtime`、`POST /runtime/sample`（202）、
+  `GET /runtime/stats`、`GET /deployments/{id}/logs`、`POST /deployments/{id}/restart`；
+  数据来自 builder `inspect/stats/logs/restart`。
+- **M11 使用分析（迁移 0016）**：`m11_visit_events`、`m11_app_metrics_daily`、
+  `m11_app_scorecards`、`m11_ingest_cursors`、`m11_project_notes`；按 inode+offset
+  增量读取 Traefik `access.log`，router `@file` 后缀归一后映射到部署，IP 只存盐化哈希。
+- **M11 API**：`GET /projects/{id}/usage?range=`、`GET /analytics/apps?range=`、
+  `POST /analytics/ingest`（`team:manage`）；60s lifespan 任务采集 → 汇总当天 → 清理 30 天前事件。
+- **前端**：`/projects/[id]/runtime`（状态/异常/采样/日志/重启）、
+  `/projects/[id]/usage`（PV/UV/错误率/P95/评分/日趋势/手动采集）、
+  `/analytics`（团队应用对比）；项目详情入口；三语 `runtime.*` / `usage.*` / `analytics.*`。
+- **自检** `scripts/check-day17.ps1`：真实部署 → Traefik 访问（含 500）→ 运行总览 →
+  采样 → 日志 → 重启 → 采集 → 使用量与团队对比 → 非法 range/成员权限/跨团队；
+  已纳入 `check.ps1` 第 21 步。
+
+### Fixed — Day 17（2026-12-04）
+
+- Traefik `RouterName` 带 `@file` 后缀导致事件无法映射到部署、`events=0`：解析时统一去后缀。
+- builder 新增 `/containers/logs|stats|restart` 后未重建镜像，日志 404、重启 503；
+  重建后恢复（`docker 27-cli` 基础镜像受内网镜像源 403 影响，改用 `--pull=false` 构建）。
+- `get_principal` 误从 `app.core.principal` 导入 → `ImportError`；改为 `app.api.deps`。
+- `m11_ingest_cursors.source` 重复唯一约束导致 alembic 漂移；删除冗余约束（主键已唯一）。
+- 验收脚本 `/missing` 返回 404 不构成 5xx：新增 `/boom` 返回 500 的路径后再断言 `errors_5xx ≥ 1`。
+
 ### Added — Day 16（应用部署，2026-12-04）
 
 - **M08 部署中心**：`m08_deploy_targets`（项目一个目标：域名 + 9100–9199 端口 + env）与

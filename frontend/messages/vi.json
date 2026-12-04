@@ -13,7 +13,8 @@
     "agents": "Tác nhân",
     "delete": "Xóa",
     "skills": "Kỹ năng",
-    "graphs": "Điều phối"
+    "graphs": "Điều phối",
+    "analytics": "Phân tích"
   },
   "home": {
     "badge": "Hoàn thành Ngày 3 · tài khoản và đội nhóm đã hoạt động",
@@ -176,7 +177,9 @@
     "DEPLOY_ACTIVE": "Dự án đang có một lần triển khai chạy.",
     "DEPLOY_UNAVAILABLE": "Dịch vụ triển khai tạm thời không khả dụng.",
     "DEPLOY_CONTAINER_FAILED": "Container không khởi động được; xem nhật ký.",
-    "DEPLOY_CRASHED": "Tiến trình triển khai bị gián đoạn; hãy thử lại."
+    "DEPLOY_CRASHED": "Tiến trình triển khai bị gián đoạn; hãy thử lại.",
+    "CONTAINER_NOT_FOUND": "Không tìm thấy container hoặc đã bị xóa",
+    "ANALYTICS_RANGE_INVALID": "Khoảng thời gian không hợp lệ; chỉ hỗ trợ 24h / 7d / 30d"
   },
   "projects": {
     "title": "Dự án",
@@ -267,7 +270,9 @@
     "backToDetail": "Quay lại dự án",
     "openTests": "Kiểm thử",
     "openBuilds": "Build image",
-    "openDeploy": "Triển khai"
+    "openDeploy": "Triển khai",
+    "openRuntime": "Giám sát vận hành",
+    "openUsage": "Phân tích sử dụng"
   },
   "workspace": {
     "title": "Không gian phát triển",
@@ -662,5 +667,78 @@
     "status_deployed": "Đang chạy",
     "status_failed": "Thất bại",
     "status_stopped": "Đã dừng"
+  },
+  "runtime": {
+    "badge": "Trung tâm vận hành",
+    "title": "Giám sát vận hành",
+    "subtitle": "Trạng thái container, mẫu tài nguyên, log và bất thường",
+    "loginRequired": "Vui lòng đăng nhập để xem giám sát vận hành.",
+    "loading": "Đang tải…",
+    "loadFailed": "Không tải được dữ liệu vận hành.",
+    "empty": "Chưa có container nào để giám sát",
+    "emptyHint": "Hãy triển khai ứng dụng ở trang Triển khai; giám sát sẽ tự xuất hiện.",
+    "refresh": "Làm mới",
+    "sample": "Lấy mẫu ngay",
+    "sampling": "Đang lấy mẫu…",
+    "sampled": "Đã lấy mẫu",
+    "restart": "Khởi động lại",
+    "restarting": "Đang khởi động lại…",
+    "restarted": "Đã khởi động lại",
+    "logs": "Log",
+    "logsTitle": "Log container",
+    "logsEmpty": "Chưa có log",
+    "statsTitle": "Mẫu tài nguyên",
+    "statsEmpty": "Chưa có dữ liệu mẫu",
+    "time": "Thời gian",
+    "net": "Mạng MB",
+    "anomaly_container_not_running": "Container không chạy",
+    "anomaly_container_restarted": "Container đã khởi động lại",
+    "anomaly_cpu_high": "CPU cao",
+    "anomaly_memory_high": "Bộ nhớ cao"
+  },
+  "usage": {
+    "badge": "Giá trị ứng dụng",
+    "title": "Phân tích sử dụng",
+    "subtitle": "Lượt truy cập, người dùng, tỷ lệ lỗi và điểm số",
+    "loginRequired": "Vui lòng đăng nhập để xem phân tích sử dụng.",
+    "loading": "Đang tải…",
+    "loadFailed": "Không tải được dữ liệu sử dụng.",
+    "empty": "Chưa có dữ liệu truy cập",
+    "emptyHint": "Sau khi ứng dụng lên sóng cần có người truy cập; hoặc bấm “Thu thập ngay” để chuyển log Traefik thành chỉ số.",
+    "range_24h": "24 giờ",
+    "range_7d": "7 ngày",
+    "range_30d": "30 ngày",
+    "ingest": "Thu thập ngay",
+    "ingesting": "Đang thu thập…",
+    "ingested": "Đã thu thập",
+    "pv": "PV",
+    "uv": "UV",
+    "sessions": "Phiên",
+    "errorRate": "Tỷ lệ lỗi",
+    "p95": "Độ trễ P95",
+    "bytes": "Lưu lượng",
+    "score": "Điểm",
+    "scoreHint": "Điểm gồm UV, độ sâu truy cập, tỷ lệ lỗi và quay lại; dữ liệu từ Traefik access.log (IP đã băm).",
+    "trendTitle": "Truy cập theo ngày",
+    "noTrend": "Chưa có tổng hợp ngày"
+  },
+  "analytics": {
+    "badge": "Giá trị ứng dụng",
+    "title": "Phân tích ứng dụng",
+    "subtitle": "So sánh mức sử dụng của các ứng dụng trong nhóm",
+    "loginRequired": "Vui lòng đăng nhập để xem phân tích.",
+    "loading": "Đang tải…",
+    "loadFailed": "Không tải được dữ liệu phân tích.",
+    "totalPv": "Tổng PV",
+    "totalUv": "Tổng UV",
+    "totalErrors": "Lỗi 5xx",
+    "empty": "Chưa có ứng dụng nào có dữ liệu",
+    "emptyHint": "Triển khai ứng dụng và tạo truy cập để thấy số liệu.",
+    "app": "Ứng dụng",
+    "errorRate": "Tỷ lệ lỗi",
+    "score": "Điểm",
+    "range_24h": "24 giờ",
+    "range_7d": "7 ngày",
+    "range_30d": "30 ngày"
   }
 }

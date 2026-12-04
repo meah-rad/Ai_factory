@@ -24,6 +24,8 @@ from app.modules.m06_workspace.api import workspace as m06_workspace
 from app.modules.m07_test_center.api import tests as m07_tests
 from app.modules.m08_release.api import deploy as m08_deploy
 from app.modules.m08_release.api import release as m08_release
+from app.modules.m09_runtime.api import runtime as m09_runtime
+from app.modules.m11_analytics.api import analytics as m11_analytics
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -59,6 +61,10 @@ api_router.include_router(m08_release.router)
 # Day 14: M07 测试
 # Day 16：M08 应用部署（Traefik 路由 / 容器启停 / 版本记录）
 api_router.include_router(m08_deploy.router)
+# Day 17：M09 运行管理（容器状态 / 采样 / 日志 / 重启）
+api_router.include_router(m09_runtime.router)
+# Day 17：M11 使用分析（access.log 采集 / 汇总 / 评分卡）
+api_router.include_router(m11_analytics.router)
 # Day 17: M09 运行
 # Day 23: M10 模板与市场
 # Day 24: M11 使用分析

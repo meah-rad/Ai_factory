@@ -47,7 +47,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 18. **测试中心**（`check-day14.ps1`，真实运行 / 失败归因 / 通过率趋势 / 团队隔离）
 19. **构建系统**（`check-day15.ps1`，真实构建镜像 / 版本自增 / 失败收敛 / 团队隔离）
 20. **应用部署**（`check-day16.ps1`，真实容器 / Traefik 路由 / 启停 / 冲突与隔离）
+21. **运行与使用分析**（`check-day17.ps1`，容器状态/采样/日志/重启 / access.log 采集 / PV·UV·评分 / 隔离）
 
+## check-day17.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day17.ps1
+```
+
+真实部署后验证运行与使用分析（约 40–120 秒）。断言：运行总览 `running`、无异常；
+`POST /runtime/sample` 后采样列表非空；容器日志非空；重启后仍经 Traefik 访问成功；
+经 Traefik 访问 5 次（含一个 500）后 `POST /analytics/ingest` 的 `events ≥ 1`；
+`GET /projects/{id}/usage` 的 `pv/uv ≥ 1`、`errors_5xx ≥ 1`、`points` 非空；
+团队 `GET /analytics/apps` 包含该项目；非法 range 422、成员采集 403、跨团队 404。
+
+> 采集依赖 Traefik 的 JSON access.log（`aif-traefik-logs` 卷只读挂到 backend）。
+> 若日志尚未落盘，脚本里的等待与再次采集可兜底；`skipped` 表示无法解析的行。
+> `docker:27-cli` 基础镜像受内网镜像源 403 影响时，用 `docker build --pull=false` 重建 builder。
 ## sync-locales.ps1
 
 ```powershell

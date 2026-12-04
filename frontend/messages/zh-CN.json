@@ -13,7 +13,8 @@
     "agents": "Agent",
     "delete": "删除",
     "skills": "Skill",
-    "graphs": "编排"
+    "graphs": "编排",
+    "analytics": "分析"
   },
   "home": {
     "badge": "Day 3 完成 · 账号与团队已接入",
@@ -176,7 +177,9 @@
     "DEPLOY_ACTIVE": "这个项目已有部署在进行中，请等待完成。",
     "DEPLOY_UNAVAILABLE": "部署服务暂时不可用，请稍后重试。",
     "DEPLOY_CONTAINER_FAILED": "容器启动失败，请查看部署日志。",
-    "DEPLOY_CRASHED": "部署进程异常中断，请重试。"
+    "DEPLOY_CRASHED": "部署进程异常中断，请重试。",
+    "CONTAINER_NOT_FOUND": "容器不存在或已被删除",
+    "ANALYTICS_RANGE_INVALID": "时间范围不合法，只支持 24h / 7d / 30d"
   },
   "projects": {
     "title": "项目",
@@ -267,7 +270,9 @@
     "backToDetail": "返回项目",
     "openTests": "测试中心",
     "openBuilds": "镜像构建",
-    "openDeploy": "部署"
+    "openDeploy": "部署",
+    "openRuntime": "运行监控",
+    "openUsage": "使用分析"
   },
   "workspace": {
     "title": "开发工作区",
@@ -662,5 +667,78 @@
     "status_deployed": "运行中",
     "status_failed": "失败",
     "status_stopped": "已停止"
+  },
+  "runtime": {
+    "badge": "运行中心",
+    "title": "运行监控",
+    "subtitle": "容器状态、资源采样、日志与异常",
+    "loginRequired": "请先登录再查看运行监控。",
+    "loading": "加载中…",
+    "loadFailed": "加载运行数据失败。",
+    "empty": "还没有可监控的容器",
+    "emptyHint": "先在「部署」页把应用上线，运行监控会自动出现。",
+    "refresh": "刷新",
+    "sample": "立即采样",
+    "sampling": "采样中…",
+    "sampled": "采样完成",
+    "restart": "重启",
+    "restarting": "重启中…",
+    "restarted": "已重启",
+    "logs": "日志",
+    "logsTitle": "容器日志",
+    "logsEmpty": "暂无日志",
+    "statsTitle": "资源采样",
+    "statsEmpty": "还没有采样数据",
+    "time": "时间",
+    "net": "网络 MB",
+    "anomaly_container_not_running": "容器未运行",
+    "anomaly_container_restarted": "容器重启过",
+    "anomaly_cpu_high": "CPU 偏高",
+    "anomaly_memory_high": "内存偏高"
+  },
+  "usage": {
+    "badge": "应用价值",
+    "title": "使用分析",
+    "subtitle": "访问量、用户、错误率与评分",
+    "loginRequired": "请先登录再查看使用分析。",
+    "loading": "加载中…",
+    "loadFailed": "加载使用数据失败。",
+    "empty": "还没有访问数据",
+    "emptyHint": "应用上线后需要有人访问；也可以在部署完成后点右上角「立即采集」，把 Traefik 日志转成指标。",
+    "range_24h": "24 小时",
+    "range_7d": "7 天",
+    "range_30d": "30 天",
+    "ingest": "立即采集",
+    "ingesting": "采集中…",
+    "ingested": "采集完成",
+    "pv": "PV",
+    "uv": "UV",
+    "sessions": "会话",
+    "errorRate": "错误率",
+    "p95": "P95 延迟",
+    "bytes": "流量",
+    "score": "评分",
+    "scoreHint": "评分由 UV、访问深度、错误率与回访构成；数据来自 Traefik access.log（IP 已哈希）。",
+    "trendTitle": "每日访问",
+    "noTrend": "暂无日汇总"
+  },
+  "analytics": {
+    "badge": "应用价值",
+    "title": "应用分析",
+    "subtitle": "团队内所有应用的使用对比",
+    "loginRequired": "请先登录再查看应用分析。",
+    "loading": "加载中…",
+    "loadFailed": "加载分析数据失败。",
+    "totalPv": "总 PV",
+    "totalUv": "总 UV",
+    "totalErrors": "5xx 错误",
+    "empty": "还没有应用产生访问",
+    "emptyHint": "部署应用并产生访问后，这里会出现对比数据。",
+    "app": "应用",
+    "errorRate": "错误率",
+    "score": "评分",
+    "range_24h": "24 小时",
+    "range_7d": "7 天",
+    "range_30d": "30 天"
   }
 }

@@ -123,6 +123,8 @@ services:
       - --accesslog.filepath=/var/log/traefik/access.log
       - --accesslog.format=json
       - --accesslog.fields.headers.defaultmode=drop
+      # M11 需要 UA 归一到 family 做设备/来源分析；只留 UA，不留 Cookie/Authorization。
+      - --accesslog.fields.headers.names.User-Agent=keep
       - --log.level=INFO
       - --ping=true
     environment:
@@ -213,12 +215,16 @@ services:
       DEPLOY_PORT_START: ${DEPLOY_PORT_START:-9100}
       DEPLOY_PORT_END: ${DEPLOY_PORT_END:-9199}
       DEPLOY_NETWORK: ${DEPLOY_NETWORK:-aif-edge}
+      TRAEFIK_LOG_DIR: ${TRAEFIK_LOG_DIR:-/traefik-logs}
+      RUNTIME_SAMPLER_ENABLED: ${RUNTIME_SAMPLER_ENABLED:-true}
+      ANALYTICS_INGEST_ENABLED: ${ANALYTICS_INGEST_ENABLED:-true}
       AGENT_MAX_STEPS: ${AGENT_MAX_STEPS:-30}
       AGENT_MAX_TOKENS: ${AGENT_MAX_TOKENS:-200000}
       AGENT_TIMEOUT_SECONDS: ${AGENT_TIMEOUT_SECONDS:-900}
       TASK_MAX_RETRIES: ${TASK_MAX_RETRIES:-3}
     volumes:
       - workspaces:/workspaces
+      - traefik-logs:/traefik-logs:ro
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:

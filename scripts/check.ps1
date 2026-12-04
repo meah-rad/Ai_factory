@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 <#
-    一键自检：验证 Day 1–16 验收标准
+    一键自检：验证 Day 1–17 验收标准
       1) docker compose 配置语法
       2) 七个服务容器全部 running（且 healthy）
       3) 文档一致性（ADR 文件存在、MODULES 含 M11、无陈旧 M01–M10 引用）
@@ -215,6 +215,10 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "check-day16.ps1 退出码 $LASTEXITCODE" }
     }
 
+    Test-Step '运行与使用分析' {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day17.ps1')
+        if ($LASTEXITCODE -ne 0) { throw "check-day17.ps1 退出码 $LASTEXITCODE" }
+    }
 }finally {
     Pop-Location
 }

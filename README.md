@@ -17,7 +17,7 @@
 |---|---|---|---|
 | Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | ✅ 已完成 |
 | Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具/开发链路） | ✅ 已完成（Day 12 ✅） |
-| Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | 🟡 进行中（Day 16 ✅） |
+| Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | 🟡 进行中（Day 17 ✅） |
 | Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ⬜ 未开始 |
 | Phase 5 | Day 26–30 | 稳定性、安全与正式验收 | ⬜ 未开始 |
 
@@ -63,11 +63,11 @@ docker compose ps
 curl -s http://localhost:8000/health | jq
 # {"status":"ok","checks":{"database":"ok","redis":"ok"},"version":"0.1.0"}
 
-# 一键自检（20 步：配置 / 七容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 任务编排（DAG） / Skill 中心 / 工具调用 / 开发流水线 / 工作区可视化 / 测试中心 / 构建系统 / 应用部署）
+# 一键自检（21 步：配置 / 七容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 任务编排（DAG） / Skill 中心 / 工具调用 / 开发流水线 / 工作区可视化 / 测试中心 / 构建系统 / 应用部署 / 运行与使用分析）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 ```
 
-### 已经可用的接口（Day 16）
+### 已经可用的接口（Day 17）
 
 ```bash
 # 注册（首次启动没有任何账号，先注册一个 owner）
@@ -371,6 +371,34 @@ curl -s -X POST "http://localhost:8000/api/v1/deployments/<deployment_id>/stop" 
 路由由 builder 写入 `aif-traefik-dynamic` 卷的 file provider 配置（`.yml.off` 表示停止）。
 前端页面在 `/projects/<project_id>/deploy`。详见 [ADR-032](docs/architecture/ADR-032-app-deployment.md)。
 
+### 运行监控与使用分析（Day 17）
+
+```bash
+# 容器总览（状态 / 重启次数 / CPU / 内存 / 异常）与立即采样
+curl -s "http://localhost:8000/api/v1/projects/<project_id>/runtime" \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+curl -s -X POST "http://localhost:8000/api/v1/projects/<project_id>/runtime/sample" \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+
+# 容器日志 / 重启
+curl -s "http://localhost:8000/api/v1/deployments/<deployment_id>/logs?tail=200" \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+curl -s -X POST "http://localhost:8000/api/v1/deployments/<deployment_id>/restart" \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+
+# 手动采集 Traefik access.log（owner/admin），再查项目使用量与团队对比
+curl -s -X POST "http://localhost:8000/api/v1/analytics/ingest" \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+curl -s "http://localhost:8000/api/v1/projects/<project_id>/usage?range=7d" \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+curl -s "http://localhost:8000/api/v1/analytics/apps?range=7d" \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+```
+
+采样（30s）与采集/汇总（60s）由 backend 的 lifespan 周期任务执行，不额外起 worker；
+IP 只存盐化哈希，UV 为区间内 distinct。前端页面：`/projects/<id>/runtime`、
+`/projects/<id>/usage`、`/analytics`。详见 [ADR-033](docs/architecture/ADR-033-runtime-and-analytics.md)。
+
 ### 使用 Skill（Day 10）
 
 - 版本不可变：改内容必须发新版本，`GET /skills/{id}/versions/{n}` 永远返回当时那份原文。
@@ -453,7 +481,7 @@ docker compose exec backend alembic check        # 模型与库是否有漂移
 # 后端分层契约（core 不依赖业务模块 / 各模块五层 / api 不直连 repo）
 docker compose exec backend lint-imports
 
-# 单元测试（66 条：SKILL.md 解析 / 错误码契约 / 工具注册表 / 测试输出解析 / Dockerfile 模板 / 部署请求模型；与 CI 同款）
+# 单元测试（91 条：SKILL.md 解析 / 错误码契约 / 工具注册表 / 测试输出解析 / Dockerfile 模板 / 部署请求模型 / access.log 解析与评分 / 运行异常判据；与 CI 同款）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test.ps1
 
 # 备份：数据库 + 工作区卷 +（可选）证书，默认保留 14 份
