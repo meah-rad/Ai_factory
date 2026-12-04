@@ -1,7 +1,8 @@
 # 交接说明：Day 17 结束时的状态与待办
 
 > 用途：新窗口/新同学接手时先读这一页，再读 `ARCHITECTURE.md`、`ROADMAP.md`、`MODULES.md`。
-> 生成时间：2026-12-04；对应提交：`87fe283 feat(day17): runtime monitoring and usage analytics`。
+> 生成时间：2026-12-04；对应提交：`f041b40 docs: add Day 17 handoff and known-issues list`。
+> 已拍板的五项决策见 `docs/DECISIONS-2026-12-04.md`（回滚、开发版策略、85% 资源限制、清理策略、模型切换）。
 
 ## 1. 现在能跑什么
 
@@ -41,19 +42,17 @@
 ### P0：影响「能不能交付」的问题
 
 1. **没有回滚**：部署只能向前，`m08_deployments` 已有 `revision` 与历史，但没有 rollback
-   接口；Day 18 的核心。
-2. **没有 Release / Git tag 概念**：构建的 `commit_sha` 取自沙箱，未打 tag；「开发版 vs
-   发布版」无法区分。Day 18。
+   接口。**已拍板：必做，Day 18 第一项**（新记录 + `rolled_back_from`，见决策文档第 1 节）。
+2. **没有 Release / Git tag 概念**：构建的 `commit_sha` 取自沙箱，未打 tag。**已拍板：Day 30
+   前不区分开发版/发布版**，不实现 Release，只保留 `commit_sha` 回溯；Day 30 后再加 `channel`。
 3. **端到端仍分步操作**：需求 → 开发 → 测试 → 构建 → 部署没有一条命令/一个页面串起来；
    Day 19。
-4. **应用容器无资源限制**：`docker run` 未加 `--memory/--cpus`，生成的应用可能拖垮宿主机；
-   也未做健康探针。
-5. **旧容器与路由文件堆积**：每次重新部署会停旧容器但不删除，`aif-app-*` 会累积；
-   `traefik-dynamic` 里的 `.yml.off` 也不会清理。需要一个保留策略（部署成功即删旧容器，
-   或每日清理任务）。
-6. **模型网关不稳定**：`glm-5.3-flash` 是推理模型，长输出会被网关 504 或截断；当前靠
-   每个 Agent 的 `max_tokens` 预算硬扛（验收脚本里 3000–8000）。生产上需要超时/重试/
-   降级策略，或换非推理模型。
+4. **应用容器无资源限制**：`docker run` 未加 `--memory/--cpus`。**已拍板：按 Docker VM 的 85%
+   限制**（单容器 22.75 GiB / 10 CPU，见决策文档第 3 节）。
+5. **旧容器与路由文件堆积**：每次重新部署会停旧容器但不删除。**已拍板：部署成功即删旧容器与
+   旧路由；镜像保留，孤儿每日巡检**（见决策文档第 4 节）。
+6. **模型网关不稳定**：`glm-5.3-flash` 是推理模型，长输出会被网关 504 或截断。**已拍板：取消
+   `glm-5.3-flash`，改用 `Qwen3.8-27B-AWQ`**，并重新标定 `max_tokens`（决策文档第 5 节）。
 7. **内网镜像源 403**：`docker.nju.edu.cn` 对 `docker:27-cli`、部分基础镜像返回 403；
    重建 builder 必须 `docker build --pull=false`。需要把 builder 基础镜像固化到本地仓库，
    或在 Dockerfile 里用本地 tag。
@@ -87,12 +86,19 @@
 
 ## 4. 建议的下一段工作
 
-1. **Day 18 版本管理**：Git tag + `m08_releases`（或复用 deployments 增加 `release` 标记）
-   + 回滚接口 `POST /deployments/{id}/rollback`（重新部署上一 revision 并验证）。
-2. **Day 19 端到端流水线**：一个接口/页面串起 需求 → 开发 → 测试 → 构建 → 部署，失败可重试；
+> 2026-12-04 需求方已拍板：本轮只定决策不开发，下一窗口按 `docs/DECISIONS-2026-12-04.md` 第 6 节执行。
+
+1. **部署回滚**：迁移 0017（`rolled_back_from`）+ `POST /deployments/{id}/rollback` + 前端按钮；
+   验收：v1 → v2 → 回滚 → 新 revision 返回 v1 内容。
+2. **资源限制**：builder 注入 85% 上限（`--memory=23296m --cpus=10 --pids-limit=512`），
+   compose 平台侧限额；部署后 `docker inspect` 断言。
+3. **清理策略**：部署成功删旧容器与旧路由，镜像保留；每日孤儿巡检与磁盘告警。
+4. **模型切换**：先探测 `Qwen3.8-27B-AWQ` 可用性与耗时，再改 provider、脚本选型与预算，
+   跑 `check-agents`/`check-graph` 验证。
+5. **Day 19 端到端流水线**：一条接口/页面串起 需求 → 开发 → 测试 → 构建 → 部署，失败可重试；
    验收：一条需求产出可访问应用。
-3. **交付前加固**：容器资源限制与清理策略、文档端点收紧、登录限流、备份定时。
-4. **测试补强**：至少给 repo 层加事务型集成测试（pytest + 测试库），把 21 步脚本里最贵的
+6. **交付前加固**：文档端点收紧、登录限流、备份定时、CI 增加 compose 冒烟。
+7. **测试补强**：至少给 repo 层加事务型集成测试（pytest + 测试库），把 21 步脚本里最贵的
    两步（真实模型/真实构建）做成可选。
 
 ## 5. 常用命令
@@ -127,7 +133,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\reset-dev.ps1 -Pru
 
 ```powershell
 cd C:\Log\AIfarch
-git log --oneline -3          # 应看到 87fe283
+git log --oneline -3          # 应看到 f041b40
 docker compose ps             # 应看到 7 个 healthy
 docker compose exec -T backend alembic current   # 0016 (head)
 ```
