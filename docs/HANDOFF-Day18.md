@@ -32,6 +32,9 @@
    有 `Qwen3.8-27B-AWQ` 权限的 Base URL + API Key，再用 planner 2000 / architect 4000 /
    coder 6000 / tester 3000 实测回写脚本（`check-agents.ps1`、`check-graph.ps1`、
    `check-day12.ps1` 等的 `glm*` 选型）。
+   2026-12-05 复核补充：`itsub1.loctek.com/v1` 返回 401、`ai-hubs.loctek.com/dsh-gateway`
+   返回 401/404，本机无 vLLM/Ollama 端口，数据库 `m04_providers` 为 0 行；即当前环境
+   不存在第二把可用凭据或本地模型服务，必须由外部提供。
 2. **Release / Git tag / 开发版 vs 发布版未做**：按决策推迟到 Day 30 前，不建 `m08_releases` 表。
 3. **回滚到 `failed` 版本依赖本机镜像**：镜像被清理时返回 422 `DEPLOY_IMAGE_MISSING`；
    这是有意的，避免“回滚成功但容器起不来”。
