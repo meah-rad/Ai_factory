@@ -127,6 +127,20 @@ async def stop_deployment(
 
 
 @router.post(
+    "/deployments/{deployment_id}/rollback",
+    response_model=DeploymentOut,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="回滚到该历史版本（用旧镜像新建一条部署）",
+)
+async def rollback_deployment(
+    deployment_id: uuid.UUID,
+    principal: Principal = Depends(get_principal),
+    session: AsyncSession = Depends(get_session),
+) -> DeploymentOut:
+    return await deploy_service.rollback(principal, session, deployment_id)
+
+
+@router.post(
     "/deployments/{deployment_id}/start",
     response_model=DeploymentOut,
     summary="重新启动已停止的容器",

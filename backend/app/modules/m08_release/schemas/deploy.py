@@ -76,6 +76,7 @@ class DeploymentOut(BaseModel):
     url: str
     status: str
     error_code: str | None
+    rolled_back_from: uuid.UUID | None = None
     log: str = ""
     created_at: datetime
     started_at: datetime | None

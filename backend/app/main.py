@@ -67,6 +67,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         background.append(
             asyncio.create_task(analytics_service.ingest_loop(), name="analytics-ingest")
         )
+    if settings.deploy_patrol_enabled:
+        # Day 18：每日清理孤儿容器/路由，并检查 Docker 磁盘水位。
+        from app.modules.m08_release.service import deploy_maintenance
+
+        background.append(
+            asyncio.create_task(deploy_maintenance.patrol_loop(), name="deploy-patrol")
+        )
 
     yield
     logger.info("app_stopping")

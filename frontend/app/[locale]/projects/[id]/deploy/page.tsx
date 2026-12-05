@@ -52,6 +52,7 @@ export default function ProjectDeployPage() {
   const [imageRef, setImageRef] = useState("");
   const [busy, setBusy] = useState(false);
   const [stopping, setStopping] = useState<string | null>(null);
+  const [rollingBack, setRollingBack] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -114,9 +115,23 @@ export default function ProjectDeployPage() {
     () => deployments.find((item) => item.id === selectedId) ?? deployments[0] ?? null,
     [deployments, selectedId],
   );
+  const rolledBackSource = selected?.rolled_back_from
+    ? deployments.find((item) => item.id === selected.rolled_back_from) ?? null
+    : null;
+  const revisionById = useMemo(
+    () => new Map(deployments.map((item) => [item.id, item.revision])),
+    [deployments],
+  );
 
   const target = plan?.target ?? null;
   const targetPort = target?.port ?? null;
+  const liveDeploymentId = target?.last_deployment_id ?? null;
+
+  // 当前运行版本不能「回滚到自己」；排队中的版本也没有可回滚的镜像。
+  function canRollback(item: Deployment): boolean {
+    if (item.status === "pending" || item.status === "deploying") return false;
+    return item.id !== liveDeploymentId;
+  }
 
   async function saveTarget() {
     setBusy(true);
@@ -181,6 +196,25 @@ export default function ProjectDeployPage() {
       setError(describe(err));
     } finally {
       setStopping(null);
+    }
+  }
+
+  async function rollback(item: Deployment) {
+    setRollingBack(item.id);
+    setError("");
+    setNotice("");
+    try {
+      // 回滚不是「切换状态」，而是用旧镜像新建一次部署，因此会得到新的 revision。
+      const created = await apiRequest<Deployment>(`/deployments/${item.id}/rollback`, {
+        method: "POST",
+      });
+      setSelectedId(created.id);
+      setNotice(t("rollbackQueued"));
+      await load(true);
+    } catch (err) {
+      setError(describe(err));
+    } finally {
+      setRollingBack(null);
     }
   }
 
@@ -314,29 +348,50 @@ export default function ProjectDeployPage() {
           <ul className="mt-3 space-y-2">
             {deployments.map((item) => (
               <li key={item.id}>
-                <button
-                  className={`w-full rounded-lg border px-3 py-2 text-left text-xs transition ${
+                <div
+                  className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs transition ${
                     selected?.id === item.id
                       ? "border-foreground/40 bg-white/5"
                       : "border-border hover:bg-white/5"
                   }`}
-                  onClick={() => setSelectedId(item.id)}
-                  type="button"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium">
-                      v{item.revision} · {item.container_name}
-                    </span>
-                    <span className={`rounded-full border px-2 py-0.5 ${statusTone(item.status)}`}>
-                      {t(`status_${item.status}`)}
-                    </span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-3 text-muted-foreground">
-                    <span>{item.image_ref}</span>
-                    <span>: {item.port}</span>
-                    <span>{formatDateTime(item.created_at, locale)}</span>
-                  </div>
-                </button>
+                  <button
+                    className="min-w-0 flex-1 text-left"
+                    onClick={() => setSelectedId(item.id)}
+                    type="button"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium">
+                        v{item.revision} · {item.container_name}
+                      </span>
+                      <span className={`rounded-full border px-2 py-0.5 ${statusTone(item.status)}`}>
+                        {t(`status_${item.status}`)}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-3 text-muted-foreground">
+                      <span>{item.image_ref}</span>
+                      <span>: {item.port}</span>
+                      <span>{formatDateTime(item.created_at, locale)}</span>
+                      {item.rolled_back_from && revisionById.has(item.rolled_back_from) ? (
+                        <span>
+                          {t("rolledBackFrom", {
+                            revision: revisionById.get(item.rolled_back_from) ?? "?",
+                          })}
+                        </span>
+                      ) : null}
+                    </div>
+                  </button>
+                  {canRollback(item) ? (
+                    <button
+                      className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-white/5 disabled:opacity-50"
+                      onClick={() => void rollback(item)}
+                      disabled={rollingBack !== null || busy}
+                      type="button"
+                    >
+                      {rollingBack === item.id ? t("rollingBack") : t("rollback")}
+                    </button>
+                  ) : null}
+                </div>
               </li>
             ))}
           </ul>
@@ -375,6 +430,9 @@ export default function ProjectDeployPage() {
           <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
             <span>{selected.url || `http://localhost:${selected.port}`}</span>
             <span>{selected.image_ref}</span>
+            {rolledBackSource ? (
+              <span>{t("rolledBackFrom", { revision: rolledBackSource.revision })}</span>
+            ) : null}
             {selected.error_code ? <span className="text-rose-300">{selected.error_code}</span> : null}
           </div>
           <pre className="mt-3 max-h-72 overflow-auto rounded-lg border border-border bg-black/40 p-3 text-[11px] leading-relaxed text-muted-foreground">

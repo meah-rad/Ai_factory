@@ -78,3 +78,14 @@
 5. 以上通过后再做 Day 19 端到端流水线（需求进、可访问应用出）。
 
 > 明确：本轮（2026-12-04 这次对话）不开始上述开发，只落决策与清理。
+
+## 7. Day 18 执行结果（2026-12-05）
+
+- 第 1–3、5 项已完成：迁移 0017 + 回滚 API/前端/三语、builder 资源注入 + compose 限额、
+  成功后清理 + 每日巡检、`tests/test_deploy_rollback.py`、`scripts/check-day18.ps1`；
+  详见 `docs/HANDOFF-Day18.md` 与 `docs/architecture/ADR-034-deploy-rollback-and-resource-limits.md`。
+- 第 4 项（模型切换）**未执行**：实测两个已配置 provider 都无 `Qwen3.8-27B-AWQ` 权限——
+  Loctek 只列出 `glm-5.3-flash`（Qwen 403 `key_model_access_denied`），A6API 只列出
+  `gpt-6-sol`（Qwen 403 `model_not_allowed`）。按“先验证可用性再切换”，本轮不改
+  provider 与脚本选型；拿到有权限的凭据后，用 planner 2000 / architect 4000 /
+  coder 6000 / tester 3000 实测并回写脚本。

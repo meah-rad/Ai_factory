@@ -163,12 +163,23 @@ services:
       DEPLOY_NETWORK: ${DEPLOY_NETWORK:-aif-edge}
       DEPLOY_PORT_START: ${DEPLOY_PORT_START:-9100}
       DEPLOY_PORT_END: ${DEPLOY_PORT_END:-9199}
+      # Day 18：应用容器统一资源上限（Docker VM 的 85%），部署接口不可绕过。
+      DEPLOY_MEMORY_LIMIT: ${DEPLOY_MEMORY_LIMIT:-23296m}
+      DEPLOY_MEMORY_SWAP: ${DEPLOY_MEMORY_SWAP:-23296m}
+      DEPLOY_CPU_LIMIT: ${DEPLOY_CPU_LIMIT:-10}
+      DEPLOY_PIDS_LIMIT: ${DEPLOY_PIDS_LIMIT:-512}
+      DISK_ALERT_PERCENT: ${DISK_ALERT_PERCENT:-80}
       TRAEFIK_DYNAMIC_DIR: /traefik/dynamic
       TZ: UTC
     volumes:
       - workspaces:/workspaces
       - traefik-dynamic:/traefik/dynamic
       - /var/run/docker.sock:/var/run/docker.sock
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 4G
     healthcheck:
       test:
         - CMD
@@ -215,6 +226,11 @@ services:
       DEPLOY_PORT_START: ${DEPLOY_PORT_START:-9100}
       DEPLOY_PORT_END: ${DEPLOY_PORT_END:-9199}
       DEPLOY_NETWORK: ${DEPLOY_NETWORK:-aif-edge}
+      DEPLOY_CLEANUP_OLD_ENABLED: ${DEPLOY_CLEANUP_OLD_ENABLED:-true}
+      DEPLOY_PATROL_ENABLED: ${DEPLOY_PATROL_ENABLED:-true}
+      DEPLOY_PATROL_INTERVAL_SECONDS: ${DEPLOY_PATROL_INTERVAL_SECONDS:-86400}
+      DEPLOY_PATROL_INITIAL_DELAY_SECONDS: ${DEPLOY_PATROL_INITIAL_DELAY_SECONDS:-300}
+      DEPLOY_DISK_ALERT_PERCENT: ${DISK_ALERT_PERCENT:-80}
       TRAEFIK_LOG_DIR: ${TRAEFIK_LOG_DIR:-/traefik-logs}
       RUNTIME_SAMPLER_ENABLED: ${RUNTIME_SAMPLER_ENABLED:-true}
       ANALYTICS_INGEST_ENABLED: ${ANALYTICS_INGEST_ENABLED:-true}

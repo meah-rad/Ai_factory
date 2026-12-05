@@ -106,6 +106,13 @@ class Deployment(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
     log: Mapped[str] = mapped_column(Text, nullable=False, default="")
     error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # 回滚来源：本记录是用哪一条历史部署的镜像创建的（普通部署为 NULL）。
+    rolled_back_from: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("m08_deployments.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("m01_users.id", ondelete="SET NULL"), nullable=True
     )

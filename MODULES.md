@@ -469,10 +469,12 @@ def parse_test_output(text: str, *, root: str | None = None) -> ParsedRun  # 纯
 |---|---|---|
 | `m08_images` | `id, project_id, version, tag, commit_sha, dockerfile, status, build_log, image_id, size_bytes, duration_ms, error_code, finished_at` | 镜像构建（Day 15 已落地） |
 | `m08_deploy_targets` | `id, project_id, kind(traefik|port), app_host, port, image_ref, env(jsonb), enabled, last_deployment_id, last_deployed_at` | 项目部署目标；域名与端口全局唯一（Day 16） |
-| `m08_deployments` | `id, target_id, project_id, revision, image_ref, container_name, port, url, status, log, error_code, started_at, finished_at` | 每次上线一条，`revision` 按项目自增（Day 16） |
-| `m08_releases` | `id, project_id, image_id, version, changelog, is_current, created_at` | 发布版本（Day 18） |
+| `m08_deployments` | `id, target_id, project_id, revision, image_ref, container_name, port, url, status, log, error_code, rolled_back_from, started_at, finished_at` | 每次上线一条，`revision` 按项目自增；回滚也新建一条并记录来源（Day 16/18） |
 
-**对外接口（Day 15 构建 / Day 16 部署）**
+> `m08_releases`（Git tag / Release 记录）按 `docs/DECISIONS-2026-12-04.md` 推迟到 Day 30 前，
+> Day 18 不建表、不实现开发版/发布版区分。
+
+**对外接口（Day 15 构建 / Day 16 部署 / Day 18 回滚）**
 
 ```python
 async def dockerfile_preview(session, principal, project_id) -> DockerfilePreviewOut
@@ -486,6 +488,7 @@ async def plan(principal, session, project_id) -> DeployPlanOut
 async def deploy(principal, session, project_id, payload) -> DeploymentOut   # 202，后台执行
 async def stop_deployment(principal, session, deployment_id) -> DeploymentOut
 async def start_deployment(principal, session, deployment_id) -> DeploymentOut
+async def rollback(principal, session, deployment_id) -> DeploymentOut       # 202，用旧镜像新建一条
 ```
 
 **规则**：
@@ -502,7 +505,13 @@ async def start_deployment(principal, session, deployment_id) -> DeploymentOut
 - 部署目标一个项目一条：域名全局唯一、端口从 9100–9199 分配且首次分配后固定；
   只有「本项目成功构建的 tag」能部署（`DEPLOY_IMAGE_MISSING` 422）。
 - 部署是异步的：POST 只占位（`pending` + `revision`），builder 启容器，失败也落库；
-  重新部署会先停掉上一版容器（单实例），历史记录保留供 Day 18 回滚。
+  重新部署会先停掉上一版容器（单实例），历史记录保留供回滚。
+- 回滚复用同一 target/端口，以来源镜像新建 `revision=max+1` 的记录，`rolled_back_from`
+  指向来源；不覆盖历史、不新增状态；镜像已被清理时 422（Day 18，ADR-034）。
+- 应用容器由 builder 固定注入 `--memory/--memory-swap/--cpus/--pids-limit`（默认 VM 的 85%），
+  backend 无法绕过；平台容器用 compose limits，sandbox 保持更严格的 1 GiB/256 进程（Day 18）。
+- 部署成功后删除上一版容器与路由；失败时删除半成品并恢复旧容器；每日孤儿巡检按
+  `deployed/pending/deploying` 的 keep 清单清理容器与无主路由，镜像不自动 prune（Day 18）。
 - Traefik 3.1 的 Docker provider 与 Engine 29 API 不兼容，路由改由 builder 写
   `aif-traefik-dynamic` 卷的 file provider 配置（ADR-032）；backend 仍然不碰 socket。
 

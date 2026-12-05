@@ -17,7 +17,7 @@
 |---|---|---|---|
 | Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | ✅ 已完成 |
 | Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具/开发链路） | ✅ 已完成（Day 12 ✅） |
-| Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | 🟡 进行中（Day 17 ✅） |
+| Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | 🟡 进行中（Day 18 ✅） |
 | Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ⬜ 未开始 |
 | Phase 5 | Day 26–30 | 稳定性、安全与正式验收 | ⬜ 未开始 |
 
@@ -364,12 +364,22 @@ curl -s "http://localhost:8000/api/v1/deployments/<deployment_id>" \
   -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
 curl -s -X POST "http://localhost:8000/api/v1/deployments/<deployment_id>/stop" \
   -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
+
+# 回滚到某个历史版本（202；用旧镜像新建一条 revision=max+1 的部署）
+curl -s -X POST "http://localhost:8000/api/v1/deployments/<deployment_id>/rollback" \
+  -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
 ```
 
-容器由 `builder` 以固定参数启动（`aif-app-<slug>-vN`，端口 9100–9199，`--network aif-edge`）；
+容器由 `builder` 以固定参数启动（`aif-app-<slug>-vN`，端口 9100–9199，`--network aif-edge`），
+并统一注入 `--memory=23296m --memory-swap=23296m --cpus=10 --pids-limit=512`（Docker VM 的 ~85%，
+可用 `DEPLOY_MEMORY_LIMIT / DEPLOY_CPU_LIMIT / DEPLOY_PIDS_LIMIT` 调整）；
 `aif-traefik` 监听 80，按 `Host(...)` 路由。Traefik v3.1 的 Docker provider 与 Engine 29 不兼容，
 路由由 builder 写入 `aif-traefik-dynamic` 卷的 file provider 配置（`.yml.off` 表示停止）。
-前端页面在 `/projects/<project_id>/deploy`。详见 [ADR-032](docs/architecture/ADR-032-app-deployment.md)。
+部署成功后旧容器与旧路由自动删除；失败会删半成品并恢复旧容器；每日孤儿巡检按
+`deployed/pending/deploying` 记录对账（镜像不自动 prune）。
+前端页面在 `/projects/<project_id>/deploy`。详见
+[ADR-032](docs/architecture/ADR-032-app-deployment.md) 与
+[ADR-034](docs/architecture/ADR-034-deploy-rollback-and-resource-limits.md)。
 
 ### 运行监控与使用分析（Day 17）
 

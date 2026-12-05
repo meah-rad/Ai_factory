@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.errors import (
+    ContainerNotFound,
     DeployActive,
     DeploymentNotFound,
     DeployImageMissing,
@@ -50,6 +51,8 @@ HOST_RE = re.compile(
     r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
 )
 SLUG_RE = re.compile(r"[^a-z0-9-]+")
+# 可以回滚到的历史状态。failed 只是候选：还要求镜像仍在本机。
+ROLLBACKABLE_STATUSES = ("deployed", "stopped", "failed")
 
 _MAX_CONCURRENT_DEPLOYS = 2
 _deploy_semaphore: asyncio.Semaphore | None = None
@@ -71,6 +74,15 @@ async def _load_project(session: AsyncSession, principal: Principal, project_id:
 
 def _slug(value: str) -> str:
     return SLUG_RE.sub("-", value.lower()).strip("-") or "app"
+
+
+def _container_name(slug: str, revision: int) -> str:
+    return f"aif-app-{_slug(slug)[:48]}-v{revision}"
+
+
+def rollback_allowed(status: str, *, is_current: bool) -> bool:
+    """回滚策略（Day 18）：历史版本可回滚，当前运行版本不需要回滚。"""
+    return status in ROLLBACKABLE_STATUSES and not (status == "deployed" and is_current)
 
 
 def _safe_host(value: str) -> str:
@@ -111,6 +123,7 @@ def _deployment_out(item: Deployment) -> DeploymentOut:
         url=item.url,
         status=item.status,
         error_code=item.error_code,
+        rolled_back_from=item.rolled_back_from,
         log=item.log or "",
         created_at=item.created_at,
         started_at=item.started_at,
@@ -233,7 +246,7 @@ async def deploy(
         raise DeployActive()
 
     revision = await repo.latest_revision(session, target_id=target.id) + 1
-    container_name = f"aif-app-{_slug(project.slug)[:48]}-v{revision}"
+    container_name = _container_name(project.slug, revision)
     item = await repo.create_deployment(
         session,
         target_id=target.id,
@@ -253,6 +266,76 @@ async def deploy(
     )
     _schedule(item.id)
     return _deployment_out(item)
+
+
+async def rollback(
+    principal: Principal,
+    session: AsyncSession,
+    deployment_id: uuid.UUID,
+) -> DeploymentOut:
+    """回滚到某个历史版本（Day 18，ADR-033）。
+
+    做法是「用旧镜像新开一条部署」而不是重启旧容器：
+    * 旧容器可能已经被清理（Day 18 起成功部署会删除上一版容器）；
+    * 新记录保留完整审计链，回滚本身也是一次可追溯的部署；
+    * 仍然复用项目唯一的 DeployTarget（域名 + 端口），因此回滚后访问地址不变。
+    """
+    require_permission(principal, "project:write")
+    source = await _get_owned(session, principal, deployment_id)
+    project = await _load_project(session, principal, source.project_id)
+    if project.status == "archived":
+        raise ProjectArchived()
+
+    target = await repo.get_target_for_project(
+        session, project_id=project.id, team_id=project.team_id
+    )
+    if target is None:
+        target = await repo.get_target_any(session, target_id=source.target_id)
+    if target is None:
+        raise DeployTargetNotFound()
+
+    if not rollback_allowed(
+        source.status, is_current=target.last_deployment_id == source.id
+    ):
+        raise ValidationFailed("只能回滚到历史版本（已部署、已停止或失败的部署）")
+
+    if source.status == "failed" and not await _image_exists(source.image_ref):
+        raise DeployImageMissing("该版本的镜像已不在本机，无法回滚")
+
+    if await repo.active_deployment(session, project_id=project.id) is not None:
+        raise DeployActive()
+
+    revision = await repo.latest_revision(session, target_id=target.id) + 1
+    container_name = _container_name(project.slug, revision)
+    item = await repo.create_deployment(
+        session,
+        target_id=target.id,
+        project_id=project.id,
+        team_id=project.team_id,
+        revision=revision,
+        image_ref=source.image_ref,
+        container_name=container_name,
+        port=target.port,
+        created_by=principal.user_id,
+        rolled_back_from=source.id,
+    )
+    await session.commit()
+    await session.refresh(item)
+    logger.info(
+        "deploy_rollback_queued",
+        extra={
+            "deployment_id": str(item.id),
+            "source_deployment_id": str(source.id),
+            "image": source.image_ref,
+        },
+    )
+    _schedule(item.id)
+    return _deployment_out(item)
+
+
+async def _image_exists(image_ref: str) -> bool:
+    body = await _builder_get("/images/inspect", {"ref": image_ref})
+    return bool(body.get("exists"))
 
 
 async def _resolve_image(
@@ -374,55 +457,69 @@ async def _run_deploy(deployment_id: uuid.UUID) -> None:
         await _update(deployment_id, status="deploying", started_at=datetime.now(UTC))
 
         # 单实例：先停掉该项目仍在运行的旧容器，避免同端口冲突与流量分裂。
-        async with factory() as session:
-            for old in await repo.live_deployments(session, project_id=project_id):
-                if old.id == deployment_id:
-                    continue
-                try:
-                    await _builder_post("/containers/stop", {"name": old.container_name})
-                except DeployUnavailable:
-                    raise
-                except Exception:  # noqa: BLE001 - 旧容器可能已经不在了
-                    logger.warning("deploy_stop_old_failed", extra={"name": old.container_name})
-                await repo.update_deployment(
-                    session, old.id, status="stopped", finished_at=datetime.now(UTC)
-                )
-            await session.commit()
-
-        labels = {
-            "traefik.enable": "true",
-            f"traefik.http.routers.{container_name}.rule": f"Host(`{app_host}`)",
-            f"traefik.http.routers.{container_name}.entrypoints": "web",
-            f"traefik.http.services.{container_name}.loadbalancer.server.port": "8080",
-            "aifactory.managed": "true",
-        }
-        payload = {
-            "image": image_ref,
-            "name": container_name,
-            "port": port,
-            "env": env,
-            "labels": labels,
-        }
+        # old_items 还会在失败时用来把旧版本启动回来（Day 18）。
+        old_items: list[tuple[uuid.UUID, str]] = []
         try:
+            async with factory() as session:
+                for old in await repo.live_deployments(session, project_id=project_id):
+                    if old.id == deployment_id:
+                        continue
+                    old_items.append((old.id, old.container_name))
+                    try:
+                        body = await _builder_post(
+                            "/containers/stop", {"name": old.container_name}
+                        )
+                        if not body.get("ok"):
+                            logger.warning(
+                                "deploy_stop_old_failed",
+                                extra={"name": old.container_name},
+                            )
+                    except DeployUnavailable:
+                        raise
+                    except Exception:  # noqa: BLE001 - 旧容器可能已经不在了
+                        logger.warning(
+                            "deploy_stop_old_failed", extra={"name": old.container_name}
+                        )
+                    await repo.update_deployment(
+                        session, old.id, status="stopped", finished_at=datetime.now(UTC)
+                    )
+                await session.commit()
+
+            labels = {
+                "traefik.enable": "true",
+                f"traefik.http.routers.{container_name}.rule": f"Host(`{app_host}`)",
+                f"traefik.http.routers.{container_name}.entrypoints": "web",
+                f"traefik.http.services.{container_name}.loadbalancer.server.port": "8080",
+                "aifactory.managed": "true",
+            }
+            payload = {
+                "image": image_ref,
+                "name": container_name,
+                "port": port,
+                "env": env,
+                "labels": labels,
+            }
             body = await _builder_post(
                 "/containers/run", payload, timeout=get_settings().deploy_request_timeout_seconds
             )
         except DeployUnavailable as exc:
-            await _update(
+            await _fail_current(
                 deployment_id,
-                status="failed",
                 error_code="DEPLOY_UNAVAILABLE",
                 log=str(exc.message),
-                finished_at=datetime.now(UTC),
+                container_name=container_name,
+                old_items=old_items,
             )
-            raise
+            # 已经收敛为 failed，不能再抛给 _run_deploy_safe 覆盖成 DEPLOY_CRASHED。
+            return
+
         if not body.get("ok"):
-            await _update(
+            await _fail_current(
                 deployment_id,
-                status="failed",
                 error_code="DEPLOY_CONTAINER_FAILED",
-                log=str(body.get("log") or body.get("error") or "docker run 失败")[:200_000],
-                finished_at=datetime.now(UTC),
+                log=str(body.get("log") or body.get("error") or "docker run 失败"),
+                container_name=container_name,
+                old_items=old_items,
             )
             return
 
@@ -448,6 +545,97 @@ async def _run_deploy(deployment_id: uuid.UUID) -> None:
             "deploy_succeeded",
             extra={"deployment_id": str(deployment_id), "url": url, "port": port},
         )
+        # 新版本已上线，删除上一版容器与 Traefik 路由文件，只保留当前运行版本。
+        if get_settings().deploy_cleanup_old_enabled:
+            await _remove_old_versions(old_items)
+
+
+async def _fail_current(
+    deployment_id: uuid.UUID,
+    *,
+    error_code: str,
+    log: str,
+    container_name: str,
+    old_items: list[tuple[uuid.UUID, str]],
+) -> None:
+    """新版本启动失败：删除半成品容器，把旧版本恢复运行（Day 18，ADR-034）。"""
+    await _update(
+        deployment_id,
+        status="failed",
+        error_code=error_code,
+        log=log[:200_000],
+        finished_at=datetime.now(UTC),
+    )
+    # 新旧版本共用同一个宿主端口，必须先删掉半成品，旧容器才能重新启动。
+    await _discard_container(container_name)
+    await _restore_old(old_items)
+
+
+async def _discard_container(name: str) -> None:
+    try:
+        body = await _builder_post("/containers/remove", {"name": name}, timeout=120)
+        if not body.get("ok"):
+            logger.warning(
+                "deploy_discard_failed",
+                extra={"name": name, "error": body.get("error")},
+            )
+    except Exception:  # noqa: BLE001 - 清理失败不能掩盖原始失败原因
+        logger.warning("deploy_discard_failed", extra={"name": name})
+
+
+async def _restore_old(old_items: list[tuple[uuid.UUID, str]]) -> None:
+    for deployment_id, name in old_items:
+        try:
+            body = await _builder_post("/containers/start", {"name": name}, timeout=120)
+        except Exception:  # noqa: BLE001
+            logger.warning("deploy_restore_old_failed", extra={"name": name})
+            continue
+        if not body.get("ok"):
+            logger.warning("deploy_restore_old_failed", extra={"name": name})
+            continue
+        try:
+            await _update(deployment_id, status="deployed", finished_at=None)
+        except Exception:  # noqa: BLE001
+            logger.exception("deploy_restore_old_record_failed")
+
+
+async def _remove_old_versions(old_items: list[tuple[uuid.UUID, str]]) -> None:
+    for _deployment_id, name in old_items:
+        try:
+            body = await _builder_post("/containers/remove", {"name": name}, timeout=120)
+            if not body.get("ok"):
+                logger.warning(
+                    "deploy_cleanup_old_failed",
+                    extra={"name": name, "error": body.get("error")},
+                )
+        except Exception:  # noqa: BLE001 - 清理是尽力而为，不影响部署结果
+            logger.warning("deploy_cleanup_old_failed", extra={"name": name})
+
+
+async def _builder_get(
+    path: str, params: dict, *, timeout: float | None = None
+) -> dict:
+    settings = get_settings()
+    url = f"{settings.builder_url.rstrip('/')}{path}"
+    try:
+        async with httpx.AsyncClient(timeout=timeout or 60.0) as client:
+            response = await client.get(
+                url,
+                params=params,
+                headers={"X-Builder-Token": settings.builder_token},
+            )
+    except httpx.HTTPError as exc:
+        logger.warning("builder_unavailable", extra={"path": path, "error": str(exc)})
+        raise DeployUnavailable() from exc
+    try:
+        return response.json() if response.content else {}
+    except ValueError:
+        return {"ok": False, "error": "builder 返回了非 JSON 响应"}
+
+
+def _is_missing_container(body: dict) -> bool:
+    text = f"{body.get('error') or ''} {body.get('log') or ''}"
+    return "No such container" in text or "容器不存在" in text
 
 
 async def _builder_post(
@@ -481,6 +669,8 @@ async def stop_deployment(
             body = await _builder_post("/containers/stop", {"name": item.container_name})
         except DeployUnavailable:
             raise
+        if not body.get("ok") and not _is_missing_container(body):
+            raise ValidationFailed(str(body.get("error") or "停止容器失败"))
         await repo.update_deployment(
             session,
             item.id,
@@ -500,16 +690,31 @@ async def start_deployment(
     item = await _get_owned(session, principal, deployment_id)
     if item.status != "stopped":
         raise ValidationFailed("只有已停止的部署可以重新启动")
+    # 单实例：只有该版本是当前唯一运行版本时才允许启动，否则会和新版本抢端口。
+    live = await repo.live_deployments(session, project_id=item.project_id)
+    if any(other.id != item.id for other in live):
+        raise ValidationFailed("已有运行中的版本，请先停止它，或直接回滚")
     try:
         body = await _builder_post("/containers/start", {"name": item.container_name})
     except DeployUnavailable:
         raise
+    if not body.get("ok"):
+        if _is_missing_container(body):
+            raise ContainerNotFound("容器已被清理，请用「回滚到此版本」重新部署")
+        raise ValidationFailed(str(body.get("error") or "启动容器失败"))
     await repo.update_deployment(
         session,
         item.id,
         status="deployed",
         log=str(body.get("log") or item.log or "")[:200_000],
         finished_at=datetime.now(UTC),
+    )
+    await repo.update_target(
+        session,
+        item.target_id,
+        last_deployment_id=item.id,
+        last_deployed_at=datetime.now(UTC),
+        updated_at=datetime.now(UTC),
     )
     await session.commit()
     await session.refresh(item)

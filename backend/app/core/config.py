@@ -78,6 +78,12 @@ class Settings(BaseSettings):
     deploy_port_end: int = Field(default=9199, ge=1, le=65535)
     deploy_network: str = "aif-edge"
     deploy_request_timeout_seconds: float = Field(default=180.0, ge=10.0, le=600.0)
+    # Day 18：成功部署后删除上一版容器与路由；每日清理孤儿容器/路由。
+    deploy_cleanup_old_enabled: bool = True
+    deploy_patrol_enabled: bool = True
+    deploy_patrol_interval_seconds: int = Field(default=86_400, ge=300, le=86_400)
+    deploy_patrol_initial_delay_seconds: int = Field(default=300, ge=0, le=3_600)
+    deploy_disk_alert_percent: int = Field(default=80, ge=50, le=99)
 
     # ---------------------- 运行管理 / 使用分析（Day 17）-----------------------
     # Traefik 的 accesslog 与 backend 共享同一个卷；解析失败不影响服务启动。

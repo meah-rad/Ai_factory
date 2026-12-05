@@ -48,6 +48,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 19. **构建系统**（`check-day15.ps1`，真实构建镜像 / 版本自增 / 失败收敛 / 团队隔离）
 20. **应用部署**（`check-day16.ps1`，真实容器 / Traefik 路由 / 启停 / 冲突与隔离）
 21. **运行与使用分析**（`check-day17.ps1`，容器状态/采样/日志/重启 / access.log 采集 / PV·UV·评分 / 隔离）
+22. **回滚与资源上限**（`check-day18.ps1`，v1→v2→回滚 v1 / 端口与 Traefik / 容器上限 inspect / 巡检 dry-run / 隔离）
+
+## check-day18.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day18.ps1
+```
+
+真实构建并部署两个版本后回滚（约 60–150 秒）。断言：v1 部署成功且 `docker inspect`
+的 memory/swap 为 23296m、NanoCpus=10、PidsLimit=512；v2 覆盖后 v1 容器被删除、记录为
+`stopped`；有运行版本时启动旧版本 422；回滚创建 `revision=3` 且 `rolled_back_from` 指向 v1，
+端口与 Traefik 都返回 v1 内容、v2 容器被删除；当前版本回滚自身 422；后端巡检 dry-run
+的 keep 非空且无孤儿；停止后启动已清理容器 404 `CONTAINER_NOT_FOUND`；跨团队与未知
+部署 404；builder 平台限额 2 CPU / 4 GiB。
+
+> 脚本必须保存为 **UTF-8 with BOM + CRLF**：Windows PowerShell 5.1 会把无 BOM 的 UTF-8
+> 按 GBK 解码，汉字尾字节可能吞掉后面的引号，导致 here-string/语法解析失败。
 
 ## check-day17.ps1
 

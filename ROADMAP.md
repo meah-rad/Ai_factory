@@ -297,8 +297,17 @@ pending/building 构建（409 `BUILD_ACTIVE`），后台任务异常也强制收
 p95=2ms`；非法 range 422、member 采集 403、跨团队 404。
 **未做**：Prometheus 指标导出、日志 SSE 流、采样阈值可配置（Day 18 之后）。
 
-### Day 18 — 版本管理 ⬜
-Git commit / tag、Release 记录、开发版 vs 发布版、历史版本回滚。
+### Day 18 — 版本管理与运行加固 ✅（2026-12-05）
+
+历史版本回滚（迁移 0017 + `POST /deployments/{id}/rollback` + 前端按钮 + 三语文案）、
+应用容器资源上限（builder 固定注入 + compose 平台 limits）、部署后旧容器/路由清理、
+每日孤儿巡检与磁盘水位告警（ADR-034）。
+
+**按决策未做**：Git commit/tag、Release 记录、开发版 vs 发布版区分——推迟到 Day 30 前
+（`docs/DECISIONS-2026-12-04.md` §2）。
+
+**模型切换**：`Qwen3.8-27B-AWQ` 在两个已配置 provider 上均 403（无模型权限），本轮不改选型，
+待凭据后执行（ADR-034 §5）。
 
 ### Day 19 — 完整生产流水线 ⬜
 打通：需求 → PRD → 任务 → 开发 → 测试 → 构建 → 发布 → 运行。

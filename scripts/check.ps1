@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 <#
-    一键自检：验证 Day 1–17 验收标准
+    一键自检：验证 Day 1–18 验收标准
       1) docker compose 配置语法
       2) 七个服务容器全部 running（且 healthy）
       3) 文档一致性（ADR 文件存在、MODULES 含 M11、无陈旧 M01–M10 引用）
@@ -22,6 +22,8 @@
      18) 测试中心（真实运行/用例解析/失败归因/通过率趋势/团队隔离）
      19) 构建系统（Dockerfile 模板/真实镜像/构建日志/失败收敛/版本自增/团队隔离）
      20) 应用部署（目标/版本/真实容器/Traefik 路由/启停/冲突与隔离）
+     21) 运行与使用分析（容器状态/采样/日志/重启 / access.log 采集 / PV·UV·评分）
+     22) 回滚与资源上限（v1→v2→回滚 / 容器限制 inspect / 巡检 dry-run / 隔离）
 
     用法： powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
            （本机只有 Windows PowerShell 5.1，没有 pwsh 7）
@@ -218,6 +220,11 @@ try {
     Test-Step '运行与使用分析' {
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day17.ps1')
         if ($LASTEXITCODE -ne 0) { throw "check-day17.ps1 退出码 $LASTEXITCODE" }
+    }
+
+    Test-Step '回滚与资源上限' {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day18.ps1')
+        if ($LASTEXITCODE -ne 0) { throw "check-day18.ps1 退出码 $LASTEXITCODE" }
     }
 }finally {
     Pop-Location

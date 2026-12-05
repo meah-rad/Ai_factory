@@ -278,7 +278,48 @@
 - **`check-pipeline.ps1` 自检自身写错**：缺角色用例把 A 的 token 配 B 的 team → 404 噪声；
   增加「未创建成功就退出」的守卫。
 
+### Added — Day 18（回滚 + 资源上限 + 清理，2026-12-05）
+
+- **M08 部署回滚（迁移 0017）**：`m08_deployments.rolled_back_from` 自引用外键
+  `ON DELETE SET NULL` + 索引；`POST /deployments/{id}/rollback`（`project:write`，
+  跨团队 404）复用同一 target/端口，以来源镜像新建 `revision = max + 1` 的部署，
+  走完整「停旧 → 起新 → 写路由」链路；目标镜像缺失 422 `DEPLOY_IMAGE_MISSING`，
+  回滚到当前运行版本 422 `VALIDATION_FAILED`。
+- **前端回滚入口**：部署历史每行「回滚到此版本」（当前运行版本与 pending/deploying 不显示），
+  显示「回滚自 vN」，成功后跳到新部署详情；三语新增 `rollback / rollingBack /
+  rollbackQueued / rolledBackFrom`。
+- **应用容器资源上限**：builder 的 `docker run` 固定注入
+  `--memory=23296m --memory-swap=23296m --cpus=10 --pids-limit=512`（默认按 Docker VM
+  26.76 GiB / 12 vCPU 的 ~85%），可用 `DEPLOY_MEMORY_LIMIT` 等环境变量调整；
+  compose 给 builder 加 2 CPU / 4 GiB `deploy.resources.limits`；sandbox 维持
+  `mem_limit=1g / pids_limit=256` 的严格隔离。
+- **旧版本清理**：部署成功后删除上一版容器与 `.yml/.yml.off` 路由；失败时删除半成品容器
+  并尝试恢复旧容器；`stop`/`start` 现在会检查 builder 返回，容器被清理后启动返回
+  404 `CONTAINER_NOT_FOUND`，有运行版本时拒绝启动旧版本。
+- **每日孤儿巡检**：lifespan 启动 `deploy-patrol`（默认 86400s、延迟 300s），按
+  `deployed/pending/deploying` 记录生成 keep 清单，经 builder
+  `POST /maintenance/orphans` 删除孤儿容器与路由；`GET /system/disk` 超过
+  `DISK_ALERT_PERCENT` 只告警，镜像不自动 prune。
+- **builder 新接口**：`GET /containers/list`、`GET /images/inspect`、`GET /system/disk`、
+  `POST /containers/remove`、`POST /maintenance/orphans`；请求体上限 16KB → 256KB。
+- **测试与验收**：`tests/test_deploy_rollback.py`（回滚资格、容器名、缺容器识别、
+  `rolled_back_from` schema）；`scripts/check-day18.ps1` 覆盖 v1→v2→回滚 v1（端口与
+  Traefik 都回到 v1、v2 容器已删、`rolled_back_from` 正确）、资源 `docker inspect`
+  断言、巡检 dry-run、单实例保护、跨团队与未知部署 404；`scripts/test.ps1` 共 101 passed。
+- `docs/architecture/ADR-034-deploy-rollback-and-resource-limits.md`；新增环境变量
+  `DEPLOY_MEMORY_LIMIT / DEPLOY_MEMORY_SWAP / DEPLOY_CPU_LIMIT / DEPLOY_PIDS_LIMIT /
+  DEPLOY_CLEANUP_OLD_ENABLED / DEPLOY_PATROL_* / DISK_ALERT_PERCENT`。
+
+### Changed — Day 18
+
+- **模型切换暂缓**：`Qwen3.8-27B-AWQ` 探测失败——Loctek 仅提供 `glm-5.3-flash`
+  （Qwen 403 `key_model_access_denied`），A6API 仅提供 `gpt-6-sol`
+  （Qwen 403 `model_not_allowed`）。按「先验证可用性再切换」的决策，本轮不改
+  provider 与脚本选型，待有权限的凭据后执行（ADR-034 §5）。
+
 ### Added — Day 17（运行管理 + 使用分析，2026-12-04）
+
+
 
 - **M09 运行中心（迁移 0015）**：`m09_container_stats`（CPU/内存/网络采样）与
   `m09_log_entries`（日志原文）；后台 30s 采样所有 `deployed` 容器，异常判据为

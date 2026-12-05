@@ -86,6 +86,7 @@ async def create_deployment(
     container_name: str,
     port: int,
     created_by: uuid.UUID | None,
+    rolled_back_from: uuid.UUID | None = None,
 ) -> Deployment:
     deployment = Deployment(
         target_id=target_id,
@@ -98,6 +99,7 @@ async def create_deployment(
         url="",
         status="pending",
         log="",
+        rolled_back_from=rolled_back_from,
         created_by=created_by,
     )
     session.add(deployment)

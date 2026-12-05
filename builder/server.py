@@ -10,6 +10,7 @@ import hmac
 import json
 import os
 import re
+import shutil
 import subprocess
 import threading
 import time
@@ -28,6 +29,14 @@ ENV_KEY_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
 DEPLOY_NETWORK = os.environ.get("DEPLOY_NETWORK", "aif-edge")
 DEPLOY_PORT_START = int(os.environ.get("DEPLOY_PORT_START", "9100"))
 DEPLOY_PORT_END = int(os.environ.get("DEPLOY_PORT_END", "9199"))
+# 应用容器的统一资源上限（Day 18，ADR-035）：Docker VM 的 85%，不可由部署接口绕过。
+DEPLOY_MEMORY_LIMIT = os.environ.get("DEPLOY_MEMORY_LIMIT", "23296m")
+DEPLOY_MEMORY_SWAP = os.environ.get("DEPLOY_MEMORY_SWAP", DEPLOY_MEMORY_LIMIT)
+DEPLOY_CPU_LIMIT = os.environ.get("DEPLOY_CPU_LIMIT", "10")
+DEPLOY_PIDS_LIMIT = os.environ.get("DEPLOY_PIDS_LIMIT", "512")
+DISK_ALERT_PERCENT = int(os.environ.get("DISK_ALERT_PERCENT", "80"))
+MEMORY_RE = re.compile(r"^[0-9]{1,6}[bkmg]$", re.IGNORECASE)
+CPU_RE = re.compile(r"^[0-9]{1,3}(\.[0-9]{1,3})?$")
 # Traefik 3.1 的 Docker provider 只讲 Docker API 1.24，而本机 Engine 29 最低 1.44，
 # 因此路由走 file provider：builder 启动/停止容器时同步写动态配置。
 TRAEFIK_DYNAMIC_DIR = os.environ.get("TRAEFIK_DYNAMIC_DIR", "")
@@ -68,6 +77,60 @@ def _traefik_toggle(name: str, enabled: bool) -> None:
         parked.replace(path)
     elif not enabled and path.exists():
         path.replace(parked)
+
+
+def _traefik_remove(name: str) -> bool:
+    """删除容器对应的路由文件（含停用后的 .yml.off）。"""
+    if not TRAEFIK_DYNAMIC_DIR:
+        return False
+    removed = False
+    for candidate in (
+        _traefik_config_path(name),
+        _traefik_config_path(name).with_suffix(".yml.off"),
+    ):
+        if not candidate.exists():
+            continue
+        try:
+            candidate.unlink()
+            removed = True
+        except OSError:
+            continue
+    return removed
+
+
+def _resource_limit_args() -> list[str]:
+    """校验并生成 docker run 的资源限制参数（Day 18，ADR-035）。"""
+    if not MEMORY_RE.match(DEPLOY_MEMORY_LIMIT):
+        raise ValueError("DEPLOY_MEMORY_LIMIT 必须形如 512m / 4g")
+    if not MEMORY_RE.match(DEPLOY_MEMORY_SWAP):
+        raise ValueError("DEPLOY_MEMORY_SWAP 必须形如 512m / 4g")
+    if not CPU_RE.match(DEPLOY_CPU_LIMIT) or float(DEPLOY_CPU_LIMIT) <= 0:
+        raise ValueError("DEPLOY_CPU_LIMIT 必须是正数，例如 2 或 1.5")
+    try:
+        pids = int(DEPLOY_PIDS_LIMIT)
+    except ValueError as exc:
+        raise ValueError("DEPLOY_PIDS_LIMIT 必须是整数") from exc
+    if pids < 16:
+        raise ValueError("DEPLOY_PIDS_LIMIT 不能小于 16")
+    return [
+        "--memory",
+        DEPLOY_MEMORY_LIMIT,
+        "--memory-swap",
+        DEPLOY_MEMORY_SWAP,
+        "--cpus",
+        DEPLOY_CPU_LIMIT,
+        "--pids-limit",
+        str(pids),
+    ]
+
+
+def _resource_limits() -> dict:
+    return {
+        "memory": DEPLOY_MEMORY_LIMIT,
+        "memory_swap": DEPLOY_MEMORY_SWAP,
+        "cpus": float(DEPLOY_CPU_LIMIT),
+        "pids": int(DEPLOY_PIDS_LIMIT),
+    }
 
 
 _build_lock = threading.Lock()
@@ -140,6 +203,11 @@ def _containers_run(payload: dict) -> tuple[int, dict]:
             return _error("label 键不合法")
         label_args.extend(["--label", f"{key}={value[:200]}"])
 
+    try:
+        limit_args = _resource_limit_args()
+    except ValueError as exc:
+        return _error(str(exc), status=503)
+
     argv = [
         "docker",
         "run",
@@ -150,6 +218,7 @@ def _containers_run(payload: dict) -> tuple[int, dict]:
         "unless-stopped",
         "--network",
         DEPLOY_NETWORK,
+        *limit_args,
         "-p",
         f"{port}:8080",
         *env_args,
@@ -173,7 +242,13 @@ def _containers_run(payload: dict) -> tuple[int, dict]:
             _traefik_route(name, host)
         except OSError as exc:
             log = (log + f"\n[traefik] 写路由失败：{exc}").strip()
-    return 200, {"ok": True, "container": name, "log": log, "port": port}
+    return 200, {
+        "ok": True,
+        "container": name,
+        "log": log,
+        "port": port,
+        "limits": _resource_limits(),
+    }
 
 
 def _container_op(payload: dict, action: str) -> tuple[int, dict]:
@@ -296,6 +371,190 @@ def _container_restart(payload: dict) -> tuple[int, dict]:
         return _error(f"docker restart 失败（退出码 {code}）", status=422, log=log)
     _traefik_toggle(name, True)
     return 200, {"ok": True, "container": name, "log": log}
+
+
+def _container_remove(payload: dict) -> tuple[int, dict]:
+    """删除应用容器及其路由文件（Day 18）：清理旧版本与孤儿都用它。"""
+    name = payload.get("name")
+    if not isinstance(name, str) or not CONTAINER_RE.match(name):
+        return _error("name 必须匹配 aif-app-<slug>")
+    code, log = _docker(["docker", "rm", "-f", name], timeout=120)
+    missing = "No such container" in log
+    if code != 0 and not missing:
+        return _error(f"docker rm 失败（退出码 {code}）", status=422, log=log)
+    route_removed = _traefik_remove(name)
+    return 200, {
+        "ok": True,
+        "container": name,
+        "removed": code == 0,
+        "route_removed": route_removed,
+        "log": log,
+    }
+
+
+def _containers_list(_payload: dict) -> tuple[int, dict]:
+    code, log = _docker(
+        [
+            "docker",
+            "ps",
+            "-a",
+            "--filter",
+            "name=aif-app-",
+            "--format",
+            "{{.Names}}\t{{.State}}",
+        ],
+        timeout=30,
+    )
+    if code != 0:
+        return _error("列出容器失败", status=503, log=log)
+    items = []
+    for line in log.splitlines():
+        name, _, state = line.partition("\t")
+        if CONTAINER_RE.match(name):
+            items.append({"name": name, "state": state or "unknown"})
+    return 200, {"ok": True, "items": items}
+
+
+def _image_inspect(payload: dict) -> tuple[int, dict]:
+    """部署前确认镜像仍在本机（Day 18 回滚用）。"""
+    ref = payload.get("ref") or payload.get("image")
+    if not isinstance(ref, str) or not TAG_RE.match(ref):
+        return _error("ref 必须是 aifactory/apps/<slug>:v<数字>")
+    code, log = _docker(
+        ["docker", "image", "inspect", "-f", "{{.Id}} {{.Size}}", ref], timeout=30
+    )
+    if code != 0:
+        return 200, {"ok": True, "ref": ref, "exists": False, "log": log}
+    image_id, _, size_text = log.strip().partition(" ")
+    try:
+        size_bytes = int(size_text.strip() or "0")
+    except ValueError:
+        size_bytes = 0
+    return 200, {
+        "ok": True,
+        "ref": ref,
+        "exists": True,
+        "image_id": image_id,
+        "size_bytes": size_bytes,
+    }
+
+
+def _system_disk(_payload: dict) -> tuple[int, dict]:
+    """磁盘水位：容器/镜像/构建缓存占用 + 文件系统百分比（Day 18 磁盘告警）。"""
+    usage = shutil.disk_usage("/")
+    percent = round(usage.used / usage.total * 100, 1) if usage.total else 0.0
+    code, log = _docker(["docker", "system", "df", "--format", "{{json .}}"], timeout=30)
+    rows: list[dict] = []
+    if code == 0:
+        for line in log.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                raw = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(raw, dict):
+                rows.append(
+                    {
+                        "type": raw.get("Type", ""),
+                        "total": raw.get("Total", ""),
+                        "active": raw.get("Active", ""),
+                        "size": raw.get("Size", ""),
+                        "reclaimable": raw.get("Reclaimable", ""),
+                    }
+                )
+    return 200, {
+        "ok": True,
+        "disk": {
+            "total_bytes": usage.total,
+            "used_bytes": usage.used,
+            "free_bytes": usage.free,
+            "percent": percent,
+        },
+        "alert": percent >= DISK_ALERT_PERCENT,
+        "alert_percent": DISK_ALERT_PERCENT,
+        "docker": rows,
+        "log": log if code != 0 else "",
+    }
+
+
+def _maintenance_orphans(payload: dict) -> tuple[int, dict]:
+    """孤儿巡检（Day 18，ADR-034）。
+
+    `keep` 是后端所有「仍应存在」的容器名（deployed/deploying）；不在其中的
+    aif-app-* 容器与路由文件都是垃圾。默认 dry-run，apply=true 才真删。
+    """
+    keep_raw = payload.get("keep") or []
+    if not isinstance(keep_raw, list):
+        return _error("keep 必须是容器名数组")
+    keep: set[str] = set()
+    for name in keep_raw:
+        if not isinstance(name, str) or not CONTAINER_RE.match(name):
+            return _error("keep 里包含不合法的容器名")
+        keep.add(name)
+    apply = bool(payload.get("apply", False))
+
+    code, log = _docker(
+        [
+            "docker",
+            "ps",
+            "-a",
+            "--filter",
+            "name=aif-app-",
+            "--format",
+            "{{.Names}}\t{{.State}}",
+        ],
+        timeout=30,
+    )
+    if code != 0:
+        return _error("列出容器失败", status=503, log=log)
+    containers: list[dict] = []
+    for line in log.splitlines():
+        name, _, state = line.partition("\t")
+        if CONTAINER_RE.match(name) and name not in keep:
+            containers.append({"name": name, "state": state or "unknown"})
+
+    routes: list[str] = []
+    if TRAEFIK_DYNAMIC_DIR:
+        directory = Path(TRAEFIK_DYNAMIC_DIR)
+        if directory.is_dir():
+            for path in sorted(directory.glob("*.yml*")):
+                name = path.name
+                if name.endswith(".yml.off"):
+                    name = name[: -len(".yml.off")]
+                elif name.endswith(".yml"):
+                    name = name[: -len(".yml")]
+                else:
+                    continue
+                if CONTAINER_RE.match(name) and name not in keep:
+                    routes.append(path.name)
+
+    removed_containers: list[str] = []
+    removed_routes: list[str] = []
+    if apply:
+        for item in containers:
+            code, rm_log = _docker(["docker", "rm", "-f", item["name"]], timeout=120)
+            if code == 0 or "No such container" in rm_log:
+                removed_containers.append(item["name"])
+        for route_name in routes:
+            name = (
+                route_name[: -len(".yml.off")]
+                if route_name.endswith(".yml.off")
+                else route_name[: -len(".yml")]
+            )
+            _traefik_remove(name)
+            removed_routes.append(route_name)
+
+    return 200, {
+        "ok": True,
+        "dry_run": not apply,
+        "kept": sorted(keep),
+        "containers": containers,
+        "routes": routes,
+        "removed_containers": removed_containers,
+        "removed_routes": removed_routes,
+    }
 
 
 def _build(payload: dict) -> tuple[int, dict]:
@@ -446,6 +705,27 @@ class Handler(BaseHTTPRequestHandler):
             status, body = _container_stats({"name": (query.get("name") or [""])[0]})
             self._send(status, body)
             return
+        if self.path.startswith("/containers/list"):
+            if not self._authorized():
+                return
+            status, body = _containers_list({})
+            self._send(status, body)
+            return
+        if self.path.startswith("/images/inspect"):
+            if not self._authorized():
+                return
+            from urllib.parse import parse_qs, urlparse
+
+            query = parse_qs(urlparse(self.path).query)
+            status, body = _image_inspect({"ref": (query.get("ref") or [""])[0]})
+            self._send(status, body)
+            return
+        if self.path.startswith("/system/disk"):
+            if not self._authorized():
+                return
+            status, body = _system_disk({})
+            self._send(status, body)
+            return
         self._send(404, {"ok": False, "error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802
@@ -455,6 +735,8 @@ class Handler(BaseHTTPRequestHandler):
             "/containers/stop",
             "/containers/start",
             "/containers/restart",
+            "/containers/remove",
+            "/maintenance/orphans",
         }:
             self._send(404, {"ok": False, "error": "not found"})
             return
@@ -462,7 +744,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if length <= 0 or length > 16_384:
+            if length <= 0 or length > 262_144:
                 self._send(413, {"ok": False, "error": "请求体过大"})
                 return
             payload = json.loads(self.rfile.read(length).decode("utf-8"))
@@ -480,6 +762,10 @@ class Handler(BaseHTTPRequestHandler):
             status, body = _container_op(payload, "stop")
         elif self.path == "/containers/restart":
             status, body = _container_restart(payload)
+        elif self.path == "/containers/remove":
+            status, body = _container_remove(payload)
+        elif self.path == "/maintenance/orphans":
+            status, body = _maintenance_orphans(payload)
         else:
             status, body = _container_op(payload, "start")
         duration_ms = int((time.monotonic() - started) * 1000)

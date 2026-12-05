@@ -29,6 +29,7 @@ export type Deployment = {
   status: DeployStatus;
   error_code: string | null;
   log: string;
+  rolled_back_from: string | null;
   created_at: string;
   started_at: string | null;
   finished_at: string | null;

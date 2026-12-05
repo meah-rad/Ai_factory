@@ -82,6 +82,7 @@
 | ADR-31 | 构建系统 | **独立 `builder` 侧车唯一持有 `docker.sock`，backend 只走带密钥的内网 HTTP；上下文限定 `/workspaces` 项目根，tag 固定 `aifactory/apps/<slug>:v<N>`；工作区自带 Dockerfile 优先，否则按技术栈生成并写回；失败一律落库并收敛状态，不允许停在 building** | backend 不挂 socket 是既定安全边界；写回 Dockerfile 才能让构建可复现、可排障；版本自增避免同一 commit 重复构建互相覆盖；内网镜像源不可靠，基础镜像固定为本机已有 tag；见 `docs/architecture/ADR-031-build-system.md` |
 | ADR-32 | 应用部署 | **目标与部署分离：一个项目一个域名/固定端口的目标，每次上线一条 revision 记录；部署异步 202 + 轮询；容器由 builder 用固定 argv 启停；路由由 builder 写 Traefik file provider 动态 YAML（`.yml.off` 表示停止）** | 域名/端口是项目属性而部署是事件流；backend 不碰 socket；Traefik v3.1 的 Docker provider 与 Engine 29（最低 API 1.44）不兼容且镜像拉不到，file provider 是本机可用的最小方案；单实例先保证可交付，多副本留 V1.1；见 `docs/architecture/ADR-032-app-deployment.md` |
 | ADR-33 | 运行与使用分析 | **M09 只读容器现状（inspect/stats/logs），M11 从 Traefik access.log 增量采集并按天汇总评分；采集与采样都用 lifespan 里的 asyncio 周期任务，不引入 Celery/worker；IP 只存盐化哈希，UV 为区间 distinct，评分可解释** | 当前没有 broker/worker 的运维预算，asyncio 周期任务已足够且可平移到 Celery；原始日志是事实、指标是派生视图；隐私边界决定只存哈希；见 `docs/architecture/ADR-033-runtime-and-analytics.md` |
+| ADR-34 | 部署回滚与资源上限 | **回滚 = 用旧镜像新建一条 `revision=max+1` 的部署并记录 `rolled_back_from`；资源上限由 builder 在 `docker run` 固定注入（VM 的 ~85%）且不可被请求覆盖；成功删旧容器/路由、失败恢复旧版本；每日按 keep 清单巡检孤儿，镜像不自动 prune** | 运行事实必须每次一条记录才能审计；上限放在唯一的 Docker 执行点才不可绕过；失败时旧版本必须还在；镜像可能被历史版本引用，自动 prune 会让回滚失效；见 `docs/architecture/ADR-034-deploy-rollback-and-resource-limits.md` |
 
 > ADR-15 与 ADR-16 是 Day 1 结束时由需求方追加的范围，两条都改变了「V1.0 不做」清单，
 > 因此以独立 ADR 文件记录背景、选项与代价，而不是直接改结论。
