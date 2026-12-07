@@ -50,6 +50,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 21. **运行与使用分析**（`check-day17.ps1`，容器状态/采样/日志/重启 / access.log 采集 / PV·UV·评分 / 隔离）
 22. **回滚与资源上限**（`check-day18.ps1`，v1→v2→回滚 v1 / 端口与 Traefik / 容器上限 inspect / 巡检 dry-run / 隔离）
 23. **端到端生产**（`check-day19.ps1`，一条需求跑完 PRD→任务→开发→测试→构建→部署→验证 / 八段审计 / 容器上限 / 取消与重试 / 隔离）
+24. **权限与项目白名单**（`check-day20.ps1`，owner/admin/member/viewer 四账号 / `deploy:execute` / 项目名单外 404 / scorecard 与 CSV 两档）
+
+## check-day20.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day20.ps1
+```
+
+四账号矩阵（约 20 秒，无需模型）：owner 建团队并邀请 admin/member/viewer；
+viewer 建项目 403、写 Skill 403、改部署目标 403、usage 403、scorecard 200、导出 403；
+member 建项目 201、写 Skill 201、写 Provider 403、部署 403、usage 200、导出 403；
+admin 写 Provider 201、设部署目标 200、导出 200。项目白名单：owner 给项目加 viewer 后，
+未列出的 member 变 404、owner 仍 200、项目 viewer 可读不可写；再加 editor 后可写但仍不能
+部署；移除后 404；跨团队 404。
 
 ## check-day19.ps1
 

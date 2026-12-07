@@ -108,6 +108,7 @@ async def translate(mapping: Mapping[str, str], locale: str, *, key=None) -> str
 | `m02_projects` | `id, team_id, name, slug, description, locale, locales(jsonb), status, tech_stack(jsonb), git_url, created_by, deleted_at` | 项目主表；`locale` 决定 PRD/注释语言，`locales` 是**生成应用要产出的语言列表**（ADR-015） |
 | `m02_project_requirements` | `id, project_id, version, raw_text, prd(jsonb), source, created_by` | 需求与 PRD，**只追加不改写**（迭代靠新版本） |
 | `m02_project_configs` | `id, project_id, key, value(jsonb)` | 项目级配置（模型、Skill、构建参数） |
+| `m02_project_members` | `project_id, user_id, role, added_by, created_at` | 项目成员白名单（ADR-036）；有行后名单外 404，`editor`/`viewer` 只收窄 |
 
 **状态**：`draft → active → archived`，允许 `draft→archived` 与 `archived→active`（恢复）；`archived→draft` 非法。
 `archived` 对**写操作**一律 409 `PROJECT_ARCHIVED`（改名称、追加需求、改配置都拒绝）。
@@ -128,7 +129,16 @@ async def append_requirement(principal, project_id, payload) -> Requirement
 async def get_configs(principal, project_id) -> dict[str, Any]
 async def patch_configs(principal, project_id, values: dict) -> dict[str, Any]  # value=null 删除键
 async def assert_project_in_team(session, project_id, team_id) -> None    # 供 M03/M06/M08/M11
+async def list_project_members(principal, project_id) -> list[...]
+async def add_project_member(principal, project_id, payload) -> ...
+async def update_project_member(principal, project_id, user_id, role) -> ...
+async def remove_project_member(principal, project_id, user_id) -> None  # team:manage
 ```
+
+**项目白名单（Day 20，ADR-036）**：判权统一走
+`project_access.require_project_permission(session, principal, project_id, permission)`：
+团队矩阵 → 项目加载 → owner/admin 旁路 → 无成员行放行 → 名单外 404 → 项目角色上限。
+`editor` cap = `{project:read, project:write}`，`viewer` cap = `{project:read}`。
 
 **关键规则**
 

@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { ProjectStatusBadge } from "@/components/ProjectStatusBadge";
 import { ApiError, apiRequest } from "@/lib/api";
 import { Link, useRouter } from "@/lib/navigation";
+import { canRole, useTeamRole } from "@/lib/permissions";
 import {
   TECH_STACK_KEYS,
   formatDateTime,
@@ -49,6 +50,9 @@ export default function ProjectDetailPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const projectId = params.id;
+  const { role } = useTeamRole();
+  const canWrite = canRole(role, "project:write");
+  const canDeploy = canRole(role, "deploy:execute");
 
   const [project, setProject] = useState<Project | null>(null);
   const [requirements, setRequirements] = useState<Requirement[]>([]);
@@ -245,12 +249,14 @@ export default function ProjectDetailPage() {
         >
           {t("openWorkspace")} →
         </Link>
+        {canWrite ? (
         <Link
           href={`/projects/${projectId}/develop`}
           className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 text-xs text-emerald-300 hover:bg-emerald-400/15"
         >
           {t("openDevelop")} →
         </Link>
+        ) : null}
         <Link
           href={`/projects/${projectId}/tests`}
           className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/40 bg-sky-400/10 px-3 py-1.5 text-xs text-sky-300 hover:bg-sky-400/15"
@@ -263,17 +269,27 @@ export default function ProjectDetailPage() {
         >
           {t("openBuilds")} →
         </Link>
+        {canWrite ? (
         <Link
           href={`/projects/${projectId}/production`}
           className="inline-flex items-center gap-1.5 rounded-lg border border-orange-400/40 bg-orange-400/10 px-3 py-1.5 text-xs text-orange-300 hover:bg-orange-400/15"
         >
           {t("openProduction")} →
         </Link>
+        ) : null}
+        {canDeploy ? (
         <Link
           href={`/projects/${projectId}/deploy`}
           className="inline-flex items-center gap-1.5 rounded-lg border border-fuchsia-400/40 bg-fuchsia-400/10 px-3 py-1.5 text-xs text-fuchsia-300 hover:bg-fuchsia-400/15"
         >
           {t("openDeploy")} →
+        </Link>
+        ) : null}
+        <Link
+          href={`/projects/${projectId}/members`}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-white/5"
+        >
+          {t("openMembers")} →
         </Link>
         <Link
           href={`/projects/${projectId}/runtime`}

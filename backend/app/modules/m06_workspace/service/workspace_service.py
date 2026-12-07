@@ -35,6 +35,7 @@ from app.core.sandbox_client import run_command
 from app.modules.m01_users.repo import team_repo
 from app.modules.m02_projects.models.project import Project
 from app.modules.m02_projects.repo import project_repo
+from app.modules.m02_projects.service import project_access
 
 from ..schemas.workspace import (
     CommitOut,
@@ -190,8 +191,9 @@ async def ensure_workspace(
     session: AsyncSession, principal: Principal, project_id: uuid.UUID
 ) -> WorkspaceOut:
     """幂等：目录、Git 仓库、.gitignore、首个提交都在这里补齐。"""
-    require_permission(principal, "project:write")
-    project = await _load_project(session, principal, project_id)
+    project = await project_access.require_project_permission(
+        session, principal, project_id, "project:write"
+    )
     _guard_archived(project)
     team_slug = await _team_slug(session, project)
     root = workspace_root_dir(team_slug, project.slug)
@@ -225,8 +227,9 @@ async def ensure_workspace(
 async def get_workspace(
     session: AsyncSession, principal: Principal, project_id: uuid.UUID
 ) -> WorkspaceOut:
-    require_permission(principal, "project:read")
-    project = await _load_project(session, principal, project_id)
+    project = await project_access.require_project_permission(
+        session, principal, project_id, "project:read"
+    )
     team_slug = await _team_slug(session, project)
     root = workspace_root_dir(team_slug, project.slug)
     initialized = root.is_dir() and await _is_initialized(root)
@@ -242,8 +245,9 @@ async def get_workspace(
 async def list_tree(
     session: AsyncSession, principal: Principal, project_id: uuid.UUID, path: str = ""
 ) -> TreeOut:
-    require_permission(principal, "project:read")
-    project = await _load_project(session, principal, project_id)
+    project = await project_access.require_project_permission(
+        session, principal, project_id, "project:read"
+    )
     team_slug = await _team_slug(session, project)
     root = workspace_root_dir(team_slug, project.slug)
     if not root.is_dir():
@@ -295,8 +299,9 @@ def _rel(root: Path, target: Path) -> str:
 async def read_file(
     session: AsyncSession, principal: Principal, project_id: uuid.UUID, path: str
 ) -> FileOut:
-    require_permission(principal, "project:read")
-    project = await _load_project(session, principal, project_id)
+    project = await project_access.require_project_permission(
+        session, principal, project_id, "project:read"
+    )
     team_slug = await _team_slug(session, project)
     root = workspace_root_dir(team_slug, project.slug)
     relative = normalize_relative(path)
@@ -337,8 +342,9 @@ async def write_file(
     content: str,
     commit_message: str | None = None,
 ) -> FileOut:
-    require_permission(principal, "project:write")
-    project = await _load_project(session, principal, project_id)
+    project = await project_access.require_project_permission(
+        session, principal, project_id, "project:write"
+    )
     _guard_archived(project)
     team_slug = await _team_slug(session, project)
     root = workspace_root_dir(team_slug, project.slug)
@@ -371,8 +377,9 @@ async def write_file(
 async def delete_file(
     session: AsyncSession, principal: Principal, project_id: uuid.UUID, path: str
 ) -> None:
-    require_permission(principal, "project:write")
-    project = await _load_project(session, principal, project_id)
+    project = await project_access.require_project_permission(
+        session, principal, project_id, "project:write"
+    )
     _guard_archived(project)
     team_slug = await _team_slug(session, project)
     root = workspace_root_dir(team_slug, project.slug)
@@ -394,8 +401,9 @@ async def delete_file(
 async def git_status(
     session: AsyncSession, principal: Principal, project_id: uuid.UUID
 ) -> GitStatusOut:
-    require_permission(principal, "project:read")
-    project = await _load_project(session, principal, project_id)
+    project = await project_access.require_project_permission(
+        session, principal, project_id, "project:read"
+    )
     team_slug = await _team_slug(session, project)
     root = workspace_root_dir(team_slug, project.slug)
     if not await _is_initialized(root):
@@ -429,8 +437,9 @@ async def git_diff(
     未跟踪文件在 `git diff` 里是空的 —— 这里补一份「新增文件」的合成 diff，
     让界面上的「查看 diff」对新文件也有意义。空 path 表示整个工作区。
     """
-    require_permission(principal, "project:read")
-    project = await _load_project(session, principal, project_id)
+    project = await project_access.require_project_permission(
+        session, principal, project_id, "project:read"
+    )
     team_slug = await _team_slug(session, project)
     root = workspace_root_dir(team_slug, project.slug)
     if not await _is_initialized(root):
@@ -479,8 +488,9 @@ async def git_diff(
 async def git_log(
     session: AsyncSession, principal: Principal, project_id: uuid.UUID, *, limit: int = 20
 ) -> GitLogOut:
-    require_permission(principal, "project:read")
-    project = await _load_project(session, principal, project_id)
+    project = await project_access.require_project_permission(
+        session, principal, project_id, "project:read"
+    )
     team_slug = await _team_slug(session, project)
     root = workspace_root_dir(team_slug, project.slug)
     result = await _git(
@@ -504,8 +514,9 @@ async def git_log(
 async def commit(
     session: AsyncSession, principal: Principal, project_id: uuid.UUID, *, message: str
 ) -> CommitOut:
-    require_permission(principal, "project:write")
-    project = await _load_project(session, principal, project_id)
+    project = await project_access.require_project_permission(
+        session, principal, project_id, "project:write"
+    )
     _guard_archived(project)
     team_slug = await _team_slug(session, project)
     root = workspace_root_dir(team_slug, project.slug)
@@ -526,8 +537,9 @@ async def commit(
 async def exec_command(
     session: AsyncSession, principal: Principal, project_id: uuid.UUID, *, payload
 ) -> ExecOut:
-    require_permission(principal, "project:write")
-    project = await _load_project(session, principal, project_id)
+    project = await project_access.require_project_permission(
+        session, principal, project_id, "project:write"
+    )
     _guard_archived(project)
     team_slug = await _team_slug(session, project)
     root = workspace_root_dir(team_slug, project.slug)

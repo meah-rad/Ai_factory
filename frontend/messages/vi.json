@@ -273,7 +273,8 @@
     "openDeploy": "Triển khai",
     "openRuntime": "Giám sát vận hành",
     "openUsage": "Phân tích sử dụng",
-    "openProduction": "Sản xuất một chạm"
+    "openProduction": "Sản xuất một chạm",
+    "openMembers": "Thành viên"
   },
   "workspace": {
     "title": "Không gian phát triển",
@@ -793,5 +794,43 @@
     "noticeStarted": "Đã bắt đầu sản xuất; tiến độ tự động cập nhật.",
     "noticeCancelled": "Đã yêu cầu hủy; sẽ dừng sau giai đoạn hiện tại.",
     "noticeRetried": "Đã tạo bản ghi thử lại mới."
+  },
+  "team": {
+    "title": "Đội nhóm & quyền",
+    "subtitle": "Quản lý vai trò: owner / admin / member / viewer",
+    "roleHint": "Owner và admin quản lý thành viên, mô hình và skill; member tạo dự án, phát triển, build và triển khai; viewer chỉ đọc (phân tích tổng quan). Danh sách thành viên đội đặt quyền cấp đội, danh sách thành viên dự án thu hẹp phạm vi dự án.",
+    "email": "Email",
+    "role": "Vai trò",
+    "roles": {
+      "owner": "Chủ sở hữu",
+      "admin": "Quản trị",
+      "member": "Thành viên",
+      "viewer": "Chỉ đọc"
+    },
+    "invite": "Mời thành viên",
+    "name": "Tên",
+    "loading": "Đang tải…",
+    "remove": "Xóa khỏi đội",
+    "confirmRemove": "Xóa {email} khỏi đội?"
+  },
+  "projectMembers": {
+    "title": "Thành viên dự án",
+    "subtitle": "Khi dự án có danh sách thành viên, thành viên khác trong đội sẽ không thấy dự án",
+    "hintTitle": "Quyền cấp dự án",
+    "hint": "Owner/admin luôn thấy; khi chưa có thành viên, cả đội đều thấy; sau khi thêm, viewer chỉ đọc và editor có thể sửa dự án và yêu cầu. Triển khai vẫn cần quyền deploy:execute của đội.",
+    "email": "Email",
+    "role": "Vai trò dự án",
+    "roles": {
+      "editor": "Biên tập",
+      "viewer": "Chỉ đọc"
+    },
+    "add": "Thêm thành viên",
+    "readOnly": "Chỉ owner/admin của đội quản lý thành viên dự án.",
+    "name": "Tên",
+    "loading": "Đang tải…",
+    "empty": "Chưa có thành viên dự án (cả đội đều thấy).",
+    "remove": "Xóa",
+    "confirmRemove": "Xóa {email}?",
+    "added": "Đã thêm thành viên dự án."
   }
 }

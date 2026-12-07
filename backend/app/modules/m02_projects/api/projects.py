@@ -18,6 +18,10 @@ from app.modules.m02_projects.schemas.project import (
     ConfigPatchIn,
     ProjectCreateIn,
     ProjectListOut,
+    ProjectMemberAddIn,
+    ProjectMemberListOut,
+    ProjectMemberOut,
+    ProjectMemberPatchIn,
     ProjectOut,
     ProjectPatchIn,
     RequirementCreateIn,
@@ -158,3 +162,58 @@ async def patch_configs(
         principal=principal, project_id=project_id, values=payload.values
     )
     return ConfigOut(project_id=project_id, values=values)
+
+
+@router.get("/{project_id}/members", response_model=ProjectMemberListOut)
+async def list_members(
+    project_id: uuid.UUID, principal: Principal = Depends(get_principal)
+) -> ProjectMemberListOut:
+    items = await project_service.list_project_members(
+        principal=principal, project_id=project_id
+    )
+    return ProjectMemberListOut(items=items)
+
+
+@router.post(
+    "/{project_id}/members",
+    response_model=ProjectMemberOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_member(
+    project_id: uuid.UUID,
+    payload: ProjectMemberAddIn,
+    principal: Principal = Depends(get_principal),
+) -> ProjectMemberOut:
+    return await project_service.add_project_member(
+        principal=principal,
+        project_id=project_id,
+        email=payload.email,
+        role=payload.role,
+    )
+
+
+@router.patch("/{project_id}/members/{user_id}", response_model=ProjectMemberOut)
+async def update_member(
+    project_id: uuid.UUID,
+    user_id: uuid.UUID,
+    payload: ProjectMemberPatchIn,
+    principal: Principal = Depends(get_principal),
+) -> ProjectMemberOut:
+    return await project_service.update_project_member(
+        principal=principal,
+        project_id=project_id,
+        user_id=user_id,
+        role=payload.role,
+    )
+
+
+@router.delete("/{project_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_member(
+    project_id: uuid.UUID,
+    user_id: uuid.UUID,
+    principal: Principal = Depends(get_principal),
+) -> Response:
+    await project_service.remove_project_member(
+        principal=principal, project_id=project_id, user_id=user_id
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

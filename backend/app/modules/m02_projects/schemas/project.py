@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -149,3 +149,24 @@ class ConfigPatchIn(BaseModel):
             if not all(part.replace("-", "").replace("_", "").isalnum() for part in key.split(".")):
                 raise ValueError(f"配置键只能是点分的字母数字：{key}")
         return value
+
+
+class ProjectMemberAddIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    role: Literal["editor", "viewer"] = "viewer"
+
+
+class ProjectMemberPatchIn(BaseModel):
+    role: Literal["editor", "viewer"]
+
+
+class ProjectMemberOut(BaseModel):
+    user_id: uuid.UUID
+    email: str
+    display_name: str
+    role: str
+    created_at: datetime
+
+
+class ProjectMemberListOut(BaseModel):
+    items: list[ProjectMemberOut]

@@ -329,9 +329,11 @@ p95=2ms`；非法 range 422、member 采集 403、跨团队 404。
 
 ## Phase 4：团队化与产品化（Day 20–25）
 
-### Day 20 — 团队权限与资源隔离 ⬜
+### Day 20 — 团队权限与资源隔离 ✅
 项目/API Key/Skill/应用四级权限，成员权限差异可验证；新增 `analytics:read`（viewer 限概览）
-与 `analytics:export`（owner/admin）两档（ADR-016）。
+与 `analytics:export`（owner/admin）两档（ADR-016）。**已完成（ADR-036）**：项目成员白名单
+（`m02_project_members`，迁移 0019）、`deploy:execute` 从 `project:write` 拆出、
+scorecard/CSV 两档、团队成员页与项目成员页、`check-day20.ps1`。
 
 ### Day 21 — 模型与成本管理 ⬜
 调用记录、Token 统计、费用估算、按 Agent/项目聚合、失败记录；Prometheus `/metrics` 暴露实时资源。

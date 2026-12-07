@@ -9,12 +9,13 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.m02_projects.models.project import (
     Project,
     ProjectConfig,
+    ProjectMember,
     ProjectRequirement,
 )
 
@@ -25,10 +26,19 @@ async def list_for_team(
     team_id: uuid.UUID,
     status: str | None = None,
     query: str | None = None,
+    visible_to_user_id: uuid.UUID | None = None,
 ) -> list[Project]:
     stmt = select(Project).where(
         Project.team_id == team_id, Project.deleted_at.is_(None)
     )
+    if visible_to_user_id is not None:
+        # 项目没有成员行 → 团队可见；有成员行 → 只对名单内用户可见
+        member = ProjectMember
+        has_any = exists().where(member.project_id == Project.id)
+        is_member = exists().where(
+            member.project_id == Project.id, member.user_id == visible_to_user_id
+        )
+        stmt = stmt.where(or_(~has_any, is_member))
     if status:
         stmt = stmt.where(Project.status == status)
     if query:
@@ -196,3 +206,61 @@ async def delete_config(
     if row is not None:
         await session.delete(row)
         await session.flush()
+
+
+async def list_members(
+    session: AsyncSession, project_id: uuid.UUID
+) -> list[ProjectMember]:
+    stmt = (
+        select(ProjectMember)
+        .where(ProjectMember.project_id == project_id)
+        .order_by(ProjectMember.created_at.asc())
+    )
+    return list((await session.execute(stmt)).scalars())
+
+
+async def get_member(
+    session: AsyncSession, project_id: uuid.UUID, user_id: uuid.UUID
+) -> ProjectMember | None:
+    stmt = select(ProjectMember).where(
+        ProjectMember.project_id == project_id, ProjectMember.user_id == user_id
+    )
+    return (await session.execute(stmt)).scalar_one_or_none()
+
+
+async def upsert_member(
+    session: AsyncSession,
+    *,
+    project_id: uuid.UUID,
+    user_id: uuid.UUID,
+    role: str,
+    added_by: uuid.UUID | None,
+) -> ProjectMember:
+    row = await get_member(session, project_id, user_id)
+    if row is None:
+        row = ProjectMember(
+            project_id=project_id, user_id=user_id, role=role, added_by=added_by
+        )
+        session.add(row)
+    else:
+        row.role = role
+    await session.flush()
+    return row
+
+
+async def delete_member(
+    session: AsyncSession, project_id: uuid.UUID, user_id: uuid.UUID
+) -> None:
+    row = await get_member(session, project_id, user_id)
+    if row is not None:
+        await session.delete(row)
+        await session.flush()
+
+
+async def has_members(session: AsyncSession, project_id: uuid.UUID) -> bool:
+    stmt = (
+        select(func.count())
+        .select_from(ProjectMember)
+        .where(ProjectMember.project_id == project_id)
+    )
+    return bool((await session.execute(stmt)).scalar_one())

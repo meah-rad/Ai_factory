@@ -79,13 +79,15 @@ try {
         foreach ($f in @(
             'docs/architecture/ADR-015-i18n-multilingual.md',
             'docs/architecture/ADR-016-app-usage-analytics.md',
-            'docs/architecture/ADR-035-production-pipeline.md'
+            'docs/architecture/ADR-035-production-pipeline.md',
+            'docs/architecture/ADR-036-team-permissions-and-project-members.md'
         )) {
             if (-not (Test-Path $f)) { throw "缺少文档 $f" }
         }
         $modules = Get-Content 'MODULES.md' -Raw -Encoding UTF8
         if ($modules -notmatch 'M11') { throw 'MODULES.md 未包含 M11 契约' }
         if ($modules -notmatch 'M12') { throw 'MODULES.md 未包含 M12 契约' }
+        if ($modules -notmatch 'm02_project_members') { throw 'MODULES.md 未包含项目成员白名单契约' }
         $arch = Get-Content 'ARCHITECTURE.md' -Raw -Encoding UTF8
         if ($arch -notmatch 'ADR-16') { throw 'ARCHITECTURE.md 未登记 ADR-16' }
         if ($arch -notmatch 'ADR-35') { throw 'ARCHITECTURE.md 未登记 ADR-35' }
@@ -233,6 +235,11 @@ try {
     Test-Step '端到端生产' {
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day19.ps1')
         if ($LASTEXITCODE -ne 0) { throw "check-day19.ps1 退出码 $LASTEXITCODE" }
+    }
+
+    Test-Step '权限与项目白名单' {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day20.ps1')
+        if ($LASTEXITCODE -ne 0) { throw "check-day20.ps1 退出码 $LASTEXITCODE" }
     }
 }finally {
     Pop-Location

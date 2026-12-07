@@ -319,8 +319,25 @@
   `check-skills`、`check-tools` 全部实测通过。Qwen 仍未在 `/models` 暴露，未采用
   （ADR-034 §5）。
 
-### Added — Day 19（端到端生产流水线，2026-12-07）
+### Added — Day 20（团队权限与项目白名单，2026-12-07）
 
+- **项目成员白名单（迁移 0019）**：`m02_project_members(project_id, user_id, role)`，
+  `editor` / `viewer`；项目一旦有成员行，非 owner/admin 只能看到名单内项目，名单外 404；
+  无成员行时保持全团队可见。
+- **统一判权入口**：`m02_projects/service/project_access.py` 的
+  `require_project_permission` 实现「团队矩阵 ∩ 项目角色」，M02/M06/M08/M11/M12 复用。
+- **部署权限拆分**：`deploy:execute` 从 `project:write` 独立，部署目标/部署/回滚/启停
+  都要求它；构建仍只要求 `project:write`。
+- **分析两档**：viewer 只能读 scorecard（score/grade，不返回明细）；CSV 导出仅 owner/admin，
+  且不含 `ip_hash` / `session_id`。
+- **API**：`GET/POST /projects/{id}/members`、`PATCH/DELETE /projects/{id}/members/{user_id}`；
+  `GET /projects/{id}/scorecard`、`GET /projects/{id}/usage/export`。
+- **前端**：`/settings/team` 团队成员管理、`/projects/{id}/members` 项目成员管理；
+  按团队角色隐藏开发/生产/部署入口；三语新增 `team` / `projectMembers` 词典。
+- **验收**：`scripts/check-day20.ps1`（四账号矩阵 / 白名单 / 导出）；`scripts/test.ps1`
+  119 passed；`scripts/check.ps1` 增至 24 步。
+
+### Added — Day 19（端到端生产流水线，2026-12-07）
 - **新增 M12 生产编排（迁移 0018）**：`m12_production_runs` / `m12_production_steps`，
   八段固定流程 `requirement → prd → tasks → develop → test → build → deploy → verify`，
   每段记录状态、输入输出、Token 与错误；同项目同时只允许一条 `pending/running`。

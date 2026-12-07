@@ -7,6 +7,8 @@
 from __future__ import annotations
 
 import asyncio
+import csv
+import io
 import logging
 import uuid
 from dataclasses import dataclass
@@ -20,11 +22,13 @@ from app.core.errors import AnalyticsRangeInvalid, ProjectNotFound, TeamRequired
 from app.core.principal import Principal
 from app.core.rbac import require_permission
 from app.modules.m02_projects.repo import project_repo
+from app.modules.m02_projects.service import project_access
 from app.modules.m11_analytics.models.analytics import VisitEvent
 from app.modules.m11_analytics.repo import analytics_repo
 from app.modules.m11_analytics.schemas.analytics import (
     AppUsageOut,
     IngestResultOut,
+    ScorecardOut,
     TeamUsageOut,
     UsagePointOut,
     UsageSummaryOut,
@@ -175,12 +179,9 @@ async def rollup_day(session: AsyncSession, day) -> int:
 async def _load_project(session: AsyncSession, principal: Principal, project_id: uuid.UUID):
     if principal.active_team_id is None:
         raise TeamRequired()
-    project = await project_repo.get(
-        session, project_id=project_id, team_id=principal.active_team_id
+    return await project_access.require_project_permission(
+        session, principal, project_id, "project:read"
     )
-    if project is None:
-        raise ProjectNotFound()
-    return project
 
 
 def _points(rows) -> list[UsagePointOut]:
@@ -278,6 +279,70 @@ async def team_usage(
         total_errors=sum(app.errors_5xx for app in apps),
         generated_at=datetime.now(UTC),
     )
+
+
+async def scorecard(
+    principal: Principal, session: AsyncSession, project_id: uuid.UUID
+) -> ScorecardOut:
+    """viewer 可见的最小评分卡：只有分数/等级，不含流量明细（ADR-016）。"""
+    project = await _load_project(session, principal, project_id)
+    require_permission(
+        principal, "analytics:read", team_id=project.team_id, scope="summary"
+    )
+    latest = await analytics_repo.latest_scorecard(session, project_id=project.id)
+    if latest is None:
+        return ScorecardOut(project_id=project.id)
+    return ScorecardOut(
+        project_id=project.id,
+        score=latest.score,
+        grade=latest.grade,
+        day=latest.day,
+        computed_at=latest.computed_at,
+    )
+
+
+async def export_usage_csv(
+    principal: Principal,
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    *,
+    range: str = "7d",
+) -> str:
+    """导出日粒度 CSV（owner/admin）。不含 ip_hash/session_id 等可识别字段。"""
+    project = await _load_project(session, principal, project_id)
+    require_permission(
+        principal, "analytics:export", team_id=project.team_id, scope="detail"
+    )
+    if range not in RANGE_DAYS:
+        raise AnalyticsRangeInvalid()
+    start = range_start(range)
+    rows = await analytics_repo.daily_rows(
+        session, project_id=project.id, start_day=start.date()
+    )
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(
+        ["day", "pv", "uv", "sessions", "errors_5xx", "p95_ms", "bytes_out", "score", "grade"]
+    )
+    for metric, score_row in rows:
+        writer.writerow(
+            [
+                metric.day.isoformat(),
+                metric.pv,
+                metric.uv,
+                metric.sessions,
+                metric.errors_5xx,
+                metric.p95_ms,
+                metric.bytes_out,
+                score_row.score if score_row else "",
+                score_row.grade if score_row else "",
+            ]
+        )
+    logger.info(
+        "analytics_exported",
+        extra={"project_id": str(project.id), "range": range, "rows": len(rows)},
+    )
+    return buffer.getvalue()
 
 
 async def ingest_now(principal: Principal, session: AsyncSession) -> IngestResultOut:

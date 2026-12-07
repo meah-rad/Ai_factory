@@ -34,6 +34,7 @@ from app.core.base import Base, TimestampMixin
 
 PROJECT_STATUSES = ("draft", "active", "archived")
 REQUIREMENT_SOURCES = ("user", "agent", "import")
+PROJECT_MEMBER_ROLES = ("editor", "viewer")
 
 
 class Project(Base, TimestampMixin):
@@ -131,6 +132,46 @@ class ProjectRequirement(Base):
         String(32), nullable=False, server_default=text("'user'")
     )
     created_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("m01_users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+
+class ProjectMember(Base):
+    """项目级成员白名单（Day 20）。
+
+    语义：**项目一旦有成员行，非 owner/admin 的团队成员只能看到被列出的项目**；
+    没有成员行的项目仍按团队角色可见（向后兼容）。项目角色只做收窄：
+    `viewer` 只能读，`editor` 可读写；团队角色仍然是上限（例如团队 viewer 即使被
+    设为项目 editor，也不能写）。
+    """
+
+    __tablename__ = "m02_project_members"
+    __table_args__ = (
+        CheckConstraint(
+            "role IN ('editor', 'viewer')", name="role_valid"
+        ),
+        Index("ix_m02_project_members_user", "user_id"),
+    )
+
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("m02_projects.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("m01_users.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    role: Mapped[str] = mapped_column(
+        String(16), nullable=False, server_default=text("'viewer'")
+    )
+    added_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("m01_users.id", ondelete="SET NULL"),
         nullable=True,

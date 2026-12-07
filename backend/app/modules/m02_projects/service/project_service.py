@@ -31,8 +31,16 @@ from app.core.logging import get_logger
 from app.core.principal import Principal
 from app.core.rbac import require_permission
 from app.modules.m01_users.service import locale_service
-from app.modules.m02_projects.models.project import Project, ProjectRequirement
+from app.modules.m01_users.models.user import User
+from app.modules.m01_users.repo import team_repo
+from app.modules.m02_projects.models.project import (
+    Project,
+    ProjectMember,
+    ProjectRequirement,
+)
 from app.modules.m02_projects.repo import project_repo
+from app.modules.m02_projects.schemas.project import ProjectMemberOut
+from app.modules.m02_projects.service import project_access
 
 logger = get_logger(__name__)
 
@@ -61,21 +69,23 @@ async def list_projects(
     *, principal: Principal, status: str | None = None, query: str | None = None
 ) -> list[Project]:
     team_id = active_team(principal)
-    require_permission(principal, "project:read", team_id=team_id)
+    membership = require_permission(principal, "project:read", team_id=team_id)
+    visible_to = None if membership.role in {"owner", "admin"} else principal.user_id
     async with get_session_factory()() as session:
         return await project_repo.list_for_team(
-            session, team_id=team_id, status=status, query=query
+            session,
+            team_id=team_id,
+            status=status,
+            query=query,
+            visible_to_user_id=visible_to,
         )
 
 
 async def get_project(*, principal: Principal, project_id: uuid.UUID) -> Project:
-    team_id = active_team(principal)
-    require_permission(principal, "project:read", team_id=team_id)
     async with get_session_factory()() as session:
-        project = await project_repo.get(session, project_id=project_id, team_id=team_id)
-    if project is None:
-        raise ProjectNotFound()
-    return project
+        return await project_access.require_project_permission(
+            session, principal, project_id, "project:read"
+        )
 
 
 # ------------------------------ 写入 ------------------------------
@@ -164,11 +174,9 @@ async def update_project(
     _assert_git_url(git_url)
 
     async with transaction() as session:
-        project = await project_repo.get(
-            session, project_id=project_id, team_id=team_id
+        project = await project_access.require_project_permission(
+            session, principal, project_id, "project:write"
         )
-        if project is None:
-            raise ProjectNotFound()
 
         # 只有「状态流转」和「删除」能在归档后发生
         content_changes = any(
@@ -276,11 +284,9 @@ async def append_requirement(
         raise ValidationFailed("需求内容不能为空", details={"field": "raw_text"})
 
     async with transaction() as session:
-        project = await project_repo.get(
-            session, project_id=project_id, team_id=team_id
+        project = await project_access.require_project_permission(
+            session, principal, project_id, "project:write"
         )
-        if project is None:
-            raise ProjectNotFound()
         if project.status == "archived":
             raise ProjectArchived()
         version = await project_repo.count_requirements(session, project_id) + 1
@@ -333,11 +339,9 @@ async def patch_configs(
     require_permission(principal, "project:write", team_id=team_id)
 
     async with transaction() as session:
-        project = await project_repo.get(
-            session, project_id=project_id, team_id=team_id
+        project = await project_access.require_project_permission(
+            session, principal, project_id, "project:write"
         )
-        if project is None:
-            raise ProjectNotFound()
         if project.status == "archived":
             raise ProjectArchived()
         for key, value in values.items():
@@ -409,3 +413,118 @@ async def _unique_slug(
         if not await project_repo.slug_exists(session, team_id=team_id, slug=candidate):
             return candidate
     raise ValidationFailed("无法生成项目标识，请换一个名称")
+
+
+# ------------------------------ 项目成员白名单（Day 20） ------------------------------
+
+
+def _member_out(row: ProjectMember, user: User) -> ProjectMemberOut:
+    return ProjectMemberOut(
+        user_id=row.user_id,
+        email=user.email,
+        display_name=user.display_name,
+        role=row.role,
+        created_at=row.created_at,
+    )
+
+
+async def list_project_members(
+    *, principal: Principal, project_id: uuid.UUID
+) -> list[ProjectMemberOut]:
+    async with get_session_factory()() as session:
+        await project_access.require_project_permission(
+            session, principal, project_id, "project:read"
+        )
+        rows = await project_repo.list_members(session, project_id)
+        out: list[ProjectMemberOut] = []
+        for row in rows:
+            user = await session.get(User, row.user_id)
+            if user is not None:
+                out.append(_member_out(row, user))
+        return out
+
+
+async def _team_user(
+    session: AsyncSession, team_id: uuid.UUID, email: str
+) -> User:
+    from sqlalchemy import func, select
+
+    normalized = email.strip().lower()
+    user = (
+        await session.execute(
+            select(User).where(func.lower(User.email) == normalized)
+        )
+    ).scalar_one_or_none()
+    if user is None or await team_repo.get_membership(session, team_id, user.id) is None:
+        raise NotFound("该用户不在当前团队，请先邀请加入团队")
+    return user
+
+
+async def add_project_member(
+    *,
+    principal: Principal,
+    project_id: uuid.UUID,
+    email: str,
+    role: str,
+) -> ProjectMemberOut:
+    team_id = active_team(principal)
+    require_permission(principal, "team:manage", team_id=team_id)
+    async with transaction() as session:
+        project = await project_repo.get(
+            session, project_id=project_id, team_id=team_id
+        )
+        if project is None:
+            raise ProjectNotFound()
+        user = await _team_user(session, team_id, email)
+        if user.id == principal.user_id:
+            raise ValidationFailed("项目所有者无需加入白名单")
+        row = await project_repo.upsert_member(
+            session,
+            project_id=project_id,
+            user_id=user.id,
+            role=role,
+            added_by=principal.user_id,
+        )
+        return _member_out(row, user)
+
+
+async def update_project_member(
+    *,
+    principal: Principal,
+    project_id: uuid.UUID,
+    user_id: uuid.UUID,
+    role: str,
+) -> ProjectMemberOut:
+    team_id = active_team(principal)
+    require_permission(principal, "team:manage", team_id=team_id)
+    async with transaction() as session:
+        project = await project_repo.get(
+            session, project_id=project_id, team_id=team_id
+        )
+        if project is None:
+            raise ProjectNotFound()
+        user = await session.get(User, user_id)
+        if user is None:
+            raise NotFound("项目成员不存在")
+        row = await project_repo.get_member(session, project_id, user_id)
+        if row is None:
+            raise NotFound("项目成员不存在")
+        row.role = role
+        await session.flush()
+        return _member_out(row, user)
+
+
+async def remove_project_member(
+    *, principal: Principal, project_id: uuid.UUID, user_id: uuid.UUID
+) -> None:
+    team_id = active_team(principal)
+    require_permission(principal, "team:manage", team_id=team_id)
+    async with transaction() as session:
+        project = await project_repo.get(
+            session, project_id=project_id, team_id=team_id
+        )
+        if project is None:
+            raise ProjectNotFound()
+        if await project_repo.get_member(session, project_id, user_id) is None:
+            raise NotFound("项目成员不存在")
+        await project_repo.delete_member(session, project_id, user_id)

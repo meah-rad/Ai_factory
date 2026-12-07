@@ -34,6 +34,7 @@ from app.core.errors import (
 from app.core.logging import get_logger
 from app.core.principal import Principal
 from app.core.rbac import require_permission
+from app.modules.m02_projects.service import project_access
 from app.modules.m08_release.models.deploy import Deployment, DeployTarget
 from app.modules.m08_release.repo import deploy_repo as repo
 from app.modules.m08_release.repo import release_repo
@@ -157,8 +158,9 @@ async def upsert_target(
     payload: DeployTargetIn,
 ) -> DeployTargetOut:
     settings = get_settings()
-    require_permission(principal, "project:write")
-    project = await _load_project(session, principal, project_id)
+    project = await project_access.require_project_permission(
+        session, principal, project_id, "deploy:execute"
+    )
     if project.status == "archived":
         raise ProjectArchived()
 
@@ -230,8 +232,9 @@ async def deploy(
     project_id: uuid.UUID,
     payload: DeploymentIn,
 ) -> DeploymentOut:
-    require_permission(principal, "project:write")
-    project = await _load_project(session, principal, project_id)
+    project = await project_access.require_project_permission(
+        session, principal, project_id, "deploy:execute"
+    )
     if project.status == "archived":
         raise ProjectArchived()
 
@@ -280,9 +283,10 @@ async def rollback(
     * 新记录保留完整审计链，回滚本身也是一次可追溯的部署；
     * 仍然复用项目唯一的 DeployTarget（域名 + 端口），因此回滚后访问地址不变。
     """
-    require_permission(principal, "project:write")
     source = await _get_owned(session, principal, deployment_id)
-    project = await _load_project(session, principal, source.project_id)
+    project = await project_access.require_project_permission(
+        session, principal, source.project_id, "deploy:execute"
+    )
     if project.status == "archived":
         raise ProjectArchived()
 
@@ -660,8 +664,10 @@ async def _builder_post(
 async def stop_deployment(
     principal: Principal, session: AsyncSession, deployment_id: uuid.UUID
 ) -> DeploymentOut:
-    require_permission(principal, "project:write")
     item = await _get_owned(session, principal, deployment_id)
+    await project_access.require_project_permission(
+        session, principal, item.project_id, "deploy:execute"
+    )
     if item.status not in ("deployed", "stopped"):
         raise ValidationFailed("只有已部署或已停止的部署可以启停")
     if item.status == "deployed":
@@ -686,8 +692,10 @@ async def stop_deployment(
 async def start_deployment(
     principal: Principal, session: AsyncSession, deployment_id: uuid.UUID
 ) -> DeploymentOut:
-    require_permission(principal, "project:write")
     item = await _get_owned(session, principal, deployment_id)
+    await project_access.require_project_permission(
+        session, principal, item.project_id, "deploy:execute"
+    )
     if item.status != "stopped":
         raise ValidationFailed("只有已停止的部署可以重新启动")
     # 单实例：只有该版本是当前唯一运行版本时才允许启动，否则会和新版本抢端口。

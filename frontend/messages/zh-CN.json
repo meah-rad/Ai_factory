@@ -273,7 +273,8 @@
     "openDeploy": "部署",
     "openRuntime": "运行监控",
     "openUsage": "使用分析",
-    "openProduction": "一键生产"
+    "openProduction": "一键生产",
+    "openMembers": "项目成员"
   },
   "workspace": {
     "title": "开发工作区",
@@ -793,5 +794,43 @@
     "noticeStarted": "生产流水线已启动，进度会自动刷新。",
     "noticeCancelled": "已请求取消，当前阶段结束后停止。",
     "noticeRetried": "已创建新的重试记录。"
+  },
+  "team": {
+    "title": "团队与权限",
+    "subtitle": "管理成员角色：owner / admin / member / viewer",
+    "roleHint": "owner 与 admin 可管理成员、模型与 Skill；member 可建项目、开发、构建、部署；viewer 只读（仅概览分析）。团队成员名单决定团队级权限，项目成员名单进一步收窄可见项目。",
+    "email": "邮箱",
+    "role": "角色",
+    "roles": {
+      "owner": "所有者",
+      "admin": "管理员",
+      "member": "成员",
+      "viewer": "只读"
+    },
+    "invite": "邀请成员",
+    "name": "姓名",
+    "loading": "加载中…",
+    "remove": "移出团队",
+    "confirmRemove": "确定将 {email} 移出团队？"
+  },
+  "projectMembers": {
+    "title": "项目成员",
+    "subtitle": "项目有成员名单后，名单外的团队成员将看不到该项目",
+    "hintTitle": "项目级权限",
+    "hint": "owner/admin 始终可见；项目没有成员时不限成员；加入名单后，viewer 只能查看，editor 可编辑项目与需求。部署仍需要团队 deploy:execute 权限。",
+    "email": "邮箱",
+    "role": "项目角色",
+    "roles": {
+      "editor": "编辑者",
+      "viewer": "只读"
+    },
+    "add": "添加成员",
+    "readOnly": "只有团队 owner/admin 可以管理项目成员。",
+    "name": "姓名",
+    "loading": "加载中…",
+    "empty": "暂无项目成员（当前全团队可见）。",
+    "remove": "移除",
+    "confirmRemove": "确定移除 {email}？",
+    "added": "已添加项目成员。"
   }
 }

@@ -60,6 +60,16 @@ class TeamUsageOut(BaseModel):
     generated_at: datetime
 
 
+class ScorecardOut(BaseModel):
+    """viewer 也能看的最小评分卡：只给分数与等级，不给流量明细。"""
+
+    project_id: uuid.UUID
+    score: int | None = None
+    grade: str | None = None
+    day: date | None = None
+    computed_at: datetime | None = None
+
+
 class IngestResultOut(BaseModel):
     events: int
     skipped: int

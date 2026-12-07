@@ -273,7 +273,8 @@
     "openDeploy": "Deploy",
     "openRuntime": "Runtime",
     "openUsage": "Usage",
-    "openProduction": "One-click production"
+    "openProduction": "One-click production",
+    "openMembers": "Members"
   },
   "workspace": {
     "title": "Development workspace",
@@ -793,5 +794,43 @@
     "noticeStarted": "Production started; progress refreshes automatically.",
     "noticeCancelled": "Cancel requested; it stops after the current stage.",
     "noticeRetried": "A new retry run was created."
+  },
+  "team": {
+    "title": "Team & permissions",
+    "subtitle": "Manage roles: owner / admin / member / viewer",
+    "roleHint": "Owner and admin manage members, models and skills; members can create projects, develop, build and deploy; viewers are read-only (overview analytics). Team membership sets the team-level permissions, and project membership narrows project visibility further.",
+    "email": "Email",
+    "role": "Role",
+    "roles": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "member": "Member",
+      "viewer": "Viewer"
+    },
+    "invite": "Invite member",
+    "name": "Name",
+    "loading": "Loading…",
+    "remove": "Remove",
+    "confirmRemove": "Remove {email} from the team?"
+  },
+  "projectMembers": {
+    "title": "Project members",
+    "subtitle": "Once a project has members, other team members can no longer see it",
+    "hintTitle": "Project-level access",
+    "hint": "Owner/admin always see the project; with no members it stays visible to the whole team; after adding members, viewers can only read and editors can edit the project and requirements. Deploying still requires the team deploy:execute permission.",
+    "email": "Email",
+    "role": "Project role",
+    "roles": {
+      "editor": "Editor",
+      "viewer": "Viewer"
+    },
+    "add": "Add member",
+    "readOnly": "Only team owner/admin can manage project members.",
+    "name": "Name",
+    "loading": "Loading…",
+    "empty": "No project members yet (visible to the whole team).",
+    "remove": "Remove",
+    "confirmRemove": "Remove {email}?",
+    "added": "Project member added."
   }
 }

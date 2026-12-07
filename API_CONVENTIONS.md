@@ -303,6 +303,12 @@ Authorization: Bearer <access_token>
 | POST | `/api/v1/projects/{id}/requirements` | 201，追加需求（`project:write`） |
 | GET | `/api/v1/projects/{id}/configs` | 项目配置 `{project_id, values}` |
 | PATCH | `/api/v1/projects/{id}/configs` | `{"values": {...}}` 覆盖；**值为 `null` 表示删除该键** |
+| GET | `/api/v1/projects/{id}/members` | 项目成员列表（`team:manage`）；`{items}` |
+| POST | `/api/v1/projects/{id}/members` | 201，`{email, role}`，role=`editor\|viewer`；目标必须已在团队 |
+| PATCH | `/api/v1/projects/{id}/members/{user_id}` | 改项目角色（`team:manage`） |
+| DELETE | `/api/v1/projects/{id}/members/{user_id}` | 204（`team:manage`） |
+| GET | `/api/v1/projects/{id}/scorecard` | 评分卡（`analytics:read` summary；viewer 可读，仅 score/grade/day） |
+| GET | `/api/v1/projects/{id}/usage/export` | CSV（`analytics:export`；仅 owner/admin，不含 ip_hash/session_id） |
 
 - 团队来自 `X-Team-Id`（或 `Principal.active_team_id`），路由**不接受 `team_id` 参数**；
   另一团队的项目一律 404 `PROJECT_NOT_FOUND`，不是 403。
@@ -310,6 +316,9 @@ Authorization: Bearer <access_token>
 - 状态机：`draft→active|archived`、`active→archived`、`archived→active`；非法流转与未知 `tech_stack` 键 → 422 `VALIDATION_FAILED`。
 - 归档项目只读：改名称/需求/配置 → 409 `PROJECT_ARCHIVED`。
 - 需求版本 `version = 当前条数 + 1`，只追加不覆盖；`raw_text` 保留用户原话（1–20000 字）。
+- **项目成员白名单（Day 20，ADR-036）**：项目有成员行后，非 owner/admin 只能访问名单内项目，
+  名单外 404；无成员行时按团队矩阵。项目角色只收窄：`viewer` 只读、`editor` 可写，
+  部署仍要求团队 `deploy:execute`。
 
 ### 9.0.2 已落地的工作区接口（Day 5，ADR-019）
 
