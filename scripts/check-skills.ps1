@@ -86,7 +86,7 @@ $teamB = (Call POST '/teams' @{ name = "Other 团队 $suffix" } $sB $b.tokens.ac
 $teamIdB = $teamB.id
 
 $secret = Get-Content (Join-Path (Get-Location) '.secrets\providers.local.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-$spec = $secret.providers | Where-Object { $_.model -like 'glm*' } | Select-Object -First 1
+$spec = $secret.providers | Where-Object { $_.model -like 'deepseek*' } | Select-Object -First 1
 $provider = (Call POST '/providers' @{ name = "Skill Provider $suffix"; kind = 'openai_compatible'; base_url = $spec.base_url; api_key = $spec.api_key; models = @(@{ id = $spec.model; display_name = $spec.model }) } $sA $a.tokens.access_token $teamIdA 201).Data
 
 Write-Host "== 解析失败 =="

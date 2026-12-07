@@ -176,8 +176,8 @@ curl -s "http://localhost:8000/api/v1/providers/usage?since_hours=24" \
 curl -s -X POST http://localhost:8000/api/v1/agents \
   -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>" \
   -H "Content-Type: application/json" \
-  -d '{"name":"Planner","role":"planner","provider_id":"<provider_id>","model":"glm-5.3-flash",
-       "system_prompt":"你是产品经理……", "output_schema":{"type":"object"}, "max_tokens":8000}'
+  -d '{"name":"Planner","role":"planner","provider_id":"<provider_id>","model":"deepseek-flash",
+       "system_prompt":"你是产品经理……", "output_schema":{"type":"object"}, "max_tokens":2000}'
 
 # 执行（output_schema 非空时 data 是解析后的对象，否则看 text）
 curl -s -X POST http://localhost:8000/api/v1/agents/<agent_id>/run \
@@ -188,7 +188,7 @@ curl -s -X POST http://localhost:8000/api/v1/agents/<agent_id>/run \
 - **行为字段**（prompt / output_schema / 温度 / 上限 / max_steps / skills / tools）改动才产生新版本；
   改名、换供应商、启停不产生版本。运行时锁定当时的版本，改 Agent 不影响正在跑的任务。
 - 结构化输出失败返回 422 `AGENT_OUTPUT_INVALID`；若 `details.hint` 提到截断，调大该 Agent 的 `max_tokens`
-  （推理模型很常见，`glm-5.3-flash` 实测 4000 仍可能截断）。
+  （推理模型很常见，`deepseek-flash` 也会消耗推理 tokens）。
 - 每次执行（成功或失败）都写 `m03_agent_runs` 并计入 M04 用量，所以 `/providers/usage` 能看到 Agent 花了多少。
   详见 [ADR-022](docs/architecture/ADR-022-agent-definition-versioning.md)。
 

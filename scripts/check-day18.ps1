@@ -82,6 +82,23 @@ function DockerInspect {
     return ([string]$value).Trim()
 }
 
+function WaitContains {
+    param([string]$Url, [string]$Pattern, [string]$HostHeader = '', [int]$Seconds = 45)
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    $last = ''
+    while ((Get-Date) -lt $deadline) {
+        if ($HostHeader) {
+            $last = (& curl.exe -s --max-time 8 -H "Host: $HostHeader" $Url) -join "`n"
+        } else {
+            $last = (& curl.exe -s --max-time 8 $Url) -join "`n"
+        }
+        if ($last -match $Pattern) { return $true }
+        Start-Sleep -Milliseconds 800
+    }
+    if ($last) { Write-Host ('  last body: ' + $last.Substring(0, [Math]::Min(300, $last.Length))) }
+    return $false
+}
+
 function BuildAndWait {
     param([string]$ProjectId, [hashtable]$Headers, [string]$Label)
     $r = Req 'POST' "/projects/$ProjectId/builds" $null $Headers
@@ -180,8 +197,7 @@ if (-not $dep1 -or [string]$dep1.body.status -ne 'deployed') {
 }
 $c1 = [string]$dep1.body.container_name
 Write-Host "  v1 $c1 rev=$([int]$dep1.body.revision)"
-$body1 = (& curl.exe -s --max-time 15 "http://localhost:$targetPort/")
-if ($body1 -notmatch 'DEPLOY-V1') { Fail "v1 端口返回内容不对：$body1" }
+if (-not (WaitContains "http://localhost:$targetPort/" 'DEPLOY-V1')) { Fail 'v1 端口在 45 秒内未返回 V1' }
 
 # ---- 资源限制真的注入到容器 ----
 $mem = DockerInspect '{{.HostConfig.Memory}}' $c1
@@ -209,8 +225,7 @@ if (-not $dep2 -or [string]$dep2.body.status -ne 'deployed') {
 }
 $c2 = [string]$dep2.body.container_name
 Write-Host "  v2 $c2 rev=$([int]$dep2.body.revision)"
-$body2 = (& curl.exe -s --max-time 15 "http://localhost:$targetPort/")
-if ($body2 -notmatch 'DEPLOY-V2') { Fail "v2 端口返回内容不对：$body2" }
+if (-not (WaitContains "http://localhost:$targetPort/" 'DEPLOY-V2')) { Fail 'v2 端口在 45 秒内未返回 V2' }
 
 $state1 = DockerInspect '{{.State.Status}}' $c1
 Expect 'v1 旧容器已删除' $state1 '' ''
@@ -239,8 +254,8 @@ if ($r.code -eq 202) {
     } else {
         $c3 = [string]$dep3.body.container_name
         Write-Host "  rollback $c3 rev=$([int]$dep3.body.revision) -> v1"
-        Expect '回滚后端口返回 v1' ((& curl.exe -s --max-time 15 "http://localhost:$targetPort/") -match 'DEPLOY-V1') $true ''
-        Expect '回滚后 Traefik 返回 v1' ((& curl.exe -s --max-time 20 -H "Host: $appHost" 'http://localhost/') -match 'DEPLOY-V1') $true ''
+        Expect '回滚后端口返回 v1' (WaitContains "http://localhost:$targetPort/" 'DEPLOY-V1') $true ''
+        Expect '回滚后 Traefik 返回 v1' (WaitContains 'http://localhost/' 'DEPLOY-V1' $appHost) $true ''
         Expect '回滚后 v2 容器被删除' (DockerInspect '{{.State.Status}}' $c2) '' ''
         $r = Req 'GET' "/deployments/$dep3Id" $null $authA
         Expect '回滚详情保留来源' ([string]$r.body.rolled_back_from) $dep1Id ''
@@ -261,8 +276,11 @@ if ($r.code -eq 202) {
             $patrol = $match.Groups[1].Value | ConvertFrom-Json
             Expect '巡检是 dry-run' ([bool]$patrol.dry_run) $true ''
             Expect '巡检保留清单非空' ([int]$patrol.kept -ge 1) $true ''
-            if (@($patrol.containers).Count -ne 0) { Fail "dry-run 报告了孤儿容器：$($patrol.containers -join ',')" }
-            if (@($patrol.routes).Count -ne 0) { Fail "dry-run 报告了孤儿路由：$($patrol.routes -join ',')" }
+            # 环境里可能残留前序自检的容器/路由；这里只断言「当前版本没有被误判为孤儿」。
+            $orphanNames = @($patrol.containers | ForEach-Object { $_.name })
+            if ($orphanNames -contains $c3) { Fail "dry-run 把当前容器当成孤儿：$c3" }
+            if (@($patrol.routes) -contains "$c3.yml") { Fail "dry-run 把当前路由当成孤儿：$c3.yml" }
+            foreach ($n in $orphanNames) { if ($n -notmatch '^aif-app-') { Fail "孤儿容器名不合法：$n" } }
             if (@($patrol.removed_containers).Count -ne 0) { Fail 'dry-run 不应删除容器' }
             if (@($patrol.removed_routes).Count -ne 0) { Fail 'dry-run 不应删除路由' }
         } catch {

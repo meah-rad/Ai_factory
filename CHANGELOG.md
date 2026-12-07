@@ -312,10 +312,12 @@
 
 ### Changed — Day 18
 
-- **模型切换暂缓**：`Qwen3.8-27B-AWQ` 探测失败——Loctek 仅提供 `glm-5.3-flash`
-  （Qwen 403 `key_model_access_denied`），A6API 仅提供 `gpt-6-sol`
-  （Qwen 403 `model_not_allowed`）。按「先验证可用性再切换」的决策，本轮不改
-  provider 与脚本选型，待有权限的凭据后执行（ADR-034 §5）。
+- **模型切换完成（2026-12-07）**：门户授权 `deepseek-flash` 后，默认模型由
+  `glm-5.3-flash` 改为 `deepseek-flash`；`glm` 保留为 `Loctek-GLM` 回退条目。自检脚本
+  选型由 `glm*` 改为 `deepseek*`，预算回写为 planner 2000 / architect 4000 /
+  coder 6000 / tester 3000；`check-agents`、`check-graph`、`check-day12`、
+  `check-skills`、`check-tools` 全部实测通过。Qwen 仍未在 `/models` 暴露，未采用
+  （ADR-034 §5）。
 
 ### Added — Day 17（运行管理 + 使用分析，2026-12-04）
 

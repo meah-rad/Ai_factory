@@ -62,7 +62,7 @@ $teamIdB = $teamB.id
 
 Write-Host "== 供应商 =="
 $secret = Get-Content (Join-Path (Get-Location) '.secrets\providers.local.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-$spec = $secret.providers | Where-Object { $_.model -like 'glm*' } | Select-Object -First 1
+$spec = $secret.providers | Where-Object { $_.model -like 'deepseek*' } | Select-Object -First 1
 $provider = (Call POST '/providers' @{
     name = "Pipeline Provider $suffix"; kind = 'openai_compatible'; base_url = $spec.base_url
     api_key = $spec.api_key; models = @(@{ id = $spec.model; display_name = $spec.model })
@@ -93,12 +93,12 @@ foreach ($role in @('planner', 'architect', 'coder', 'tester')) {
         model         = $spec.model
         system_prompt = ($tpl.system_prompt + "`n本次输出请尽量精简：不超过 120 字，不要客套话。")
         temperature   = 0.2
-        max_tokens    = 4000
+        max_tokens    = @{ planner = 2000; architect = 4000; coder = 6000; tester = 3000 }[$role]
         max_steps     = 4
     }
     if ($role -eq 'planner') {
         $body['output_schema'] = $schema
-        $body['max_tokens'] = 4000
+        $body['max_tokens'] = 2000
     }
     $agent = (Call POST '/agents' $body $tokenA $teamIdA 201).Data
     $agentIds[$role] = $agent.id

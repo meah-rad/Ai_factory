@@ -62,19 +62,23 @@
 
 ## 5. 模型切换
 
-**决策**：取消 `glm-5.3-flash`，默认模型改为 `Qwen3.8-27B-AWQ`。
+**原决策（2026-12-04）**：取消 `glm-5.3-flash`，默认模型改为 `Qwen3.8-27B-AWQ`。
 
 - Provider 的 `models` 列表与默认选型改为 `Qwen3.8-27B-AWQ`；`glm-5.3-flash` 从候选中移除。
 - 自检脚本（`check-agents.ps1`、`check-graph.ps1`、`check-day12.ps1` 等）的选型从 `glm*` 改为该模型。
 - 切换后重新标定各角色 `max_tokens`（Qwen 是否推理模型需实测）：planner 2000、architect 4000、coder 6000、tester 3000 作为初始值，跑通后回写脚本。
 - 本轮只记录决策，不改代码/配置，避免在未验证网关可用性的情况下打断现有自检。
 
+**2026-12-07 修订**：门户已授权 `deepseek-flash`，而 Qwen 仍未出现在 `/models`。默认模型
+改为 Loctek `deepseek-flash`；`glm-5.3-flash` 保留为回退条目（`Loctek-GLM`），不删除。
+脚本选型从 `glm*` 改为 `deepseek*`，预算按实测回写；结果见 §8。
+
 ## 6. 下一窗口执行顺序
 
 1. **回滚**：迁移 0017 + service/API + 前端按钮 + `check-day17` 增补或新 `check-day18`。
 2. **资源限制**：builder `docker run` 注入 85% 上限；compose 平台限额；部署后 `docker inspect` 断言。
 3. **清理策略**：部署成功删旧容器/路由；每日孤儿巡检；镜像保留与磁盘告警。
-4. **模型切换**：先探测 `Qwen3.8-27B-AWQ` 可用性与耗时，再改 provider 与脚本预算，跑 `check-agents`/`check-graph` 验证。
+4. **模型切换**：先探测 `Qwen3.8-27B-AWQ` 可用性与耗时，再改 provider 与脚本预算，跑 `check-agents`/`check-graph` 验证。（2026-12-07 已由 §8 的 `deepseek-flash` 方案取代。）
 5. 以上通过后再做 Day 19 端到端流水线（需求进、可访问应用出）。
 
 > 明确：本轮（2026-12-04 这次对话）不开始上述开发，只落决策与清理。
@@ -84,8 +88,18 @@
 - 第 1–3、5 项已完成：迁移 0017 + 回滚 API/前端/三语、builder 资源注入 + compose 限额、
   成功后清理 + 每日巡检、`tests/test_deploy_rollback.py`、`scripts/check-day18.ps1`；
   详见 `docs/HANDOFF-Day18.md` 与 `docs/architecture/ADR-034-deploy-rollback-and-resource-limits.md`。
-- 第 4 项（模型切换）**未执行**：实测两个已配置 provider 都无 `Qwen3.8-27B-AWQ` 权限——
-  Loctek 只列出 `glm-5.3-flash`（Qwen 403 `key_model_access_denied`），A6API 只列出
-  `gpt-6-sol`（Qwen 403 `model_not_allowed`）。按“先验证可用性再切换”，本轮不改
-  provider 与脚本选型；拿到有权限的凭据后，用 planner 2000 / architect 4000 /
-  coder 6000 / tester 3000 实测并回写脚本。
+- 第 4 项（模型切换）于 **2026-12-07 完成**：门户授权 `deepseek-flash` 后切换并实测（见 §8）。
+  Qwen3.8-27B-AWQ 始终未出现在 `/models`，调用仍 403，因此未采用。
+
+## 8. Day 18 模型切换结果（2026-12-07）
+
+- `/models` 现返回 `deepseek-flash`、`glm-5.3-flash`；Qwen 各命名变体仍 403。
+- 默认 provider 改为 `deepseek-flash`，`glm-5.3-flash` 保留为 `Loctek-GLM` 回退条目。
+- `deepseek-flash` 是推理模型（`reasoning_content` 非空），支持 JSON Schema；实测 ping 约
+  2.0s，结构化输出 275 tokens / 3.3s。
+- 脚本选型统一改为 `deepseek*`，预算回写为 planner 2000 / architect 4000 / coder 6000 /
+  tester 3000；`check-skills` 用 800、`check-tools` 用 1200。
+- 验证：`check-agents` 通过（971 tokens / 5.0s）、`check-graph` 通过（9237 tokens）、
+  `check-day12` 通过（45007 tokens、`test_exit=0`）、`check-skills` 通过（194 tokens）、
+  `check-tools` 通过（2981 tokens）。`check-pipeline.ps1` 调用的 `/pipelines/*` 路由已不存在
+  （早于本次改动的脚本腐化），不在 `check.ps1` 的 22 步内。

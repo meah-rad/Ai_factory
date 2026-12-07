@@ -306,8 +306,10 @@ p95=2ms`；非法 range 422、member 采集 403、跨团队 404。
 **按决策未做**：Git commit/tag、Release 记录、开发版 vs 发布版区分——推迟到 Day 30 前
 （`docs/DECISIONS-2026-12-04.md` §2）。
 
-**模型切换**：`Qwen3.8-27B-AWQ` 在两个已配置 provider 上均 403（无模型权限），本轮不改选型，
-待凭据后执行（ADR-034 §5）。
+**模型切换（2026-12-07 完成）**：门户授权 `deepseek-flash` 后切换，脚本选型 `glm*`→`deepseek*`，
+预算 planner 2000 / architect 4000 / coder 6000 / tester 3000；`check-agents`/`check-graph`/
+`check-day12`/`check-skills`/`check-tools` 全部通过。Qwen3.8-27B-AWQ 仍未在 `/models` 暴露
+（403），未采用（ADR-034 §5）。
 
 ### Day 19 — 完整生产流水线 ⬜
 打通：需求 → PRD → 任务 → 开发 → 测试 → 构建 → 发布 → 运行。

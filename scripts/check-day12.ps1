@@ -73,7 +73,7 @@ $b = (Call POST '/auth/register' @{ email = $emailB; password = 'Demo-Pass-123';
 $teamIdA = (Call POST '/teams' @{ name = "Dev 团队 $suffix" } $sA $a.tokens.access_token '' 201).Data.id
 $teamIdB = (Call POST '/teams' @{ name = "Dev Other $suffix" } $sB $b.tokens.access_token '' 201).Data.id
 $secret = Get-Content (Join-Path (Get-Location) '.secrets\providers.local.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-$spec = $secret.providers | Where-Object { $_.model -like 'glm*' } | Select-Object -First 1
+$spec = $secret.providers | Where-Object { $_.model -like 'deepseek*' } | Select-Object -First 1
 $provider = (Call POST '/providers' @{ name = "Dev Provider $suffix"; kind = 'openai_compatible'; base_url = $spec.base_url; api_key = $spec.api_key; models = @(@{ id = $spec.model; display_name = $spec.model }) } $sA $a.tokens.access_token $teamIdA 201).Data
 
 Write-Host "== 项目 + 工作区 =="
@@ -95,10 +95,10 @@ function New-Agent([string]$name, [string]$role, [string]$prompt, [int]$maxToken
         tools         = $tools
     } $sA $a.tokens.access_token $teamIdA 201).Data
 }
-$planner = New-Agent "Planner $suffix" 'planner' '你是需求分析师。只做需求拆解与验收标准，不写代码。' 3000 1 @()
-$architect = New-Agent "Architect $suffix" 'architect' '你是架构师。给出文件清单、函数签名与测试策略，不写完整实现。' 5000 1 @()
-$coder = New-Agent "Coder $suffix" 'coder' '你是工程师。必须用 read_file/write_file/list_dir/run_command 真实操作工作区，写完用 python -m unittest discover -v 自测。不要只描述代码。' 8000 16 @('read_file', 'write_file', 'list_dir', 'run_command')
-$tester = New-Agent "Tester $suffix" 'tester' '你是测试工程师。根据需求与平台测试输出给出结论、缺陷归因与覆盖缺口。' 4000 1 @()
+$planner = New-Agent "Planner $suffix" 'planner' '你是需求分析师。只做需求拆解与验收标准，不写代码。' 2000 1 @()
+$architect = New-Agent "Architect $suffix" 'architect' '你是架构师。给出文件清单、函数签名与测试策略，不写完整实现。' 4000 1 @()
+$coder = New-Agent "Coder $suffix" 'coder' '你是工程师。必须用 read_file/write_file/list_dir/run_command 真实操作工作区，写完用 python -m unittest discover -v 自测。不要只描述代码。' 6000 16 @('read_file', 'write_file', 'list_dir', 'run_command')
+$tester = New-Agent "Tester $suffix" 'tester' '你是测试工程师。根据需求与平台测试输出给出结论、缺陷归因与覆盖缺口。' 3000 1 @()
 
 Write-Host "== 非法角色 -> 422 =="
 $badRole = (Call POST '/dev-runs' @{

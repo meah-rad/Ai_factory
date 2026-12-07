@@ -94,7 +94,7 @@ Check ([bool]$missing.Data.error.details.missing) 'details.missing 列出缺失�
 Write-Host '== 供应商与四个 Agent =='
 $secret = Get-Content (Join-Path (Get-Location) '.secrets\providers.local.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $plain = $secret.providers | Where-Object { $_.model -notlike 'glm*' } | Select-Object -First 1
-$reasoning = $secret.providers | Where-Object { $_.model -like 'glm*' } | Select-Object -First 1
+$reasoning = $secret.providers | Where-Object { $_.model -like 'deepseek*' } | Select-Object -First 1
 
 function New-Provider([string]$name, $spec) {
     (Call POST '/providers' @{
@@ -121,7 +121,7 @@ foreach ($role in @('planner', 'architect', 'coder', 'tester')) {
     $useReasoning = $role -in @('planner', 'architect')
     $agentProvider = if ($useReasoning) { $providerReason.id } else { $providerPlain.id }
     $agentModel = if ($useReasoning) { $reasoning.model } else { $plain.model }
-    $agentTokens = if ($useReasoning) { 3000 } else { 2000 }
+    $agentTokens = if ($role -eq 'planner') { 2000 } elseif ($role -eq 'architect') { 4000 } elseif ($role -eq 'coder') { 6000 } else { 3000 }
     $body = @{
         name          = "Graph-$role"
         role          = $role

@@ -72,7 +72,7 @@ $teamB = (Call POST '/teams' @{ name = "Other 团队 $suffix" } $sB $b.tokens.ac
 $teamIdB = $teamB.id
 
 $secret = Get-Content (Join-Path (Get-Location) '.secrets\providers.local.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-$spec = $secret.providers | Where-Object { $_.model -like 'glm*' } | Select-Object -First 1
+$spec = $secret.providers | Where-Object { $_.model -like 'deepseek*' } | Select-Object -First 1
 $provider = (Call POST '/providers' @{ name = "Agent Provider $suffix"; kind = 'openai_compatible'; base_url = $spec.base_url; api_key = $spec.api_key; models = @(@{ id = $spec.model; display_name = $spec.model }) } $sA $a.tokens.access_token $teamIdA 201).Data
 
 Write-Host "== 模板 =="
@@ -99,7 +99,7 @@ $created = Call POST '/agents' @{
     system_prompt  = $planner.system_prompt + "`n`n输出要求：summary 不超过 80 字，tasks 给 3–5 条，每条 title 不超过 30 字。"
     output_schema  = $schema
     temperature    = 0.3
-    max_tokens     = 8000
+    max_tokens     = 2000
     max_steps      = 8
     tools          = @()
     skills         = @()

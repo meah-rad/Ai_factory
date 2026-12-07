@@ -116,7 +116,7 @@ foreach ($spec in $providersSpec) {
 # 3. 列表只回掩码
 $list = Req GET '/providers' $null $ctxA.headers
 Expect '供应商列表' $list.code 200
-Expect '供应商数量' (@($list.body.items).Count) 2
+Expect '供应商数量' (@($list.body.items).Count) $providersSpec.Count
 foreach ($spec in $providersSpec) {
     if ($list.raw.Contains([string]$spec.api_key)) { Fail ("列表响应里出现了明文 Key（{0}）" -f $spec.name) }
 }

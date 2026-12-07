@@ -140,8 +140,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-agents.ps1
 只改元数据不产生版本、运行记录非空、跨团队 404、他人团队列表为空、停用后执行 409 `AGENT_DISABLED`、
 删除后 404。
 
-> `max_tokens` 用的是 **8000**：`glm-5.3-flash` 是推理模型，4000 仍可能被截断（截断时接口返回
-> 422 `AGENT_OUTPUT_INVALID` 且 `details.hint` 说明是长度问题，不是「模型不会输出 JSON」）。
+> `max_tokens` 用的是 **2000**：`deepseek-flash` 是推理模型，但实测一次结构化输出约 1000 tokens；
+> 截断时接口返回 422 `AGENT_OUTPUT_INVALID` 且 `details.hint` 说明是长度问题，不是「模型不会输出 JSON」。
 
 ## check-graph.ps1
 
@@ -150,8 +150,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-graph.ps1
 ```
 
 需要 `.secrets/providers.local.json`（真实跑两张图，**约 3 分钟**；供应商延迟会影响时长）。
-脚本按角色分工：planner/architect 用 `glm` 供应商（`max_tokens=3000`），coder/tester 用 `gpt` 供应商（`max_tokens=2000`），
-避开推理模型「只出推理、没有正文」的截断问题。
+脚本按角色分工：planner/architect/coder/tester 用 `deepseek` 供应商（`max_tokens` 分别
+2000/4000/6000/3000），另一路 plain 供应商用于对照。
 
 断言：空团队 `from-template` → 409 `GRAPH_ROLE_MISSING`（`details.missing` 非空）；
 成环图 → 422 且 `details.nodes` 至少两个；菱形图（planner → architect ‖ coder → tester）→ 202、
@@ -231,8 +231,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-tools.ps1
 `run.status=ok`、`tool_calls >= 2` 且全部 `ok`、文件内容可从工作区接口读回、
 `m03_agent_tool_calls` 有对应行；跨团队读该 Agent → 404 `AGENT_NOT_FOUND`。
 
-> Architect/Coder 是推理模型：预算给太大（如 14000）会被网关 504，给太小会被推理占满而正文为零
-> （`MODEL_PROVIDER_ERROR`，`upstream_code=length`）。实测可用区间是 3000–8000，见脚本里的注释。
+> Architect/Coder 使用 `deepseek-flash`（推理模型）：预算给太大（如 14000）会被网关 504，
+> 给太小会被推理占满而正文为零（`MODEL_PROVIDER_ERROR`，`upstream_code=length`）。
+> 实测 1200–6000 可用，见脚本里的注释。
 
 ## check-day13.ps1
 

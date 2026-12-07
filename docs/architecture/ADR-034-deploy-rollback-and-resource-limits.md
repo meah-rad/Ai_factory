@@ -81,17 +81,23 @@ backend lifespan 启动 `deploy-patrol` 协程（`DEPLOY_PATROL_ENABLED`、默�
 
 ### 5. 模型切换先探测后切换
 
-`docs/DECISIONS-2026-12-04.md` 决定取消 `glm-5.3-flash`，改用 `Qwen3.8-27B-AWQ`。
-Day 18 实测两个已配置凭据都无法调用该模型：
+`docs/DECISIONS-2026-12-04.md` 原决定取消 `glm-5.3-flash`、改用 `Qwen3.8-27B-AWQ`。
+Day 18 实测两个已配置凭据都无法调用 Qwen：
 
 - Loctek `https://itsub1.loctek.com/lite/v1`：`/models` 只有 `glm-5.3-flash`；
   调用 Qwen 返回 403 `key_model_access_denied`。
 - A6API `https://a6api.vip/v1`：`/models` 只有 `gpt-6-sol`；
   调用 Qwen 返回 403 `model_not_allowed`。
 
-因此**本轮不改 provider 与脚本选型**，也不回写未经实测的 token 预算；待拿到有
-Qwen 权限的凭据后再执行切换，初始预算仍采用 planner 2000 / architect 4000 /
-coder 6000 / tester 3000，跑通后回写脚本。
+2026-12-07 门户授权 `deepseek-flash`，同日完成切换：
+
+- 默认模型改为 `deepseek-flash`，`glm-5.3-flash` 保留为 `Loctek-GLM` 回退条目。
+- 自检脚本选型由 `glm*` 改为 `deepseek*`；预算按实测回写为 planner 2000 / architect 4000 /
+  coder 6000 / tester 3000。
+- `check-agents`（971 tokens / 5.0s）、`check-graph`（9237 tokens）、`check-day12`
+  （45007 tokens、`test_exit=0`）、`check-skills`、`check-tools` 均通过。
+- Qwen 仍未出现在 `/models`，本次不采用；`deepseek-flash` 也是推理模型，长输出仍有
+  `max_tokens` 截断风险，需保留 422 `AGENT_OUTPUT_INVALID` 的诊断提示。
 
 ## 后果
 
@@ -100,4 +106,5 @@ coder 6000 / tester 3000，跑通后回写脚本。
   应上 cgroup 配额或独立节点，而不是继续调大单容器上限。
 - 巡检只按数据库 keep 清单对账；数据库丢失/回滚时可能误删容器，因此先 `dry_run`
   验证再开启 `apply`。
-- 模型仍运行在 `glm-5.3-flash`，长输出截断风险未消除，Day 19 端到端前需再次确认。
+- 模型已切到 `deepseek-flash`（Qwen 不可用）；它仍是推理模型，长输出截断风险未完全消除，
+  Day 19 端到端前需继续观察 `finish_reason=length` 与 422 诊断。

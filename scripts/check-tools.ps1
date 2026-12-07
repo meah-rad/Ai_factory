@@ -68,7 +68,7 @@ $b = (Call POST '/auth/register' @{ email = $emailB; password = 'Demo-Pass-123';
 $teamIdA = (Call POST '/teams' @{ name = "Tool 团队 $suffix" } $sA $a.tokens.access_token '' 201).Data.id
 $teamIdB = (Call POST '/teams' @{ name = "Tool Other $suffix" } $sB $b.tokens.access_token '' 201).Data.id
 $secret = Get-Content (Join-Path (Get-Location) '.secrets\providers.local.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-$spec = $secret.providers | Where-Object { $_.model -like 'glm*' } | Select-Object -First 1
+$spec = $secret.providers | Where-Object { $_.model -like 'deepseek*' } | Select-Object -First 1
 $provider = (Call POST '/providers' @{ name = "Tool Provider $suffix"; kind = 'openai_compatible'; base_url = $spec.base_url; api_key = $spec.api_key; models = @(@{ id = $spec.model; display_name = $spec.model }) } $sA $a.tokens.access_token $teamIdA 201).Data
 
 Write-Host "== 工具清单 =="
