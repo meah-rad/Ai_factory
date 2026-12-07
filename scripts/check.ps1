@@ -1,9 +1,9 @@
 ﻿#requires -Version 5.1
 <#
-    一键自检：验证 Day 1–18 验收标准
+    一键自检：验证 Day 1–19 验收标准
       1) docker compose 配置语法
       2) 七个服务容器全部 running（且 healthy）
-      3) 文档一致性（ADR 文件存在、MODULES 含 M11、无陈旧 M01–M10 引用）
+      3) 文档一致性（ADR 文件存在、MODULES 含 M11/M12、无陈旧 M01–M10 引用）
       4) 后端 /health 返回 200，database / redis 均 ok
       5) 前端 / 307 到默认语言；注册表里每种语言的首页、登录页、注册页、项目页都 200 且渲染本国词典
       6) 语言资源一致性（注册表 ↔ 词典 ↔ 静态桥接文件 ↔ key 集合）
@@ -78,14 +78,17 @@ try {
         # Day 1 追加需求（ADR-015 三语 / ADR-016 使用分析）留在文档里的契约
         foreach ($f in @(
             'docs/architecture/ADR-015-i18n-multilingual.md',
-            'docs/architecture/ADR-016-app-usage-analytics.md'
+            'docs/architecture/ADR-016-app-usage-analytics.md',
+            'docs/architecture/ADR-035-production-pipeline.md'
         )) {
             if (-not (Test-Path $f)) { throw "缺少文档 $f" }
         }
         $modules = Get-Content 'MODULES.md' -Raw -Encoding UTF8
         if ($modules -notmatch 'M11') { throw 'MODULES.md 未包含 M11 契约' }
+        if ($modules -notmatch 'M12') { throw 'MODULES.md 未包含 M12 契约' }
         $arch = Get-Content 'ARCHITECTURE.md' -Raw -Encoding UTF8
         if ($arch -notmatch 'ADR-16') { throw 'ARCHITECTURE.md 未登记 ADR-16' }
+        if ($arch -notmatch 'ADR-35') { throw 'ARCHITECTURE.md 未登记 ADR-35' }
         # CHANGELOG 的历史条目允许保留旧口径，其余文档不得再有 M01–M10
         $stale = Select-String -Path 'ARCHITECTURE.md', 'MODULES.md', 'README.md', 'ROADMAP.md', 'API_CONVENTIONS.md' `
             -Pattern 'M01–M10' -SimpleMatch
@@ -225,6 +228,11 @@ try {
     Test-Step '回滚与资源上限' {
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day18.ps1')
         if ($LASTEXITCODE -ne 0) { throw "check-day18.ps1 退出码 $LASTEXITCODE" }
+    }
+
+    Test-Step '端到端生产' {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day19.ps1')
+        if ($LASTEXITCODE -ne 0) { throw "check-day19.ps1 退出码 $LASTEXITCODE" }
     }
 }finally {
     Pop-Location

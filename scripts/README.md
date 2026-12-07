@@ -49,6 +49,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 20. **应用部署**（`check-day16.ps1`，真实容器 / Traefik 路由 / 启停 / 冲突与隔离）
 21. **运行与使用分析**（`check-day17.ps1`，容器状态/采样/日志/重启 / access.log 采集 / PV·UV·评分 / 隔离）
 22. **回滚与资源上限**（`check-day18.ps1`，v1→v2→回滚 v1 / 端口与 Traefik / 容器上限 inspect / 巡检 dry-run / 隔离）
+23. **端到端生产**（`check-day19.ps1`，一条需求跑完 PRD→任务→开发→测试→构建→部署→验证 / 八段审计 / 容器上限 / 取消与重试 / 隔离）
+
+## check-day19.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day19.ps1
+```
+
+真实跑一次「无人工写代码」的生产（约 2–20 分钟，取决于模型速度）。需要
+`.secrets/providers.local.json` 里的 `deepseek*` 供应商。断言：创建团队/项目后，用
+planner/architect/coder/tester 四角色提交一条需求；40 分钟内八段全部 `succeeded`，
+`app_url` 返回 200 且含约定文案；生产容器 `docker inspect` 的 memory=23296m、
+NanoCpus=10、PidsLimit=512；取消在段边界生效、重试生成新 Run；跨团队 404；最后清理容器与路由。
+
+> 脚本必须保存为 **UTF-8 with BOM + CRLF**。**每次用编辑工具改完都要重新加 BOM**，
+> 否则 Windows PowerShell 5.1 按 GBK 解析中文，会报 `Missing '}'` 之类的假语法错误。
 
 ## check-day18.ps1
 
@@ -268,13 +284,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day12.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test.ps1
 ```
 
-把 `tests/` 拷进 backend 容器，在 `/app` 下跑 `pytest`（29 条）：
+把 `tests/` 拷进 backend 容器，在 `/app` 下跑 `pytest`（114 条）：
 
 - `tests/test_skill_parser.py`：SKILL.md 的合法解析、校验和稳定/敏感、正文提取、BOM、
   front-matter 每种非法字段（缺字段、key 非法、semver 非法、超长、tags 非列表、非法 YAML、超大文件）。
+- `tests/test_deploy_rollback.py`：回滚资格、容器名、缺容器识别、`rolled_back_from` schema。
+- `tests/test_production_pipeline.py`：八段固定顺序、JSON 提取、任务归一、开发需求拼装。
 - `tests/test_error_registry.py`：每个 `AppError` 子类的 `(code, status_code)` 必须与
   `API_CONVENTIONS.md §8` 一致；源码中的 `code="..."` 字面量也必须登记（`graph_runner` 的
-  执行级错误码除外）。这能防止「临时造一个文档里没有的错误码」。
+  执行级错误码与 `PRODUCTION_*` 阶段级错误码除外）。这能防止「临时造一个文档里没有的错误码」。
 - `tests/test_tool_runtime.py`：工具 schema 形状、注册/排序/重复注册、`specs_for` 顺序与缺名、
   未知工具与 `AppError` 的 `ToolOutcome` 映射、上下文与参数透传（async 用 anyio，不额外装插件）。
 

@@ -311,9 +311,19 @@ p95=2ms`；非法 range 422、member 采集 403、跨团队 404。
 `check-day12`/`check-skills`/`check-tools` 全部通过。Qwen3.8-27B-AWQ 仍未在 `/models` 暴露
 （403），未采用（ADR-034 §5）。
 
-### Day 19 — 完整生产流水线 ⬜
-打通：需求 → PRD → 任务 → 开发 → 测试 → 构建 → 发布 → 运行。
-**验收**：完成一次无需人工写代码的端到端小软件生产。
+### Day 19 — 完整生产流水线 ✅（2026-12-07）
+
+打通：需求 → PRD → 任务 → 开发 → 测试 → 构建 → 发布 → 运行（ADR-035）。
+
+- 新增 M12 `m12_production_runs` / `m12_production_steps`（迁移 0018），八段固定流程，
+  每段独立状态、输入输出与 Token；同项目同时只允许一条 `pending/running`。
+- `POST /projects/{id}/production-runs`、列表/详情、`cancel`、`retry`；后台每段重建
+  Principal，权限变更立即生效；取消在段边界生效；重试是新 Run 整条重来。
+- 前端 `/projects/{id}/production` 一键生产页、八段进度、取消/重试与下游链接。
+- 构建前自动补 `requirements.txt`，部署对 `DEPLOY_IMAGE_MISSING` 做 60 秒重试。
+
+**验收**：`scripts/check-day19.ps1` 真实跑通一次无需人工写代码的端到端小软件生产
+（八段 succeeded、`app_url` 200、容器资源限制正确、取消/重试/跨团队 404）。
 
 ---
 

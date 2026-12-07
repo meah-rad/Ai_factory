@@ -506,6 +506,43 @@ class ContainerNotFound(AppError):
     default_message = "容器不存在或已被删除"
 
 
+# ------------------------------ M12 完整生产流水线（Day 19） ------------------------------
+
+
+class ProductionRunNotFound(AppError):
+    code = "PRODUCTION_RUN_NOT_FOUND"
+    status_code = 404
+    default_message = "生产记录不存在"
+
+
+class ProductionRunActive(AppError):
+    """同一项目同时只允许一条生产流水线，避免两个 Coder 抢同一个工作区。"""
+
+    code = "PRODUCTION_RUN_ACTIVE"
+    status_code = 409
+    default_message = "该项目已有生产流水线在运行，请等待完成或取消"
+
+
+class ProductionRunNotCancellable(AppError):
+    code = "PRODUCTION_RUN_NOT_CANCELLABLE"
+    status_code = 409
+    default_message = "当前生产记录不能执行该操作"
+
+
+class ProductionStageFailed(AppError):
+    """某一段失败；code 会细化到 PRODUCTION_*_FAILED 便于前端和验收脚本断言。"""
+
+    code = "PRODUCTION_STAGE_FAILED"
+    status_code = 422
+    default_message = "生产流水线的某个阶段失败"
+
+
+class ProductionTimeout(AppError):
+    code = "PRODUCTION_TIMEOUT"
+    status_code = 504
+    default_message = "生产流水线阶段超时"
+
+
 class AnalyticsRangeInvalid(AppError):
     """使用分析只支持固定的几个时间窗口。"""
 

@@ -85,6 +85,14 @@ class Settings(BaseSettings):
     deploy_patrol_initial_delay_seconds: int = Field(default=300, ge=0, le=3_600)
     deploy_disk_alert_percent: int = Field(default=80, ge=50, le=99)
 
+    # Day 19：完整生产流水线的轮询与各段超时（后台任务按段独立计时）。
+    production_poll_interval_seconds: int = Field(default=3, ge=1, le=30)
+    production_dev_timeout_seconds: int = Field(default=1800, ge=300, le=7200)
+    production_test_timeout_seconds: int = Field(default=600, ge=120, le=3600)
+    production_build_timeout_seconds: int = Field(default=900, ge=120, le=1800)
+    production_deploy_timeout_seconds: int = Field(default=300, ge=60, le=900)
+    production_verify_timeout_seconds: int = Field(default=180, ge=30, le=600)
+
     # ---------------------- 运行管理 / 使用分析（Day 17）-----------------------
     # Traefik 的 accesslog 与 backend 共享同一个卷；解析失败不影响服务启动。
     traefik_log_dir: Path = Path("/traefik-logs")

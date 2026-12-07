@@ -26,6 +26,7 @@ from app.modules.m08_release.api import deploy as m08_deploy
 from app.modules.m08_release.api import release as m08_release
 from app.modules.m09_runtime.api import runtime as m09_runtime
 from app.modules.m11_analytics.api import analytics as m11_analytics
+from app.modules.m12_production.api import production as m12_production
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -65,6 +66,8 @@ api_router.include_router(m08_deploy.router)
 api_router.include_router(m09_runtime.router)
 # Day 17：M11 使用分析（access.log 采集 / 汇总 / 评分卡）
 api_router.include_router(m11_analytics.router)
+# Day 19：M12 完整生产流水线（需求 → PRD → 开发 → 测试 → 构建 → 部署 → 验证）
+api_router.include_router(m12_production.router)
 # Day 17: M09 运行
 # Day 23: M10 模板与市场
 # Day 24: M11 使用分析

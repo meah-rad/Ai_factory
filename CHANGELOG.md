@@ -319,6 +319,27 @@
   `check-skills`、`check-tools` 全部实测通过。Qwen 仍未在 `/models` 暴露，未采用
   （ADR-034 §5）。
 
+### Added — Day 19（端到端生产流水线，2026-12-07）
+
+- **新增 M12 生产编排（迁移 0018）**：`m12_production_runs` / `m12_production_steps`，
+  八段固定流程 `requirement → prd → tasks → develop → test → build → deploy → verify`，
+  每段记录状态、输入输出、Token 与错误；同项目同时只允许一条 `pending/running`。
+- **API**：`POST /projects/{id}/production-runs`（202）、列表/详情、
+  `POST /production-runs/{id}/cancel|retry`；后台每段重建 Principal，跨团队 404，
+  取消在段边界生效，重试复用需求与 Agent、生成新 Run。
+- **前端**：`/projects/{id}/production` 一键生产页——提交需求与修复轮数、八段进度、
+  历史运行、取消/重试、完成后跳构建/部署/工作区；项目详情页加入口；三语新增
+  `production` 词典。
+- **复用而非重写**：PRD 调 M03 Planner；开发调 M03 开发运行；测试调 M07；
+  构建/部署调 M08；验证从 backend 经 Traefik 带 Host 头访问应用。
+- **构建兜底**：构建前缺 `requirements.txt` 时自动补一行注释，避免模板 Dockerfile
+  `COPY requirements.txt` 在最后阶段失败；部署对 `DEPLOY_IMAGE_MISSING` 做 60 秒重试。
+- **测试与验收**：`tests/test_production_pipeline.py`（八段顺序、JSON 提取、任务归一、
+  需求拼装）；`scripts/check-day19.ps1` 真实跑通一次无人工写代码的端到端生产，
+  断言 8 段 succeeded、`app_url` 200、容器资源限制、取消/重试/跨团队 404；
+  `scripts/test.ps1` 共 114 passed；`scripts/check.ps1` 增至 24 步。
+- `docs/architecture/ADR-035-production-pipeline.md`、`docs/HANDOFF-Day19.md`。
+
 ### Added — Day 17（运行管理 + 使用分析，2026-12-04）
 
 

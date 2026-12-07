@@ -263,3 +263,38 @@ async def _unique_slug(session: AsyncSession, name: str) -> str:
         if not await team_repo.slug_exists(session, candidate):
             return candidate
     raise ValidationFailed("无法生成团队标识，请换一个名称")
+
+
+async def build_principal(*, user_id: uuid.UUID, team_id: uuid.UUID) -> Principal:
+    """后台任务重建 Principal：后台没有请求上下文，但下游服务仍要查权限。
+
+    只按数据库里的真实成员关系构造，降权/移出团队会立即反映到下一次调用。
+    """
+    from app.core.db import get_session_factory
+    from app.core.principal import Membership
+
+    async with get_session_factory()() as session:
+        user = await user_repo.get_by_id(session, user_id)
+        if user is None or not user.is_active:
+            raise NotFound("用户不存在")
+        rows = await team_repo.list_for_user(session, user_id)
+
+    memberships = tuple(
+        Membership(
+            team_id=team.id,
+            team_name=team.name,
+            team_slug=team.slug,
+            role=role,
+        )
+        for team, role in rows
+    )
+    if not any(item.team_id == team_id for item in memberships):
+        raise NotFound("团队不存在")
+    return Principal(
+        user_id=user.id,
+        email=user.email,
+        display_name=user.display_name,
+        locale=user.locale,
+        memberships=memberships,
+        active_team_id=team_id,
+    )

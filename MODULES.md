@@ -1,10 +1,11 @@
-# MODULES — 11 个模块的边界契约
+# MODULES — 12 个模块的边界契约
 
 > 上游：`ARCHITECTURE.md` §4（分层与依赖规则）。本文档定义**每个模块拥有什么、能对外提供什么、
 > 允许依赖谁**。任何跨模块调用都必须能在这里找到依据；找不到依据 = 越界调用。
 >
 > **变更记录**：M11 于 Day 1 下午追加（ADR-016，需求方要求「每个发布的应用都要有使用统计与潜力判断」）。
-> M01/M02 因此各加一个 `locale` 列（ADR-015，三语）。
+> M01/M02 因此各加一个 `locale` 列（ADR-015，三语）。M12 于 Day 19 追加（ADR-035），
+> 只做编排，不拥有业务表以外的能力。
 
 ## 0. 总览
 
@@ -21,6 +22,7 @@
 | M09 | 运行管理中心 | Phase 3 | `m09_*` | 容器状态、日志、资源指标、异常检测 | M08 |
 | M10 | 模板与应用市场 | Phase 4 | `m10_*` | 模板、应用展示、克隆、共享 | M01 M02 M05 M08 |
 | M11 | 应用使用分析与运营 | Phase 3–4 | `m11_*` | 访问统计、资源聚合、潜力评分 | M02 M08 M09（只读） |
+| M12 | 生产流水线编排 | Phase 3–4 | `m12_*` | 需求→PRD→任务→开发→测试→构建→部署→验证的编排与审计 | M01 M02 M03 M07 M08 M09 |
 
 **依赖方向铁律**：只允许「右边的依赖左边已存在的」。M03 可以调 M02，M02 不能调 M03。
 反向需求用领域事件解决（如 M03 完成后发 `task.succeeded` 事件，而不是 M02 去调 M03）。
@@ -624,6 +626,58 @@ async def ingest_loop() -> None                                          # lifes
 访问 5 次（含 1 个 500），增量采集后 `pv=6, uv=1, errors_5xx=1, p95=2ms`；
 运行总览 `running`、采样 `cpu=0.02%, mem=13.11MB`、重启后仍可访问；
 非法 range 422、成员采集 403、跨团队 404。
+
+---
+
+## M12 生产流水线编排
+
+**职责**：把「一句话需求」变成「一个可访问的应用」，并把每一步的状态、输入输出、
+Token 与失败原因留成可审计的记录。M12 不做代码生成、不跑测试、不构建镜像，
+这些能力分别属于 M03/M07/M08——**M12 只编排，不替代**。
+
+**拥有的表**
+
+| 表 | 关键列 | 说明 |
+|---|---|---|
+| `m12_production_runs` | `id, team_id, project_id, requirement_id, requirement_text, status, stage, prd, tasks, agent_ids, dev_run_id, test_run_id, build_id, deployment_id, app_url, max_fix_rounds, total_tokens, error_code, error_message, created_by, started_at, finished_at` | 一次生产；八段固定顺序 |
+| `m12_production_steps` | `id, run_id, stage, seq, status, input, output, tokens, error_code, error_message, started_at, finished_at` | 每段的审计记录，`unique(run_id, stage)` |
+
+**状态**
+
+- Run：`pending → running → succeeded | failed | cancelled`。
+- Step：`pending → running → succeeded | failed | skipped`。
+- 8 段固定为 `requirement / prd / tasks / develop / test / build / deploy / verify`；
+  同项目同时只允许一条 `pending/running`（`PRODUCTION_RUN_ACTIVE` 409）。
+
+**对外 service 接口**
+
+```python
+async def create_run(session, principal, *, project_id, payload) -> ProductionRunOut
+async def list_runs(session, principal, *, project_id) -> ProductionRunListOut
+async def get_run(session, principal, *, run_id) -> ProductionRunOut
+async def cancel_run(session, principal, *, run_id) -> ProductionRunOut
+async def retry_run(session, principal, *, run_id) -> ProductionRunOut
+def schedule(run_id) -> None                     # 后台 asyncio task
+```
+
+**规则**
+
+1. **每段重建 Principal**：后台长任务不持有请求对象，每段用 `team_service.build_principal`
+   重新加载，权限被撤销后下一段即失败。
+2. **取消在段边界生效**：`cancel` 置 `cancelled`，正在跑的段结束后不再进入下一段；
+   下游已启动的构建/部署不强行中断（避免半成品），由其自身状态收敛。
+3. **重试 = 新 Run**：复用 requirement_id、需求文本与 agent_ids，不重复追加需求版本；
+   PRD 重新生成。只允许 `failed/cancelled` 重试。
+4. **PRD 由 Planner 生成**，入库 `runs.prd`，同时作为开发阶段的需求补充。
+5. **验证口径**：从 backend 经 `http://traefik/` 带 `Host` 头请求 `app_url`，
+   要求 40 秒内出现 `< 500` 且有响应体；这是「可访问」的最低标准。
+6. **不越权**：M12 只调下游 service；不直接改 M03/M07/M08 的表。
+7. **构建兜底**：进入构建前若工作区缺 `requirements.txt`，补一行注释再构建，
+   避免模板 Dockerfile `COPY requirements.txt` 失败。
+
+**验收（Day 19 实测）**：`check-day19.ps1` 建团队/项目/四角色 Agent，提交一条需求，
+后台一次跑完 8 段（无人工写代码），`app_url` 返回 200 且含约定文案；
+容器 `--memory/--cpus/--pids-limit` 断言通过；取消、重试、跨团队 404 负例通过。
 
 ---
 

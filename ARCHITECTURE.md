@@ -83,6 +83,7 @@
 | ADR-32 | 应用部署 | **目标与部署分离：一个项目一个域名/固定端口的目标，每次上线一条 revision 记录；部署异步 202 + 轮询；容器由 builder 用固定 argv 启停；路由由 builder 写 Traefik file provider 动态 YAML（`.yml.off` 表示停止）** | 域名/端口是项目属性而部署是事件流；backend 不碰 socket；Traefik v3.1 的 Docker provider 与 Engine 29（最低 API 1.44）不兼容且镜像拉不到，file provider 是本机可用的最小方案；单实例先保证可交付，多副本留 V1.1；见 `docs/architecture/ADR-032-app-deployment.md` |
 | ADR-33 | 运行与使用分析 | **M09 只读容器现状（inspect/stats/logs），M11 从 Traefik access.log 增量采集并按天汇总评分；采集与采样都用 lifespan 里的 asyncio 周期任务，不引入 Celery/worker；IP 只存盐化哈希，UV 为区间 distinct，评分可解释** | 当前没有 broker/worker 的运维预算，asyncio 周期任务已足够且可平移到 Celery；原始日志是事实、指标是派生视图；隐私边界决定只存哈希；见 `docs/architecture/ADR-033-runtime-and-analytics.md` |
 | ADR-34 | 部署回滚与资源上限 | **回滚 = 用旧镜像新建一条 `revision=max+1` 的部署并记录 `rolled_back_from`；资源上限由 builder 在 `docker run` 固定注入（VM 的 ~85%）且不可被请求覆盖；成功删旧容器/路由、失败恢复旧版本；每日按 keep 清单巡检孤儿，镜像不自动 prune** | 运行事实必须每次一条记录才能审计；上限放在唯一的 Docker 执行点才不可绕过；失败时旧版本必须还在；镜像可能被历史版本引用，自动 prune 会让回滚失效；见 `docs/architecture/ADR-034-deploy-rollback-and-resource-limits.md` |
+| ADR-35 | 端到端生产编排 | **新增 M12 只做编排：八段固定流程、每段独立状态/输入输出/Token；复用 M03/M07/M08，不重写；后台每段重建 Principal；取消在段边界、重试生成新 Run；验证经 Traefik 访问应用** | 编排与执行解耦才能分别演进/审计；长任务不能持有请求对象；半成品容器不能强行中断；见 `docs/architecture/ADR-035-production-pipeline.md` |
 
 > ADR-15 与 ADR-16 是 Day 1 结束时由需求方追加的范围，两条都改变了「V1.0 不做」清单，
 > 因此以独立 ADR 文件记录背景、选项与代价，而不是直接改结论。
@@ -110,6 +111,7 @@
 │  M01 用户组织   M02 项目    M03 Agent   M04 模型   M05 Skill    │
 │  M06 工作区     M07 测试    M08 发布    M09 运行   M10 模板市场  │
 │  M11 使用分析（只读消费 M02/M08/M09，不被反向依赖）             │
+│  M12 生产编排（串联 M03/M07/M08，不替代它们）                    │
 └──────────────────────────────────────────────────────────────┘
         │                    │                        │
         │ Celery task        │ SQL                    │ HTTP（受控）
@@ -222,7 +224,7 @@ backend/app/
 
 - **主键**：业务表 `id uuid`（应用侧 `uuid4()` 生成，避免暴露自增规模、便于预生成）。
 - **追加型日志表**（`m03_agent_run_steps`、`m09_log_entries`）：`id bigserial`，便于顺序与分页。
-- **表名前缀** = 所属模块（`m01_` … `m11_`）。表清单见 `MODULES.md`。
+- **表名前缀** = 所属模块（`m01_` … `m12_`）。表清单见 `MODULES.md`。
 - **必备列**：`created_at timestamptz not null default now()`、`updated_at timestamptz`。
   租户内资源额外带 `team_id uuid not null` 并建索引。
 - **软删除**：仅 `m02_projects`、`m05_skills`、`m08_deployments` 用 `deleted_at`；其余硬删。

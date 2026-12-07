@@ -247,6 +247,11 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | M10 | `MARKET_APP_NOT_PUBLISHED` | 404 | |
 | M11 | `ANALYTICS_RANGE_INVALID` | 422 | `range` 不是 `24h/7d/30d`（或超出保留期） |
 | M11 | `ANALYTICS_EXPORT_TOO_LARGE` | 413 | 导出超过 5 万行，需缩小 `range` |
+| M12 | `PRODUCTION_RUN_NOT_FOUND` | 404 | 生产记录不存在，或不属于当前团队 |
+| M12 | `PRODUCTION_RUN_ACTIVE` | 409 | 同一项目已有 pending/running 的生产流水线 |
+| M12 | `PRODUCTION_RUN_NOT_CANCELLABLE` | 409 | 当前状态不能取消/重试 |
+| M12 | `PRODUCTION_STAGE_FAILED` | 422 | 某一段失败；`code` 细化到阶段，`details` 带下游 run id |
+| M12 | `PRODUCTION_TIMEOUT` | 504 | 某一段超过配置超时 |
 
 > 新增错误码必须在此表登记，并保持 `<域>_<原因>` 格式。
 

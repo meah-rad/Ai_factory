@@ -147,6 +147,17 @@ async def add_requirement(
     return requirement
 
 
+async def set_requirement_prd(
+    session: AsyncSession, *, requirement_id: uuid.UUID, prd: dict[str, Any]
+) -> ProjectRequirement | None:
+    requirement = await session.get(ProjectRequirement, requirement_id)
+    if requirement is None:
+        return None
+    requirement.prd = prd
+    await session.flush()
+    return requirement
+
+
 async def list_configs(
     session: AsyncSession, project_id: uuid.UUID
 ) -> list[ProjectConfig]:

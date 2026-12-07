@@ -303,6 +303,17 @@ async def append_requirement(
     return requirement
 
 
+async def set_requirement_prd(
+    *, requirement_id: uuid.UUID, prd: dict[str, Any]
+) -> bool:
+    """把 Planner 产出的 PRD 回填到需求版本（raw_text 仍不可变）。"""
+    async with transaction() as session:
+        requirement = await project_repo.set_requirement_prd(
+            session, requirement_id=requirement_id, prd=prd
+        )
+    return requirement is not None
+
+
 # ------------------------------ 配置 ------------------------------
 
 
