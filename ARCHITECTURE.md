@@ -86,6 +86,8 @@
 | ADR-35 | 端到端生产编排 | **新增 M12 只做编排：八段固定流程、每段独立状态/输入输出/Token；复用 M03/M07/M08，不重写；后台每段重建 Principal；取消在段边界、重试生成新 Run；验证经 Traefik 访问应用** | 编排与执行解耦才能分别演进/审计；长任务不能持有请求对象；半成品容器不能强行中断；见 `docs/architecture/ADR-035-production-pipeline.md` |
 | ADR-36 | 团队权限与项目白名单 | **团队角色是上限，项目成员只收窄：有成员行后名单外 404，owner/admin 旁路；`deploy:execute` 从 `project:write` 拆出；分析分 scorecard 与 CSV 两档** | 需要“只让某人看某个项目”且不泄露存在性；部署/模型/导出是高风险动作需独立门槛；旧项目保持向后兼容；见 `docs/architecture/ADR-036-team-permissions-and-project-members.md` |
 | ADR-37 | 模型成本快照与 Prometheus 观测 | **价格存 `models` jsonb，调用时把 `cost_usd` 与 Agent 快照写进用量事件；M11 单向读 M04 组装项目成本视图；`/metrics` 手写文本、按模型聚合、`METRICS_ENABLED` 可关** | 历史账单不能因改价重算；M04 不能反向依赖 M03；抓取指标不暴露团队/项目明细；见 `docs/architecture/ADR-037-model-cost-and-observability.md` |
+| ADR-38 | 模板中心 | **内置模板是代码常量，团队模板存完整文件快照；模板是零依赖标准库 Python 应用，自带三语、`aif_sid` 与 beacon；实例化/初始化/复制都只写工作区** | 模板必须与构建协议同步演进，不能留数据库漂移；团队改动不被上游覆盖；见 `docs/architecture/ADR-038-template-catalog.md` |
+| ADR-39 | 应用市场 | **M10 只存上架元数据与可见性，访问人数/周环比/评分由 M11 提供，前端按 project_id 合并；私有条目 404 不泄露；复制=新建项目+文件快照** | M10 不得反向依赖 M11；条目可见性不等于项目权限；复制后两边独立演进；见 `docs/architecture/ADR-039-app-market.md` |
 
 > ADR-15 与 ADR-16 是 Day 1 结束时由需求方追加的范围，两条都改变了「V1.0 不做」清单，
 > 因此以独立 ADR 文件记录背景、选项与代价，而不是直接改结论。

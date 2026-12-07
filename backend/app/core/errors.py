@@ -560,6 +560,15 @@ class TemplateNotFound(AppError):
     default_message = "模板不存在"
 
 
+# ------------------------------ M10 应用市场（Day 23）-------------------------
+class MarketAppNotFound(AppError):
+    """市场条目不存在、已下架，或对当前用户不可见。"""
+
+    code = "MARKET_APP_NOT_FOUND"
+    status_code = 404
+    default_message = "应用不存在或已下架"
+
+
 # ------------------------------ 装配 ------------------------------
 _ENVELOPE_KEYS = ("code", "message", "details", "request_id")
 

@@ -33,13 +33,11 @@ def upgrade() -> None:
         sa.Column(
             "name_i18n",
             postgresql.JSONB(astext_type=sa.Text()),
-            server_default=sa.text("'{}'::jsonb"),
             nullable=False,
         ),
         sa.Column(
             "description_i18n",
             postgresql.JSONB(astext_type=sa.Text()),
-            server_default=sa.text("'{}'::jsonb"),
             nullable=False,
         ),
         sa.Column(
@@ -48,20 +46,17 @@ def upgrade() -> None:
         sa.Column(
             "tech_stack",
             postgresql.JSONB(astext_type=sa.Text()),
-            server_default=sa.text("'{}'::jsonb"),
             nullable=False,
         ),
         sa.Column("repo_ref", sa.String(length=255), nullable=True),
         sa.Column(
             "skills",
             postgresql.JSONB(astext_type=sa.Text()),
-            server_default=sa.text("'[]'::jsonb"),
             nullable=False,
         ),
         sa.Column(
             "files",
             postgresql.JSONB(astext_type=sa.Text()),
-            server_default=sa.text("'{}'::jsonb"),
             nullable=False,
         ),
         sa.Column(
@@ -77,8 +72,7 @@ def upgrade() -> None:
         sa.Column(
             "updated_at",
             sa.DateTime(timezone=True),
-            server_default=sa.text("now()"),
-            nullable=False,
+            nullable=True,
         ),
         sa.CheckConstraint(
             "key ~ '^[a-z][a-z0-9-]{1,63}$'", name="ck_m10_templates_key_pattern"

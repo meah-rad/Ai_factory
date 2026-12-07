@@ -353,9 +353,14 @@ scorecard/CSV 两档、团队成员页与项目成员页、`check-day20.ps1`。
 「客户管理后台」，`aif_sid` cookie + beacon 204；复制出 `crud-admin-team`；
 `internal-tool/initialize` 套用到空项目；`test.ps1` 136 passed。
 
-### Day 23 — 应用市场 ⬜
+### Day 23 — 应用市场 ✅
 应用列表、介绍、发布、访问、复制、团队内共享；**卡片显示本周访问人数 / 周环比 / 潜力评分**
 （数据取 M11 `team_overview`，M10 只展示不计算）。
+
+**实现**：`m10_market_apps` 存上架元数据与可见性；`/market/apps` 上架/修改/下架/复制；
+M11 `/analytics/team` 增加 `uv_prev_week`/`wow_pct`；前端 `/market` 并行取市场与分析，
+按 `project_id` 合并卡片。`check-day23` 实测：模板实例化 → 构建 → 部署 → 上架 →
+搜索/详情/复制/下架/私有可见性全部通过，`test.ps1` 141 passed。
 
 ### Day 24 — 开发过程可视化 + 运营看板 ⬜
 两件事都做（需求方确认：任务量不是问题，不要砍需求）：

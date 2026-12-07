@@ -47,6 +47,8 @@ class AppUsageOut(BaseModel):
     sessions: int = 0
     errors_5xx: int = 0
     p95_ms: int = 0
+    uv_prev_week: int = 0
+    wow_pct: float | None = None
     score: int | None = None
     grade: str | None = None
 

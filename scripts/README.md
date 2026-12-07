@@ -52,6 +52,29 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 23. **端到端生产**（`check-day19.ps1`，一条需求跑完 PRD→任务→开发→测试→构建→部署→验证 / 八段审计 / 容器上限 / 取消与重试 / 隔离）
 24. **权限与项目白名单**（`check-day20.ps1`，owner/admin/member/viewer 四账号 / `deploy:execute` / 项目名单外 404 / scorecard 与 CSV 两档）
 25. **成本与可观测性**（`check-day21.ps1`，价格快照 / 成本估算 / 按 Agent 归因 / 调用事件 / 项目成本视图 / Prometheus）
+26. **模板中心**（`check-day22.ps1`，三内置模板 / 实例化 8 文件 / 构建部署 / `aif_sid` 与 beacon / 复制 / 初始化 / 负例）
+27. **应用市场**（`check-day23.ps1`，上架 / 搜索 / 详情计数 / 复制安装 / 下架与重新上架 / 私有可见性）
+
+## check-day23.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day23.ps1
+```
+
+用 `crud-admin` 模板实例化项目并构建/部署，然后上架市场：断言列表/搜索命中、详情自增
+`view_count`、修改标题、复制生成新项目并 `install_count+1`、下架后默认列表不可见但
+`include_inactive=true` 可见、重新上架、改为 private 后另一成员详情 404 且列表不出现；
+最后停止部署并删除两个项目。
+
+## check-day22.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day22.ps1
+```
+
+断言三个内置模板与 8 文件清单；用 `crud-admin` 实例化 → 工作区文件齐全 → 构建 → 部署 →
+页面含「客户管理后台」、响应种 `aif_sid` cookie、beacon 204；复制出 `crud-admin-team`；
+空项目 `internal-tool/initialize` 写 8 文件；重复套用 422。
 
 ## check-day21.ps1
 
@@ -311,7 +334,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day12.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test.ps1
 ```
 
-把 `tests/` 拷进 backend 容器，在 `/app` 下跑 `pytest`（114 条）：
+把 `tests/` 拷进 backend 容器，在 `/app` 下跑 `pytest`（141 条）：
 
 - `tests/test_skill_parser.py`：SKILL.md 的合法解析、校验和稳定/敏感、正文提取、BOM、
   front-matter 每种非法字段（缺字段、key 非法、semver 非法、超长、tags 非列表、非法 YAML、超大文件）。

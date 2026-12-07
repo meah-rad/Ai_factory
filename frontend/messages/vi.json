@@ -15,7 +15,8 @@
     "skills": "Kỹ năng",
     "graphs": "Điều phối",
     "analytics": "Phân tích",
-    "templates": "Mẫu"
+    "templates": "Mẫu",
+    "market": "Chợ ứng dụng"
   },
   "home": {
     "badge": "Hoàn thành Ngày 3 · tài khoản và đội nhóm đã hoạt động",
@@ -882,5 +883,39 @@
     "openWorkspace": "Mở workspace",
     "openProduction": "Sản xuất",
     "empty": "Chưa có mẫu."
+  },
+  "market": {
+    "title": "Chợ ứng dụng",
+    "subtitle": "Các ứng dụng nhóm đã dùng được; chỉ số lấy từ phân tích. Mở hoặc sao chép một bản.",
+    "searchPlaceholder": "Tìm tên hoặc mô tả",
+    "sortScore": "Theo điểm tiềm năng",
+    "sortWow": "Theo tăng trưởng tuần",
+    "sortUv": "Theo lượt truy cập tuần",
+    "sortRecent": "Theo ngày đăng",
+    "publishTitle": "Đăng dự án lên chợ",
+    "publishHint": "Mục nhóm ai cũng thấy; mục riêng tư chỉ bạn và owner/admin thấy.",
+    "chooseProject": "Chọn dự án",
+    "visibilityTeam": "Cả nhóm",
+    "visibilityPrivate": "Chỉ mình tôi",
+    "titlePlaceholder": "Tiêu đề hiển thị",
+    "summaryPlaceholder": "Một dòng để đồng đội biết khi nào nên dùng",
+    "publish": "Đăng",
+    "published": "Đã đăng. Nhóm có thể thấy trong chợ ứng dụng.",
+    "loading": "Đang tải…",
+    "empty": "Chưa có ứng dụng nào. Chọn dự án và viết một dòng giới thiệu.",
+    "inactive": "Đã gỡ",
+    "noSummary": "Chưa có mô tả",
+    "weekUv": "{count} người tuần này",
+    "score": "Điểm {score}",
+    "wow": "So tuần {value}%",
+    "wowNew": "Mới tuần này",
+    "installs": "Được sao chép {count} lần",
+    "open": "Mở ứng dụng",
+    "details": "Dự án",
+    "clone": "Sao chép về nhóm",
+    "working": "Đang xử lý…",
+    "delist": "Gỡ xuống",
+    "relist": "Đăng lại",
+    "cloned": "Đã sao chép {count} tệp sang dự án mới."
   }
 }

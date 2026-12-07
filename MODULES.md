@@ -582,7 +582,7 @@ async def container_metrics(session) -> list[str]   # Prometheus 文本，Day 21
 | 表 | 关键列 | 说明 |
 |---|---|---|
 | `m10_templates` | `id, team_id, key, name, name_i18n, description_i18n, category, tech_stack(jsonb), repo_ref, skills(jsonb), files(jsonb), is_builtin, created_by` | **只存团队模板**；`files` 是复制时的完整快照；`(team_id,key)` 唯一 |
-| `m10_market_apps` | `id, team_id, project_id, deployment_id, title_i18n, summary_i18n, cover_path, visibility(team/private), published_by` | Day 23 市场条目；标题/简介可多语 |
+| `m10_market_apps` | `id, team_id, project_id, deployment_id, title_i18n, summary_i18n, cover_path, visibility(team/private), published_by, published_at, is_active, view_count, install_count` | Day 23 市场条目；标题/简介可多语；`(team_id,project_id)` 唯一 |
 
 **内置三模板**（Day 22，代码常量 `service/catalog.py`，不入库）：
 `crud-admin`（CRUD 管理系统）、`data-insight`（数据分析）、`internal-tool`（内部工具）。
@@ -598,6 +598,12 @@ async def get_template(*, principal, session, key) -> TemplateDetailOut
 async def instantiate(*, principal, session, key, payload) -> TemplateInstantiateOut
 async def initialize(*, principal, session, key, project_id) -> TemplateInstantiateOut
 async def copy_template(*, principal, session, key, payload) -> TemplateCreateOut
+async def list_apps(*, principal, session, query=None, include_inactive=False) -> list[MarketAppOut]
+async def get_app(*, principal, session, app_id, count_view=True) -> MarketAppOut
+async def publish(*, principal, session, payload) -> MarketAppOut
+async def update_app(*, principal, session, app_id, payload) -> MarketAppOut
+async def set_active(*, principal, session, app_id, *, active) -> MarketAppOut
+async def clone(*, principal, session, app_id, payload) -> MarketCloneOut
 ```
 
 **规则**
@@ -608,6 +614,12 @@ async def copy_template(*, principal, session, key, payload) -> TemplateCreateOu
 4. Skill 按 slug 查 M05，缺失只报告、不阻断；命中的写入项目配置 `template`。
 5. `initialize` 仅允许除 `.gitignore` 外为空的工作区，防覆盖。
 6. 模板文件写入失败时项目已创建，可在工作区继续修；不自动删除项目。
+7. 市场只存上架元数据，**不计算指标**；本周 UV / 周环比 / 评分由 M11 `/analytics/team`
+   提供，前端按 `project_id` 合并（M10 在 M11 左侧，禁止反向依赖）。
+8. 上架是 upsert：同一项目在团队内只有一条；未给部署时取最近一条 `deployed`。
+9. `private` 条目仅发布者与 owner/admin 可见；其他人列表不出现、详情 404，不泄露存在性。
+10. 复制 = 新建项目 + 源工作区文本快照（最多 200 个文件）+ 一次提交 + `install_count+1`；
+    不复制部署记录与模型配置。
 
 ---
 

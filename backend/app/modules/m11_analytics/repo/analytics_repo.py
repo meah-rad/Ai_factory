@@ -207,7 +207,11 @@ async def latest_scorecard(session: AsyncSession, *, project_id: uuid.UUID) -> A
 
 
 async def team_stats(
-    session: AsyncSession, *, team_id: uuid.UUID, start: datetime
+    session: AsyncSession,
+    *,
+    team_id: uuid.UUID,
+    start: datetime,
+    end: datetime | None = None,
 ) -> list[tuple[uuid.UUID, str, str, int, int, int, int, int]]:
     stmt = (
         select(
@@ -227,10 +231,16 @@ async def team_stats(
             ).label("p95_ms"),
         )
         .join(Project, Project.id == VisitEvent.project_id)
-        .where(VisitEvent.team_id == team_id, VisitEvent.ts >= start, Project.deleted_at.is_(None))
+        .where(
+            VisitEvent.team_id == team_id,
+            VisitEvent.ts >= start,
+            Project.deleted_at.is_(None),
+        )
         .group_by(VisitEvent.project_id, Project.name, Project.slug)
         .order_by(sa.func.count().desc())
     )
+    if end is not None:
+        stmt = stmt.where(VisitEvent.ts < end)
     return list((await session.execute(stmt)).all())
 
 

@@ -294,6 +294,15 @@ async def team_usage(
     rows = await analytics_repo.team_stats(
         session, team_id=principal.active_team_id, start=start
     )
+    now = datetime.now(UTC)
+    period = now - start
+    prev_rows = await analytics_repo.team_stats(
+        session,
+        team_id=principal.active_team_id,
+        start=start - period,
+        end=start,
+    )
+    prev_uv = {row.project_id: int(row.uv or 0) for row in prev_rows}
     apps: list[AppUsageOut] = []
     for row in rows:
         score, _ = score_for(
@@ -312,6 +321,17 @@ async def team_usage(
                 sessions=int(row.sessions or 0),
                 errors_5xx=int(row.errors_5xx or 0),
                 p95_ms=int(row.p95_ms or 0),
+                uv_prev_week=prev_uv.get(row.project_id, 0),
+                wow_pct=(
+                    round(
+                        (int(row.uv or 0) - prev_uv.get(row.project_id, 0))
+                        * 100
+                        / prev_uv[row.project_id],
+                        1,
+                    )
+                    if prev_uv.get(row.project_id)
+                    else None
+                ),
                 score=score,
                 grade=grade_for(score),
             )

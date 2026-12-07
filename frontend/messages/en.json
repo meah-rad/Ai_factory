@@ -15,7 +15,8 @@
     "skills": "Skills",
     "graphs": "Orchestration",
     "analytics": "Analytics",
-    "templates": "Templates"
+    "templates": "Templates",
+    "market": "Market"
   },
   "home": {
     "badge": "Day 3 done · accounts and teams are live",
@@ -882,5 +883,39 @@
     "openWorkspace": "Open workspace",
     "openProduction": "Production",
     "empty": "No templates yet."
+  },
+  "market": {
+    "title": "App market",
+    "subtitle": "Apps your team can actually use; metrics come from usage analytics. Open one or copy it.",
+    "searchPlaceholder": "Search name or summary",
+    "sortScore": "By potential score",
+    "sortWow": "By week over week",
+    "sortUv": "By weekly visitors",
+    "sortRecent": "By publish date",
+    "publishTitle": "Publish a project",
+    "publishHint": "Team entries are visible to everyone; private ones only to you and owners/admins.",
+    "chooseProject": "Choose a project",
+    "visibilityTeam": "Team",
+    "visibilityPrivate": "Only me",
+    "titlePlaceholder": "Display title",
+    "summaryPlaceholder": "One line so teammates know when to use it",
+    "publish": "Publish",
+    "published": "Published. Your team can now find it in the market.",
+    "loading": "Loading…",
+    "empty": "Nothing published yet. Pick a project and add one line to make it usable.",
+    "inactive": "Delisted",
+    "noSummary": "No summary",
+    "weekUv": "{count} visitors this week",
+    "score": "Score {score}",
+    "wow": "WoW {value}%",
+    "wowNew": "New this week",
+    "installs": "Copied {count} times",
+    "open": "Open app",
+    "details": "Project",
+    "clone": "Copy to my team",
+    "working": "Working…",
+    "delist": "Delist",
+    "relist": "Relist",
+    "cloned": "Copied {count} files into a new project."
   }
 }

@@ -244,7 +244,7 @@ data: {"task_id":"...","from":"running","to":"succeeded"}
 | M09 | `DEPLOYMENT_NOT_RUNNING` | 409 | 未运行，无法取日志/指标 |
 | M09 | `CONTAINER_NOT_FOUND` | 404 | 部署记录还在，但 builder 找不到对应容器 |
 | M10 | `TEMPLATE_NOT_FOUND` | 404 | |
-| M10 | `MARKET_APP_NOT_PUBLISHED` | 404 | |
+| M10 | `MARKET_APP_NOT_FOUND` | 404 | 应用不存在、已下架，或私有条目对当前用户不可见 |
 | M11 | `ANALYTICS_RANGE_INVALID` | 422 | `range` 不是 `24h/7d/30d`（或超出保留期） |
 | M11 | `ANALYTICS_EXPORT_TOO_LARGE` | 413 | 导出超过 5 万行，需缩小 `range` |
 | M12 | `PRODUCTION_RUN_NOT_FOUND` | 404 | 生产记录不存在，或不属于当前团队 |
@@ -544,6 +544,34 @@ Authorization: Bearer <access_token>
 - 采集：`m11_ingest_cursors` 记录 inode+offset 增量读取；日志轮转或截断时从头重读；
   `skipped` 计入解析失败行。采集完成后汇总当天并清理超过 30 天的事件。
 - 隐私：只存 `ip_hash`（盐 + IP）、UA family 与会话哈希，不存明文 IP/完整 UA/query 值。
+
+### 9.0.12 已落地的模板中心接口（Day 22，ADR-038）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/templates` | 内置三模板 + 团队模板 |
+| GET | `/api/v1/templates/{key}` | 模板详情（8 个文件正文） |
+| POST | `/api/v1/templates/{key}/instantiate` | **201**；建项目并写入模板文件 |
+| POST | `/api/v1/templates/{key}/initialize` | 200；把模板套用到已有空项目 |
+| POST | `/api/v1/templates/{key}/copy` | **201**；复制为团队模板（默认 key `<key>-team`） |
+
+- 读需要 `project:read`，实例化/初始化/复制需要 `project:write`；未知模板 404 `TEMPLATE_NOT_FOUND`。
+- `initialize` 只接受除 `.gitignore` 外为空的工作区，重复套用 422 `VALIDATION_FAILED`。
+
+### 9.0.13 已落地的应用市场接口（Day 23，ADR-039）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/market/apps?q=&include_inactive=` | 团队市场条目；`include_inactive` 仅 owner/admin 生效 |
+| GET | `/api/v1/market/apps/{id}` | 条目详情，并自增 `view_count` |
+| POST | `/api/v1/market/apps` | **201**；上架（同一项目 upsert） |
+| PATCH | `/api/v1/market/apps/{id}` | 修改标题/简介/可见性 |
+| POST | `/api/v1/market/apps/{id}/delist` | 下架 |
+| POST | `/api/v1/market/apps/{id}/relist` | 重新上架 |
+| POST | `/api/v1/market/apps/{id}/clone` | **201**；复制为新项目，`install_count+1` |
+
+- 读需要 `project:read`，写/复制需要 `project:write`；私有条目对非发布者 404 `MARKET_APP_NOT_FOUND`。
+- 卡片指标不在本接口返回：前端并行取 `/analytics/team?range=7d`，按 `project_id` 合并。
 
 ### 9.1 团队权限矩阵（落地于 `backend/app/core/rbac.py`）
 

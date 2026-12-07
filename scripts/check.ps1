@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 <#
-    一键自检：验证 Day 1–22 验收标准
+    一键自检：验证 Day 1–23 验收标准
       1) docker compose 配置语法
       2) 七个服务容器全部 running（且 healthy）
       3) 文档一致性（ADR 文件存在、MODULES 含 M11/M12、无陈旧 M01–M10 引用）
@@ -28,6 +28,7 @@
      24) 权限与项目白名单（四账号 / deploy:execute / 名单外 404 / scorecard 与 CSV 两档）
      25) 成本与可观测性（价格快照 / 成本估算 / Agent 归因 / 项目成本视图 / Prometheus）
      26) 模板中心（三内置模板 / 实例化 / 构建部署 / aif_sid beacon / 复制 / 套用）
+     27) 应用市场（上架 / 搜索 / 详情计数 / 复制安装 / 下架与重新上架 / 私有可见性）
 
     用法： powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
            （本机只有 Windows PowerShell 5.1，没有 pwsh 7）
@@ -85,7 +86,9 @@ try {
             'docs/architecture/ADR-016-app-usage-analytics.md',
             'docs/architecture/ADR-035-production-pipeline.md',
             'docs/architecture/ADR-036-team-permissions-and-project-members.md',
-            'docs/architecture/ADR-037-model-cost-and-observability.md'
+            'docs/architecture/ADR-037-model-cost-and-observability.md',
+            'docs/architecture/ADR-038-template-catalog.md',
+            'docs/architecture/ADR-039-app-market.md'
         )) {
             if (-not (Test-Path $f)) { throw "缺少文档 $f" }
         }
@@ -93,10 +96,12 @@ try {
         if ($modules -notmatch 'M11') { throw 'MODULES.md 未包含 M11 契约' }
         if ($modules -notmatch 'M12') { throw 'MODULES.md 未包含 M12 契约' }
         if ($modules -notmatch 'm02_project_members') { throw 'MODULES.md 未包含项目成员白名单契约' }
+        if ($modules -notmatch 'm10_market_apps') { throw 'MODULES.md 未包含应用市场契约' }
         $arch = Get-Content 'ARCHITECTURE.md' -Raw -Encoding UTF8
         if ($arch -notmatch 'ADR-16') { throw 'ARCHITECTURE.md 未登记 ADR-16' }
         if ($arch -notmatch 'ADR-35') { throw 'ARCHITECTURE.md 未登记 ADR-35' }
         if ($arch -notmatch 'ADR-37') { throw 'ARCHITECTURE.md 未登记 ADR-37' }
+        if ($arch -notmatch 'ADR-39') { throw 'ARCHITECTURE.md 未登记 ADR-39' }
         if ($modules -notmatch 'cost_usd') { throw 'MODULES.md 未包含用量成本契约' }
         # CHANGELOG 的历史条目允许保留旧口径，其余文档不得再有 M01–M10
         $stale = Select-String -Path 'ARCHITECTURE.md', 'MODULES.md', 'README.md', 'ROADMAP.md', 'API_CONVENTIONS.md' `
@@ -257,6 +262,11 @@ try {
     Test-Step '模板中心' {
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day22.ps1')
         if ($LASTEXITCODE -ne 0) { throw "check-day22.ps1 退出码 $LASTEXITCODE" }
+    }
+
+    Test-Step '应用市场' {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day23.ps1')
+        if ($LASTEXITCODE -ne 0) { throw "check-day23.ps1 退出码 $LASTEXITCODE" }
     }
 }finally {
     Pop-Location

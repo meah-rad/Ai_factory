@@ -15,7 +15,8 @@
     "skills": "Skill",
     "graphs": "编排",
     "analytics": "分析",
-    "templates": "模板"
+    "templates": "模板",
+    "market": "应用市场"
   },
   "home": {
     "badge": "Day 3 完成 · 账号与团队已接入",
@@ -882,5 +883,39 @@
     "openWorkspace": "打开工作区",
     "openProduction": "一键生产",
     "empty": "还没有模板。"
+  },
+  "market": {
+    "title": "应用市场",
+    "subtitle": "团队里已经能用的应用；卡片指标来自使用分析，点击即可打开或复制一份。",
+    "searchPlaceholder": "搜索名称或介绍",
+    "sortScore": "按潜力评分",
+    "sortWow": "按周环比",
+    "sortUv": "按本周访问",
+    "sortRecent": "按上架时间",
+    "publishTitle": "把项目上架到市场",
+    "publishHint": "上架后团队成员能看到并复制；私有条目只有你和 owner/admin 可见。",
+    "chooseProject": "选择项目",
+    "visibilityTeam": "团队可见",
+    "visibilityPrivate": "仅自己可见",
+    "titlePlaceholder": "展示标题",
+    "summaryPlaceholder": "一句话介绍（成员靠它决定要不要用）",
+    "publish": "上架",
+    "published": "已上架，团队成员现在可以在市场里看到它。",
+    "loading": "加载中…",
+    "empty": "还没有应用上架。选一个项目，写一句介绍，就能让团队用起来。",
+    "inactive": "已下架",
+    "noSummary": "暂无介绍",
+    "weekUv": "本周 {count} 人",
+    "score": "评分 {score}",
+    "wow": "环比 {value}%",
+    "wowNew": "本周新增",
+    "installs": "被复制 {count} 次",
+    "open": "打开应用",
+    "details": "项目详情",
+    "clone": "复制到我的团队",
+    "working": "处理中…",
+    "delist": "下架",
+    "relist": "重新上架",
+    "cloned": "已复制 {count} 个文件到新项目。"
   }
 }

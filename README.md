@@ -63,7 +63,7 @@ docker compose ps
 curl -s http://localhost:8000/health | jq
 # {"status":"ok","checks":{"database":"ok","redis":"ok"},"version":"0.1.0"}
 
-# 一键自检（25 步：配置 / 七容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 任务编排（DAG） / Skill 中心 / 工具调用 / 开发流水线 / 工作区可视化 / 测试中心 / 构建系统 / 应用部署 / 运行与使用分析 / 回滚与资源上限 / 端到端生产 / 权限与项目白名单 / 成本与可观测性）
+# 一键自检（27 步：配置 / 七容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 任务编排（DAG） / Skill 中心 / 工具调用 / 开发流水线 / 工作区可视化 / 测试中心 / 构建系统 / 应用部署 / 运行与使用分析 / 回滚与资源上限 / 端到端生产 / 权限与项目白名单 / 成本与可观测性 / 模板中心 / 应用市场）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 ```
 

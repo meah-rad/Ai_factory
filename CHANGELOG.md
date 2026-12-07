@@ -337,6 +337,18 @@
 - **验收**：`scripts/check-day20.ps1`（四账号矩阵 / 白名单 / 导出）；`scripts/test.ps1`
   119 passed；`scripts/check.ps1` 增至 24 步。
 
+### Added — Day 23（应用市场，2026-12-07）
+
+- **`m10_market_apps`**：项目上架的标题/简介（多语）、`visibility(team/private)`、
+  发布者、部署、查看/复制计数；`(team_id, project_id)` 唯一。
+- **API**：`GET/POST /market/apps`、`GET/PATCH /market/apps/{id}`、
+  `POST /market/apps/{id}/delist|relist|clone`；私有条目对非发布者返回 404。
+- **M11**：`/analytics/team` 增加 `uv_prev_week` 与 `wow_pct`（上一周期 UV 为 0 时为空）。
+- **前端**：`/market` 页与顶栏入口，卡片并行合并市场条目与团队分析指标；
+  支持搜索、排序、上架、复制、下架/重新上架。
+- **验收**：`scripts/check-day23.ps1`（上架/搜索/详情计数/复制/下架/私有可见性）；
+  `scripts/test.ps1` 141 passed；`scripts/check.ps1` 增至 27 步。
+
 ### Added — Day 22（模板中心，2026-12-07）
 
 - **三个内置模板**（`catalog.py`，代码常量）：`crud-admin` / `data-insight` /
