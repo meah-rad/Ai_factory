@@ -8,10 +8,12 @@ import { PageHeader } from "@/components/PageHeader";
 import { ApiError, apiRequest } from "@/lib/api";
 import { readSession } from "@/lib/session";
 import {
+  CostView,
   UsageRange,
   UsageSummary,
   errorRatePercent,
   formatBytes,
+  formatUsd,
   gradeColor,
 } from "@/lib/usage";
 
@@ -29,6 +31,7 @@ export default function UsagePage() {
   );
   const [range, setRange] = useState<UsageRange>("7d");
   const [summary, setSummary] = useState<UsageSummary | null>(null);
+  const [cost, setCost] = useState<CostView | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -50,12 +53,20 @@ export default function UsagePage() {
         return;
       }
       try {
-        const body = await apiRequest<UsageSummary>(
-          `/projects/${projectId}/usage?range=${next}`,
-          {},
-          { auth: true },
-        );
+        const [body, costBody] = await Promise.all([
+          apiRequest<UsageSummary>(
+            `/projects/${projectId}/usage?range=${next}`,
+            {},
+            { auth: true },
+          ),
+          apiRequest<CostView>(
+            `/projects/${projectId}/cost-view?range=${next}`,
+            {},
+            { auth: true },
+          ).catch(() => null),
+        ]);
         setSummary(body);
+        setCost(costBody);
         setPhase("ready");
       } catch (err) {
         setError(describe(err));
@@ -174,6 +185,62 @@ export default function UsagePage() {
             </div>
             <p className="text-xs text-slate-500">{t("scoreHint")}</p>
           </div>
+
+          <section className={`${cardClass} mt-4`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-medium">{t("costTitle")}</h2>
+              <span className="text-[11px] text-slate-500">{t("costHint")}</span>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+              <div>
+                <p className="text-[11px] text-slate-500">{t("aiCost")}</p>
+                <p className="mt-1 text-lg font-semibold">
+                  {formatUsd(cost?.ai_cost_usd ?? 0)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] text-slate-500">{t("costPerUv")}</p>
+                <p className="mt-1 text-lg font-semibold">
+                  {formatUsd(cost?.cost_per_uv_usd ?? null)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] text-slate-500">{t("aiTokens")}</p>
+                <p className="mt-1 text-lg font-semibold">
+                  {(cost?.total_tokens ?? 0).toLocaleString()}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] text-slate-500">{t("aiRequests")}</p>
+                <p className="mt-1 text-lg font-semibold">
+                  {cost?.requests ?? 0}
+                  {cost && cost.errors > 0 ? (
+                    <span className="ml-1 text-xs text-rose-300">
+                      / {t("aiErrors", { count: cost.errors })}
+                    </span>
+                  ) : null}
+                </p>
+              </div>
+            </div>
+            {cost && cost.by_model.length > 0 ? (
+              <div className="mt-4 space-y-1 text-xs">
+                {cost.by_model.map((row) => (
+                  <div
+                    key={row.model}
+                    className="flex items-center justify-between border-t border-border/60 py-1.5"
+                  >
+                    <code className="font-mono text-slate-300">{row.model}</code>
+                    <span className="text-slate-500">
+                      {row.requests} × · {row.total_tokens.toLocaleString()} tok ·{" "}
+                      <span className="text-slate-300">{formatUsd(row.cost_usd)}</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-xs text-slate-500">{t("costEmpty")}</p>
+            )}
+          </section>
 
           <section className={`${cardClass} mt-4`}>
             <h2 className="text-sm font-medium">{t("trendTitle")}</h2>

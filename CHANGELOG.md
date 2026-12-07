@@ -337,6 +337,29 @@
 - **验收**：`scripts/check-day20.ps1`（四账号矩阵 / 白名单 / 导出）；`scripts/test.ps1`
   119 passed；`scripts/check.ps1` 增至 24 步。
 
+### Added — Day 21（模型成本与可观测性，2026-12-07）
+
+- **模型价格（迁移 0020）**：`m04_providers.models` 的每个模型增加
+  `input_usd_per_1m` / `output_usd_per_1m`（美元/百万 token，0=未计价）；
+  `m04_usage_events` 增加 `cost_usd NUMERIC(14,6)`、`agent_id`、`agent_name` 与
+  `ck_m04_usage_cost_non_negative`、`ix_m04_usage_project_created`、`ix_m04_usage_model_created`。
+- **成本快照**：`estimate_cost_usd` 在调用时按价格快照写入事件；改价不影响历史账单；
+  Agent 归因用快照列、不建外键（M04 不依赖 M03）。
+- **查询接口**：`GET /providers/usage?project_id=`；`GET /providers/usage/events`
+  （provider/project/model/status/since_hours + limit/offset）；事件含 provider_name、
+  agent、tokens、latency、error_code、cost_usd。
+- **项目交叉视图**：`GET /projects/{id}/cost-view?range=24h|7d|30d`，返回
+  `ai_cost_usd`、`cost_per_uv_usd`（uv=0 时 null）、`by_model`；M11 单向读 M04。
+- **Prometheus**：根路径 `GET /metrics`（不在 `/api/v1`），输出 `aif_containers_live`、
+  `aif_container_cpu_percent`、`aif_container_memory_mb` 与近 24h
+  `aif_model_requests_total_24h` / `aif_model_tokens_total_24h` /
+  `aif_model_cost_usd_total_24h{model}`；`METRICS_ENABLED=false` 时 404。
+- **前端**：Provider 表单增加输入/输出单价；模型页显示 24h 成本与最近调用表；
+  项目用量页增加“AI 成本 vs 使用量”卡（每 UV 成本、按模型拆分）；三语新增 25 key。
+- **测试与验收**：`tests/test_day21_usage_metrics.py`（8 个用例，含价格落库与标签转义）；
+  `scripts/check-day21.ps1` 用 `gpt-6-sol` 真实调用：3510 token / `$0.003531`，
+  断言成本、Agent 归因、事件、项目 cost-view 与 `/metrics`；`scripts/test.ps1` 128 passed。
+
 ### Added — Day 19（端到端生产流水线，2026-12-07）
 - **新增 M12 生产编排（迁移 0018）**：`m12_production_runs` / `m12_production_steps`，
   八段固定流程 `requirement → prd → tasks → develop → test → build → deploy → verify`，

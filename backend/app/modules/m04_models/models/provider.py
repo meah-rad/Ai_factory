@@ -25,6 +25,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
     UniqueConstraint,
     text,
@@ -90,8 +91,11 @@ class UsageEvent(Base):
             "prompt_tokens >= 0 AND completion_tokens >= 0 AND total_tokens >= 0",
             name="ck_m04_usage_tokens_non_negative",
         ),
+        CheckConstraint("cost_usd >= 0", name="ck_m04_usage_cost_non_negative"),
         Index("ix_m04_usage_team_created", "team_id", "created_at"),
         Index("ix_m04_usage_provider_created", "provider_id", "created_at"),
+        Index("ix_m04_usage_project_created", "project_id", "created_at"),
+        Index("ix_m04_usage_model_created", "model", "created_at"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -111,6 +115,12 @@ class UsageEvent(Base):
         nullable=True,
     )
     model: Mapped[str] = mapped_column(String(128), nullable=False)
+    #: Agent 是 M03 的概念。M04 不 import M03，只保存调用方给的快照，
+    #: 这样按 Agent 聚合不需要反向依赖，Agent 改名也不影响历史记录。
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), nullable=True
+    )
+    agent_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
     prompt_tokens: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default=text("0")
     )
@@ -122,6 +132,11 @@ class UsageEvent(Base):
     )
     latency_ms: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default=text("0")
+    )
+    #: 调用发生时的估算金额（USD）。单价来自 Provider.models 的快照，
+    #: 记在流水上而不是查询时现算：之后改价格不会篡改历史账单。
+    cost_usd: Mapped[float] = mapped_column(
+        Numeric(14, 6), nullable=False, server_default=text("0")
     )
     status: Mapped[str] = mapped_column(
         String(8), nullable=False, server_default="ok"

@@ -357,7 +357,20 @@
     "refresh": "Refresh",
     "fieldResolveIps": "Pinned IP (optional)",
     "fieldResolveIpsHint": "Some third-party gateways resolve to unreachable nodes. Filling this in skips DNS and connects to the given address (like a hosts entry); the domain and TLS verification stay unchanged.",
-    "pinnedIps": "Pinned IP: {ips}"
+    "pinnedIps": "Pinned IP: {ips}",
+    "metricCost": "24h cost",
+    "eventsTitle": "Recent calls",
+    "eventsHint": "Newest first, up to 8",
+    "eventTime": "Time",
+    "eventModel": "Model",
+    "eventAgent": "Agent",
+    "eventTokens": "Tokens",
+    "eventLatency": "Latency",
+    "eventCost": "Cost",
+    "eventStatus": "Status",
+    "fieldInputPrice": "Input price (USD / 1M tokens)",
+    "fieldOutputPrice": "Output price (USD / 1M tokens)",
+    "fieldPriceHint": "0 means unpriced; only affects future calls, past costs stay unchanged."
   },
   "agents": {
     "title": "Agents",
@@ -726,7 +739,15 @@
     "score": "Score",
     "scoreHint": "Score combines UV, visit depth, error rate and return visits; data comes from Traefik access.log (IP hashed).",
     "trendTitle": "Daily traffic",
-    "noTrend": "No daily rollup yet"
+    "noTrend": "No daily rollup yet",
+    "costTitle": "AI cost vs usage",
+    "costHint": "Cost is estimated from the price snapshot at call time",
+    "aiCost": "AI cost",
+    "costPerUv": "Cost per UV",
+    "aiTokens": "AI tokens",
+    "aiRequests": "AI calls",
+    "aiErrors": "{count} failed",
+    "costEmpty": "No model calls in this range."
   },
   "analytics": {
     "badge": "App value",

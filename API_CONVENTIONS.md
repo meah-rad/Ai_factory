@@ -309,6 +309,8 @@ Authorization: Bearer <access_token>
 | DELETE | `/api/v1/projects/{id}/members/{user_id}` | 204（`team:manage`） |
 | GET | `/api/v1/projects/{id}/scorecard` | 评分卡（`analytics:read` summary；viewer 可读，仅 score/grade/day） |
 | GET | `/api/v1/projects/{id}/usage/export` | CSV（`analytics:export`；仅 owner/admin，不含 ip_hash/session_id） |
+| GET | `/api/v1/projects/{id}/cost-view?range=24h` | 项目成本 vs 使用量：`ai_cost_usd`、`cost_per_uv_usd`（uv=0 为 null）、`by_model`、PV/UV/请求/错误（`analytics:read` detail） |
+| GET | `/metrics` | **根路径，不在 `/api/v1`**：Prometheus 文本（容器实时资源 + 近 24h 按模型请求/token/成本）；`METRICS_ENABLED=false` 时 404，无鉴权，公网需前置限制 |
 
 - 团队来自 `X-Team-Id`（或 `Principal.active_team_id`），路由**不接受 `team_id` 参数**；
   另一团队的项目一律 404 `PROJECT_NOT_FOUND`，不是 403。
@@ -354,7 +356,8 @@ Authorization: Bearer <access_token>
 | DELETE | `/api/v1/providers/{id}` | 204（`model:admin`）；用量记录保留 |
 | POST | `/api/v1/providers/{id}/test` | **200 + `{ok, message}`** 表达失败，不抛 502；可传 `model` 与 `prompt` |
 | POST | `/api/v1/providers/{id}/chat` | 最小可用调用：`{model, messages[], temperature, max_tokens, project_id}` |
-| GET | `/api/v1/providers/usage?since_hours=24` | 计量汇总：请求数、成功/失败、token 合计、`by_model` |
+| GET | `/api/v1/providers/usage?since_hours=24&project_id=` | 计量汇总：请求数、成功/失败、token 合计、`cost_usd`、`by_model`（含成本）、`by_agent` |
+| GET | `/api/v1/providers/usage/events?since_hours=24&limit=20&offset=0` | 调用事件分页：provider/model/project/agent/tokens/latency/status/error/cost；`{items,total,has_more}` |
 
 - 写操作需要 `model:admin`；读需要 `project:read`；跨团队读 → 404 `MODEL_PROVIDER_NOT_FOUND`。
 - `chat` 失败**也写入用量记录**（`status=error`，token 记 0），否则「连续失败的供应商」在报表里看起来没被使用。

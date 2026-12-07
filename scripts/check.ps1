@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 <#
-    一键自检：验证 Day 1–19 验收标准
+    一键自检：验证 Day 1–21 验收标准
       1) docker compose 配置语法
       2) 七个服务容器全部 running（且 healthy）
       3) 文档一致性（ADR 文件存在、MODULES 含 M11/M12、无陈旧 M01–M10 引用）
@@ -24,6 +24,9 @@
      20) 应用部署（目标/版本/真实容器/Traefik 路由/启停/冲突与隔离）
      21) 运行与使用分析（容器状态/采样/日志/重启 / access.log 采集 / PV·UV·评分）
      22) 回滚与资源上限（v1→v2→回滚 / 容器限制 inspect / 巡检 dry-run / 隔离）
+     23) 端到端生产（八段审计 / 端口与 Traefik / 容器上限 / 取消与重试 / 隔离）
+     24) 权限与项目白名单（四账号 / deploy:execute / 名单外 404 / scorecard 与 CSV 两档）
+     25) 成本与可观测性（价格快照 / 成本估算 / Agent 归因 / 项目成本视图 / Prometheus）
 
     用法： powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
            （本机只有 Windows PowerShell 5.1，没有 pwsh 7）
@@ -80,7 +83,8 @@ try {
             'docs/architecture/ADR-015-i18n-multilingual.md',
             'docs/architecture/ADR-016-app-usage-analytics.md',
             'docs/architecture/ADR-035-production-pipeline.md',
-            'docs/architecture/ADR-036-team-permissions-and-project-members.md'
+            'docs/architecture/ADR-036-team-permissions-and-project-members.md',
+            'docs/architecture/ADR-037-model-cost-and-observability.md'
         )) {
             if (-not (Test-Path $f)) { throw "缺少文档 $f" }
         }
@@ -91,6 +95,8 @@ try {
         $arch = Get-Content 'ARCHITECTURE.md' -Raw -Encoding UTF8
         if ($arch -notmatch 'ADR-16') { throw 'ARCHITECTURE.md 未登记 ADR-16' }
         if ($arch -notmatch 'ADR-35') { throw 'ARCHITECTURE.md 未登记 ADR-35' }
+        if ($arch -notmatch 'ADR-37') { throw 'ARCHITECTURE.md 未登记 ADR-37' }
+        if ($modules -notmatch 'cost_usd') { throw 'MODULES.md 未包含用量成本契约' }
         # CHANGELOG 的历史条目允许保留旧口径，其余文档不得再有 M01–M10
         $stale = Select-String -Path 'ARCHITECTURE.md', 'MODULES.md', 'README.md', 'ROADMAP.md', 'API_CONVENTIONS.md' `
             -Pattern 'M01–M10' -SimpleMatch
@@ -240,6 +246,11 @@ try {
     Test-Step '权限与项目白名单' {
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day20.ps1')
         if ($LASTEXITCODE -ne 0) { throw "check-day20.ps1 退出码 $LASTEXITCODE" }
+    }
+
+    Test-Step '成本与可观测性' {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day21.ps1')
+        if ($LASTEXITCODE -ne 0) { throw "check-day21.ps1 退出码 $LASTEXITCODE" }
     }
 }finally {
     Pop-Location

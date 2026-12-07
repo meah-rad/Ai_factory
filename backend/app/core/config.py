@@ -103,6 +103,10 @@ class Settings(BaseSettings):
     analytics_ingest_interval_seconds: int = Field(default=60, ge=15, le=600)
     analytics_event_retention_days: int = Field(default=30, ge=1, le=365)
 
+    # Day 21：Prometheus 抓取入口。默认开启，内网 Compose 由 Prometheus 拉取；
+    # 关闭时返回 404，避免公网部署误暴露容器与模型消耗信息。
+    metrics_enabled: bool = True
+
     # 文件接口上限：防止模型「读整个 node_modules」或「写入 100MB 文件」拖垮节点
     workspace_max_read_bytes: int = Field(default=1_000_000, ge=1_024)
     workspace_max_write_bytes: int = Field(default=2_000_000, ge=1_024)

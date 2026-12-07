@@ -2,6 +2,8 @@ export interface ModelSpec {
   id: string;
   display_name: string;
   context_window: number | null;
+  input_usd_per_1m?: number;
+  output_usd_per_1m?: number;
 }
 
 export interface Provider {
@@ -34,6 +36,14 @@ export interface ProviderTest {
   message: string;
 }
 
+export interface AgentUsage {
+  agent_id: string | null;
+  agent_name: string | null;
+  requests: number;
+  total_tokens: number;
+  cost_usd: number;
+}
+
 export interface UsageSummary {
   total_requests: number;
   ok_requests: number;
@@ -41,7 +51,40 @@ export interface UsageSummary {
   prompt_tokens: number;
   completion_tokens: number;
   total_tokens: number;
-  by_model: Record<string, { requests: number; total_tokens: number }>;
+  cost_usd: number;
+  by_model: Record<string, { requests: number; total_tokens: number; cost_usd: number }>;
+  by_agent: AgentUsage[];
+}
+
+export interface UsageEvent {
+  id: string;
+  created_at: string;
+  provider_id: string;
+  provider_name: string;
+  model: string;
+  project_id: string | null;
+  agent_id: string | null;
+  agent_name: string | null;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  latency_ms: number;
+  status: string;
+  error_code: string | null;
+  cost_usd: number;
+}
+
+export interface UsageEventList {
+  items: UsageEvent[];
+  total: number;
+  has_more: boolean;
+}
+
+export function formatUsd(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "—";
+  if (value === 0) return "$0";
+  if (value < 0.01) return `$${value.toFixed(4)}`;
+  return `$${value.toFixed(2)}`;
 }
 
 export const PROVIDER_KINDS = ["openai_compatible"] as const;

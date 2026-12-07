@@ -60,6 +60,30 @@ class TeamUsageOut(BaseModel):
     generated_at: datetime
 
 
+class ModelCostOut(BaseModel):
+    model: str
+    requests: int = 0
+    total_tokens: int = 0
+    cost_usd: float = 0.0
+
+
+class ProjectCostViewOut(BaseModel):
+    """项目成本 vs 使用量：给 Day 24 的“值不值得继续做”提供右半边数据。"""
+
+    project_id: uuid.UUID
+    range: str
+    pv: int = 0
+    uv: int = 0
+    sessions: int = 0
+    ai_cost_usd: float = 0.0
+    cost_per_uv_usd: float | None = None
+    total_tokens: int = 0
+    requests: int = 0
+    errors: int = 0
+    by_model: list[ModelCostOut] = Field(default_factory=list)
+    has_data: bool = False
+
+
 class ScorecardOut(BaseModel):
     """viewer 也能看的最小评分卡：只给分数与等级，不给流量明细。"""
 

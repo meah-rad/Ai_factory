@@ -357,7 +357,20 @@
     "refresh": "Làm mới",
     "fieldResolveIps": "IP cố định (tùy chọn)",
     "fieldResolveIpsHint": "Một số cổng bên thứ ba phân giải DNS tới nút không truy cập được. Điền vào đây sẽ bỏ qua DNS và kết nối trực tiếp địa chỉ đã chỉ định (giống bản ghi hosts); tên miền và xác thực TLS không đổi.",
-    "pinnedIps": "IP cố định: {ips}"
+    "pinnedIps": "IP cố định: {ips}",
+    "metricCost": "Chi phí 24h",
+    "eventsTitle": "Lệnh gọi gần đây",
+    "eventsHint": "Mới nhất trước, tối đa 8",
+    "eventTime": "Thời gian",
+    "eventModel": "Mô hình",
+    "eventAgent": "Agent",
+    "eventTokens": "Tokens",
+    "eventLatency": "Độ trễ",
+    "eventCost": "Chi phí",
+    "eventStatus": "Trạng thái",
+    "fieldInputPrice": "Giá đầu vào (USD / 1M token)",
+    "fieldOutputPrice": "Giá đầu ra (USD / 1M token)",
+    "fieldPriceHint": "0 là chưa định giá; chỉ ảnh hưởng các lần gọi sau, chi phí cũ không đổi."
   },
   "agents": {
     "title": "Tác nhân",
@@ -726,7 +739,15 @@
     "score": "Điểm",
     "scoreHint": "Điểm gồm UV, độ sâu truy cập, tỷ lệ lỗi và quay lại; dữ liệu từ Traefik access.log (IP đã băm).",
     "trendTitle": "Truy cập theo ngày",
-    "noTrend": "Chưa có tổng hợp ngày"
+    "noTrend": "Chưa có tổng hợp ngày",
+    "costTitle": "Chi phí AI so với sử dụng",
+    "costHint": "Chi phí ước tính theo giá tại thời điểm gọi",
+    "aiCost": "Chi phí AI",
+    "costPerUv": "Chi phí mỗi UV",
+    "aiTokens": "AI tokens",
+    "aiRequests": "Lệnh gọi AI",
+    "aiErrors": "{count} lỗi",
+    "costEmpty": "Không có lệnh gọi mô hình trong khoảng này."
   },
   "analytics": {
     "badge": "Giá trị ứng dụng",

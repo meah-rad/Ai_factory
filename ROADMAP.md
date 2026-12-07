@@ -335,9 +335,15 @@ p95=2ms`；非法 range 422、member 采集 403、跨团队 404。
 （`m02_project_members`，迁移 0019）、`deploy:execute` 从 `project:write` 拆出、
 scorecard/CSV 两档、团队成员页与项目成员页、`check-day20.ps1`。
 
-### Day 21 — 模型与成本管理 ⬜
+### Day 21 — 模型与成本管理 ✅
 调用记录、Token 统计、费用估算、按 Agent/项目聚合、失败记录；Prometheus `/metrics` 暴露实时资源。
 **交叉视图**：项目成本 vs 使用量（每 UV 的 AI 成本），为 Day 24 的投入产出判断提供右半边数据。
+
+**实测**：迁移 0020 给 `m04_usage_events` 加 `cost_usd/agent_id/agent_name`；价格存
+`m04_providers.models` 的 `input_usd_per_1m/output_usd_per_1m`。`check-day21.ps1` 用
+`gpt-6-sol` 真实调用一次 Agent：3510 token、`$0.003531`，按 Agent 归因、事件含成本、
+项目 cost-view 非零；`/metrics` 输出容器与近 24h 模型四类指标。128 个单测通过。
+**未做**：价格自动同步供应商官网、按项目/Agent 的预算告警、Prometheus 服务端与 Grafana（Compose 里没有，指标端点先就绪）。
 
 ### Day 22 — 模板中心 ⬜
 `crud-admin` / `data-insight` / `internal-tool` 三模板，导入/复制/初始化/关联 Skill；

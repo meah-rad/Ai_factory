@@ -40,6 +40,9 @@ class ModelSpec(BaseModel):
     id: str = Field(min_length=1, max_length=128)
     display_name: str = Field(default="", max_length=128)
     context_window: int | None = Field(default=None, ge=1)
+    #: 单价按「每 100 万 token、美元」填写；0 表示未配置价格（成本记 0，不猜）。
+    input_usd_per_1m: float = Field(default=0.0, ge=0.0, le=10_000.0)
+    output_usd_per_1m: float = Field(default=0.0, ge=0.0, le=10_000.0)
 
 
 class ProviderCreateIn(BaseModel):
@@ -148,6 +151,14 @@ class ChatOut(BaseModel):
     usage_event_id: int
 
 
+class AgentUsageOut(BaseModel):
+    agent_id: uuid.UUID | None = None
+    agent_name: str | None = None
+    requests: int = 0
+    total_tokens: int = 0
+    cost_usd: float = 0.0
+
+
 class UsageOut(BaseModel):
     total_requests: int
     ok_requests: int
@@ -155,4 +166,30 @@ class UsageOut(BaseModel):
     prompt_tokens: int
     completion_tokens: int
     total_tokens: int
+    cost_usd: float = 0.0
     by_model: dict[str, Any] = Field(default_factory=dict)
+    by_agent: list[AgentUsageOut] = Field(default_factory=list)
+
+
+class UsageEventOut(BaseModel):
+    id: int
+    created_at: datetime
+    provider_id: uuid.UUID
+    provider_name: str
+    model: str
+    project_id: uuid.UUID | None = None
+    agent_id: uuid.UUID | None = None
+    agent_name: str | None = None
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+    latency_ms: int = 0
+    status: str
+    error_code: str | None = None
+    cost_usd: float = 0.0
+
+
+class UsageEventListOut(BaseModel):
+    items: list[UsageEventOut]
+    total: int
+    has_more: bool = False

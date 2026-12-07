@@ -83,16 +83,22 @@ async def add_usage(
     latency_ms: int,
     status: str,
     error_code: str | None,
+    cost_usd: float = 0.0,
+    agent_id: uuid.UUID | None = None,
+    agent_name: str | None = None,
 ) -> UsageEvent:
     event = UsageEvent(
         team_id=team_id,
         provider_id=provider_id,
         project_id=project_id,
         model=model,
+        agent_id=agent_id,
+        agent_name=agent_name,
         prompt_tokens=prompt_tokens,
         completion_tokens=completion_tokens,
         total_tokens=total_tokens,
         latency_ms=latency_ms,
+        cost_usd=cost_usd,
         status=status,
         error_code=error_code,
     )
@@ -106,6 +112,7 @@ async def usage_summary(
     *,
     team_id: uuid.UUID,
     provider_id: uuid.UUID | None = None,
+    project_id: uuid.UUID | None = None,
     since: datetime | None = None,
 ) -> dict[str, Any]:
     stmt = select(
@@ -115,9 +122,12 @@ async def usage_summary(
         func.coalesce(func.sum(UsageEvent.prompt_tokens), 0),
         func.coalesce(func.sum(UsageEvent.completion_tokens), 0),
         func.coalesce(func.sum(UsageEvent.total_tokens), 0),
+        func.coalesce(func.sum(UsageEvent.cost_usd), 0),
     ).where(UsageEvent.team_id == team_id)
     if provider_id is not None:
         stmt = stmt.where(UsageEvent.provider_id == provider_id)
+    if project_id is not None:
+        stmt = stmt.where(UsageEvent.project_id == project_id)
     if since is not None:
         stmt = stmt.where(UsageEvent.created_at >= since)
     row = (await session.execute(stmt)).one()
@@ -126,7 +136,10 @@ async def usage_summary(
         select(
             UsageEvent.model,
             func.count(UsageEvent.id),
+            func.coalesce(func.sum(UsageEvent.prompt_tokens), 0),
+            func.coalesce(func.sum(UsageEvent.completion_tokens), 0),
             func.coalesce(func.sum(UsageEvent.total_tokens), 0),
+            func.coalesce(func.sum(UsageEvent.cost_usd), 0),
         )
         .where(UsageEvent.team_id == team_id)
         .group_by(UsageEvent.model)
@@ -134,12 +147,51 @@ async def usage_summary(
     )
     if provider_id is not None:
         by_model_stmt = by_model_stmt.where(UsageEvent.provider_id == provider_id)
+    if project_id is not None:
+        by_model_stmt = by_model_stmt.where(UsageEvent.project_id == project_id)
     if since is not None:
         by_model_stmt = by_model_stmt.where(UsageEvent.created_at >= since)
     by_model = {
-        model: {"requests": int(count), "total_tokens": int(tokens)}
-        for model, count, tokens in (await session.execute(by_model_stmt)).all()
+        model: {
+            "requests": int(count),
+            "prompt_tokens": int(prompt),
+            "completion_tokens": int(completion),
+            "total_tokens": int(tokens),
+            "cost_usd": round(float(cost or 0), 6),
+        }
+        for model, count, prompt, completion, tokens, cost in (
+            await session.execute(by_model_stmt)
+        ).all()
     }
+
+    by_agent_stmt = (
+        select(
+            UsageEvent.agent_id,
+            UsageEvent.agent_name,
+            func.count(UsageEvent.id),
+            func.coalesce(func.sum(UsageEvent.total_tokens), 0),
+            func.coalesce(func.sum(UsageEvent.cost_usd), 0),
+        )
+        .where(UsageEvent.team_id == team_id, UsageEvent.agent_id.is_not(None))
+        .group_by(UsageEvent.agent_id, UsageEvent.agent_name)
+        .order_by(func.sum(UsageEvent.cost_usd).desc())
+    )
+    if project_id is not None:
+        by_agent_stmt = by_agent_stmt.where(UsageEvent.project_id == project_id)
+    if since is not None:
+        by_agent_stmt = by_agent_stmt.where(UsageEvent.created_at >= since)
+    by_agent = [
+        {
+            "agent_id": agent_id,
+            "agent_name": agent_name,
+            "requests": int(count),
+            "total_tokens": int(tokens),
+            "cost_usd": round(float(cost or 0), 6),
+        }
+        for agent_id, agent_name, count, tokens, cost in (
+            await session.execute(by_agent_stmt)
+        ).all()
+    ]
 
     return {
         "total_requests": int(row[0]),
@@ -148,5 +200,148 @@ async def usage_summary(
         "prompt_tokens": int(row[3]),
         "completion_tokens": int(row[4]),
         "total_tokens": int(row[5]),
+        "cost_usd": round(float(row[6] or 0), 6),
         "by_model": by_model,
+        "by_agent": by_agent,
     }
+
+
+async def list_events(
+    session: AsyncSession,
+    *,
+    team_id: uuid.UUID,
+    provider_id: uuid.UUID | None = None,
+    project_id: uuid.UUID | None = None,
+    model: str | None = None,
+    status: str | None = None,
+    since: datetime | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> tuple[list[dict[str, Any]], int]:
+    filters = [UsageEvent.team_id == team_id]
+    if provider_id is not None:
+        filters.append(UsageEvent.provider_id == provider_id)
+    if project_id is not None:
+        filters.append(UsageEvent.project_id == project_id)
+    if model:
+        filters.append(UsageEvent.model == model)
+    if status:
+        filters.append(UsageEvent.status == status)
+    if since is not None:
+        filters.append(UsageEvent.created_at >= since)
+
+    stmt = (
+        select(UsageEvent, Provider.name)
+        .join(Provider, Provider.id == UsageEvent.provider_id)
+        .where(*filters)
+        .order_by(UsageEvent.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    rows = (await session.execute(stmt)).all()
+    total = int(
+        (
+            await session.execute(select(func.count(UsageEvent.id)).where(*filters))
+        ).scalar_one()
+    )
+    items = [
+        {
+            "id": event.id,
+            "created_at": event.created_at,
+            "provider_id": event.provider_id,
+            "provider_name": provider_name,
+            "model": event.model,
+            "project_id": event.project_id,
+            "agent_id": event.agent_id,
+            "agent_name": event.agent_name,
+            "prompt_tokens": event.prompt_tokens,
+            "completion_tokens": event.completion_tokens,
+            "total_tokens": event.total_tokens,
+            "latency_ms": event.latency_ms,
+            "status": event.status,
+            "error_code": event.error_code,
+            "cost_usd": round(float(event.cost_usd or 0), 6),
+        }
+        for event, provider_name in rows
+    ]
+    return items, total
+
+
+async def project_cost(
+    session: AsyncSession,
+    *,
+    team_id: uuid.UUID,
+    project_id: uuid.UUID,
+    since: datetime,
+) -> dict[str, Any]:
+    """单项目 AI 成本（M11 交叉视图调用；权限由调用方校验）。"""
+    filters = [
+        UsageEvent.team_id == team_id,
+        UsageEvent.project_id == project_id,
+        UsageEvent.created_at >= since,
+    ]
+    row = (
+        await session.execute(
+            select(
+                func.count(UsageEvent.id),
+                func.count(UsageEvent.id).filter(UsageEvent.status == "error"),
+                func.coalesce(func.sum(UsageEvent.total_tokens), 0),
+                func.coalesce(func.sum(UsageEvent.cost_usd), 0),
+            ).where(*filters)
+        )
+    ).one()
+    by_model_rows = (
+        await session.execute(
+            select(
+                UsageEvent.model,
+                func.count(UsageEvent.id),
+                func.coalesce(func.sum(UsageEvent.total_tokens), 0),
+                func.coalesce(func.sum(UsageEvent.cost_usd), 0),
+            )
+            .where(*filters)
+            .group_by(UsageEvent.model)
+            .order_by(func.sum(UsageEvent.cost_usd).desc())
+        )
+    ).all()
+    return {
+        "requests": int(row[0]),
+        "errors": int(row[1]),
+        "total_tokens": int(row[2]),
+        "cost_usd": round(float(row[3] or 0), 6),
+        "by_model": [
+            {
+                "model": model,
+                "requests": int(count),
+                "total_tokens": int(tokens),
+                "cost_usd": round(float(cost or 0), 6),
+            }
+            for model, count, tokens, cost in by_model_rows
+        ],
+    }
+
+
+async def metrics_by_model(
+    session: AsyncSession, *, since: datetime
+) -> list[dict[str, Any]]:
+    """Prometheus 用：全平台按模型的 24h 汇总（无团队维度）。"""
+    rows = (
+        await session.execute(
+            select(
+                UsageEvent.model,
+                func.count(UsageEvent.id),
+                func.coalesce(func.sum(UsageEvent.total_tokens), 0),
+                func.coalesce(func.sum(UsageEvent.cost_usd), 0),
+            )
+            .where(UsageEvent.created_at >= since)
+            .group_by(UsageEvent.model)
+        )
+    ).all()
+    return [
+        {
+            "model": model,
+            "requests": int(count),
+            "total_tokens": int(tokens),
+            "cost_usd": float(cost or 0),
+        }
+        for model, count, tokens, cost in rows
+    ]

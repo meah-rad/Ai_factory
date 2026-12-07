@@ -50,6 +50,35 @@ export type TeamUsage = {
   generated_at: string;
 };
 
+export type ModelCost = {
+  model: string;
+  requests: number;
+  total_tokens: number;
+  cost_usd: number;
+};
+
+export type CostView = {
+  project_id: string;
+  range: UsageRange;
+  pv: number;
+  uv: number;
+  sessions: number;
+  ai_cost_usd: number;
+  cost_per_uv_usd: number | null;
+  total_tokens: number;
+  requests: number;
+  errors: number;
+  by_model: ModelCost[];
+  has_data: boolean;
+};
+
+export function formatUsd(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "—";
+  if (value === 0) return "$0";
+  if (value < 0.01) return `$${value.toFixed(4)}`;
+  return `$${value.toFixed(2)}`;
+}
+
 export function formatBytes(bytes: number): string {
   if (!bytes) return "0 B";
   const units = ["B", "KB", "MB", "GB"];

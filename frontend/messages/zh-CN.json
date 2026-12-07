@@ -357,7 +357,20 @@
     "refresh": "刷新",
     "fieldResolveIps": "固定 IP（可选）",
     "fieldResolveIpsHint": "有些第三方网关的 DNS 会解析到不可达的节点。填这里就跳过 DNS、直连指定地址（等价于 hosts 记录），域名与 TLS 校验不变。",
-    "pinnedIps": "固定 IP：{ips}"
+    "pinnedIps": "固定 IP：{ips}",
+    "metricCost": "24h 成本",
+    "eventsTitle": "最近调用",
+    "eventsHint": "按时间倒序，最多 8 条",
+    "eventTime": "时间",
+    "eventModel": "模型",
+    "eventAgent": "Agent",
+    "eventTokens": "Tokens",
+    "eventLatency": "延迟",
+    "eventCost": "成本",
+    "eventStatus": "状态",
+    "fieldInputPrice": "输入价格（美元/百万 token）",
+    "fieldOutputPrice": "输出价格（美元/百万 token）",
+    "fieldPriceHint": "填 0 表示未计价；只影响之后发生的调用，历史成本不变。"
   },
   "agents": {
     "title": "Agent",
@@ -726,7 +739,15 @@
     "score": "评分",
     "scoreHint": "评分由 UV、访问深度、错误率与回访构成；数据来自 Traefik access.log（IP 已哈希）。",
     "trendTitle": "每日访问",
-    "noTrend": "暂无日汇总"
+    "noTrend": "暂无日汇总",
+    "costTitle": "AI 成本 vs 使用量",
+    "costHint": "成本为估算值，按调用时价格快照累计",
+    "aiCost": "AI 成本",
+    "costPerUv": "每 UV 成本",
+    "aiTokens": "AI Tokens",
+    "aiRequests": "AI 调用",
+    "aiErrors": "{count} 失败",
+    "costEmpty": "当前区间没有模型调用记录。"
   },
   "analytics": {
     "badge": "应用价值",

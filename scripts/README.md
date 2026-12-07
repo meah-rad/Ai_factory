@@ -51,6 +51,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 22. **回滚与资源上限**（`check-day18.ps1`，v1→v2→回滚 v1 / 端口与 Traefik / 容器上限 inspect / 巡检 dry-run / 隔离）
 23. **端到端生产**（`check-day19.ps1`，一条需求跑完 PRD→任务→开发→测试→构建→部署→验证 / 八段审计 / 容器上限 / 取消与重试 / 隔离）
 24. **权限与项目白名单**（`check-day20.ps1`，owner/admin/member/viewer 四账号 / `deploy:execute` / 项目名单外 404 / scorecard 与 CSV 两档）
+25. **成本与可观测性**（`check-day21.ps1`，价格快照 / 成本估算 / 按 Agent 归因 / 调用事件 / 项目成本视图 / Prometheus）
+
+## check-day21.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day21.ps1
+```
+
+用 `.secrets/providers.local.json` 里的 `gpt-6*`（A6API）真实调用一次 Agent（约 5 秒），
+断言：Provider 模型单价落库；`/providers/usage` 的成本 > 0 且按 Agent 归因；
+`/providers/usage/events` 的事件含 `cost_usd` 与 Agent 快照；`/projects/{id}/cost-view`
+的 `ai_cost_usd` 非零、`by_model` 有该模型；`/metrics` 含 `aif_containers_live` 与
+`aif_model_{requests,tokens,cost_usd}_total_24h`。测试优先用 gpt-6，不依赖 deepseek 速度。
 
 ## check-day20.ps1
 

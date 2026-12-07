@@ -85,6 +85,7 @@
 | ADR-34 | 部署回滚与资源上限 | **回滚 = 用旧镜像新建一条 `revision=max+1` 的部署并记录 `rolled_back_from`；资源上限由 builder 在 `docker run` 固定注入（VM 的 ~85%）且不可被请求覆盖；成功删旧容器/路由、失败恢复旧版本；每日按 keep 清单巡检孤儿，镜像不自动 prune** | 运行事实必须每次一条记录才能审计；上限放在唯一的 Docker 执行点才不可绕过；失败时旧版本必须还在；镜像可能被历史版本引用，自动 prune 会让回滚失效；见 `docs/architecture/ADR-034-deploy-rollback-and-resource-limits.md` |
 | ADR-35 | 端到端生产编排 | **新增 M12 只做编排：八段固定流程、每段独立状态/输入输出/Token；复用 M03/M07/M08，不重写；后台每段重建 Principal；取消在段边界、重试生成新 Run；验证经 Traefik 访问应用** | 编排与执行解耦才能分别演进/审计；长任务不能持有请求对象；半成品容器不能强行中断；见 `docs/architecture/ADR-035-production-pipeline.md` |
 | ADR-36 | 团队权限与项目白名单 | **团队角色是上限，项目成员只收窄：有成员行后名单外 404，owner/admin 旁路；`deploy:execute` 从 `project:write` 拆出；分析分 scorecard 与 CSV 两档** | 需要“只让某人看某个项目”且不泄露存在性；部署/模型/导出是高风险动作需独立门槛；旧项目保持向后兼容；见 `docs/architecture/ADR-036-team-permissions-and-project-members.md` |
+| ADR-37 | 模型成本快照与 Prometheus 观测 | **价格存 `models` jsonb，调用时把 `cost_usd` 与 Agent 快照写进用量事件；M11 单向读 M04 组装项目成本视图；`/metrics` 手写文本、按模型聚合、`METRICS_ENABLED` 可关** | 历史账单不能因改价重算；M04 不能反向依赖 M03；抓取指标不暴露团队/项目明细；见 `docs/architecture/ADR-037-model-cost-and-observability.md` |
 
 > ADR-15 与 ADR-16 是 Day 1 结束时由需求方追加的范围，两条都改变了「V1.0 不做」清单，
 > 因此以独立 ADR 文件记录背景、选项与代价，而不是直接改结论。

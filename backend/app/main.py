@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 
 from app import __version__
 from app.api import health as health_api
+from app.api import metrics as metrics_api
 from app.api.router import api_router
 from app.core.config import get_settings
 from app.core.db import dispose_engine
@@ -165,6 +166,7 @@ def create_app() -> FastAPI:
     # ---------------- 路由 ----------------
     # 根级 /health 给 Docker healthcheck 与负载均衡用；/api/v1/health 给前端用
     app.include_router(health_api.router)
+    app.include_router(metrics_api.router)
     app.include_router(api_router)
 
     @app.get("/", include_in_schema=False)

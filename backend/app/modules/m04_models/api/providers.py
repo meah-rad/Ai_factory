@@ -22,6 +22,7 @@ from app.modules.m04_models.schemas.provider import (
     ProviderPatchIn,
     ProviderTestIn,
     ProviderTestOut,
+    UsageEventListOut,
     UsageOut,
 )
 from app.modules.m04_models.service import provider_service
@@ -48,13 +49,40 @@ async def create_provider(
 @router.get("/usage", response_model=UsageOut)
 async def usage_summary(
     provider_id: uuid.UUID | None = Query(default=None),
+    project_id: uuid.UUID | None = Query(default=None),
     since_hours: int = Query(default=24, ge=1, le=720),
     principal: Principal = PrincipalDep,
 ) -> UsageOut:
     data = await provider_service.usage_summary(
-        principal=principal, provider_id=provider_id, since_hours=since_hours
+        principal=principal,
+        provider_id=provider_id,
+        project_id=project_id,
+        since_hours=since_hours,
     )
     return UsageOut(**data)
+
+
+@router.get("/usage/events", response_model=UsageEventListOut)
+async def usage_events(
+    provider_id: uuid.UUID | None = Query(default=None),
+    project_id: uuid.UUID | None = Query(default=None),
+    model: str | None = Query(default=None, max_length=128),
+    status: str | None = Query(default=None, pattern="^(ok|error)$"),
+    since_hours: int = Query(default=24, ge=1, le=720),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    principal: Principal = PrincipalDep,
+) -> UsageEventListOut:
+    return await provider_service.list_events(
+        principal=principal,
+        provider_id=provider_id,
+        project_id=project_id,
+        model=model,
+        status=status,
+        since_hours=since_hours,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/{provider_id}", response_model=ProviderOut)

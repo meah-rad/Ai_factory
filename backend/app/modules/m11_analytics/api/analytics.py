@@ -12,6 +12,7 @@ from app.core.db import get_session
 from app.core.principal import Principal
 from app.modules.m11_analytics.schemas.analytics import (
     IngestResultOut,
+    ProjectCostViewOut,
     ScorecardOut,
     TeamUsageOut,
     UsageSummaryOut,
@@ -29,6 +30,18 @@ async def project_usage(
     session: AsyncSession = Depends(get_session),
 ) -> UsageSummaryOut:
     return await analytics_service.project_usage(
+        principal, session, project_id, range=range
+    )
+
+
+@router.get("/projects/{project_id}/cost-view", response_model=ProjectCostViewOut)
+async def project_cost_view(
+    project_id: uuid.UUID,
+    range: str = Query(default="7d", pattern="^(24h|7d|30d)$"),
+    principal: Principal = Depends(get_principal),
+    session: AsyncSession = Depends(get_session),
+) -> ProjectCostViewOut:
+    return await analytics_service.project_cost_view(
         principal, session, project_id, range=range
     )
 

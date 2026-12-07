@@ -498,6 +498,8 @@ async def execute_agent(
                 temperature=temperature,
                 max_tokens=max_tokens,
                 project_id=project_id,
+                agent_id=snapshot["id"],
+                agent_name=snapshot["name"],
                 tools=tool_defs or None,
             )
             prompt_tokens += completion.prompt_tokens

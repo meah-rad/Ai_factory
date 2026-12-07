@@ -8,9 +8,11 @@ import { ApiError, apiRequest } from "@/lib/api";
 import {
   PROVIDER_KINDS,
   formatTokens,
+  formatUsd,
   type Provider,
   type ProviderList,
   type ProviderTest,
+  type UsageEventList,
   type UsageSummary,
 } from "@/lib/models";
 import { Link } from "@/lib/navigation";
@@ -24,6 +26,8 @@ interface FormState {
   resolve_ips: string;
   api_key: string;
   model: string;
+  input_price: string;
+  output_price: string;
 }
 
 const EMPTY_FORM: FormState = {
@@ -32,6 +36,8 @@ const EMPTY_FORM: FormState = {
   resolve_ips: "",
   api_key: "",
   model: "",
+  input_price: "",
+  output_price: "",
 };
 
 export default function ProvidersPage() {
@@ -41,6 +47,7 @@ export default function ProvidersPage() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [providers, setProviders] = useState<Provider[]>([]);
   const [usage, setUsage] = useState<UsageSummary | null>(null);
+  const [events, setEvents] = useState<UsageEventList | null>(null);
   const [error, setError] = useState("");
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
@@ -65,12 +72,18 @@ export default function ProvidersPage() {
     setPhase("loading");
     setError("");
     try {
-      const [list, summary] = await Promise.all([
+      const [list, summary, recent] = await Promise.all([
         apiRequest<ProviderList>("/providers", {}, { auth: true }),
         apiRequest<UsageSummary>("/providers/usage?since_hours=24", {}, { auth: true }),
+        apiRequest<UsageEventList>(
+          "/providers/usage/events?since_hours=24&limit=8",
+          {},
+          { auth: true },
+        ),
       ]);
       setProviders(list.items);
       setUsage(summary);
+      setEvents(recent);
       setPhase("ready");
     } catch (err) {
       setError(describe(err));
@@ -98,7 +111,14 @@ export default function ProvidersPage() {
             resolve_ips: form.resolve_ips.trim() || null,
             api_key: form.api_key.trim(),
             models: form.model.trim()
-              ? [{ id: form.model.trim(), display_name: form.model.trim() }]
+              ? [
+                  {
+                    id: form.model.trim(),
+                    display_name: form.model.trim(),
+                    input_usd_per_1m: Number(form.input_price) || 0,
+                    output_usd_per_1m: Number(form.output_price) || 0,
+                  },
+                ]
               : [],
           }),
         },
@@ -199,11 +219,61 @@ export default function ProvidersPage() {
       )}
 
       {usage && (
-        <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <Metric label={t("metricRequests")} value={String(usage.total_requests)} />
           <Metric label={t("metricTokens")} value={formatTokens(usage.total_tokens)} />
           <Metric label={t("metricPrompt")} value={formatTokens(usage.prompt_tokens)} />
           <Metric label={t("metricCompletion")} value={formatTokens(usage.completion_tokens)} />
+          <Metric label={t("metricCost")} value={formatUsd(usage.cost_usd)} />
+        </section>
+      )}
+
+      {events && events.items.length > 0 && (
+        <section className="mt-6 rounded-xl border border-border bg-background/50 p-5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-medium">{t("eventsTitle")}</h3>
+            <span className="text-[11px] text-muted-foreground">{t("eventsHint")}</span>
+          </div>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-left text-[11px]">
+              <thead className="text-muted-foreground">
+                <tr>
+                  <th className="px-2 py-1 font-normal">{t("eventTime")}</th>
+                  <th className="px-2 py-1 font-normal">{t("eventModel")}</th>
+                  <th className="px-2 py-1 font-normal">{t("eventAgent")}</th>
+                  <th className="px-2 py-1 text-right font-normal">{t("eventTokens")}</th>
+                  <th className="px-2 py-1 text-right font-normal">{t("eventLatency")}</th>
+                  <th className="px-2 py-1 text-right font-normal">{t("eventCost")}</th>
+                  <th className="px-2 py-1 font-normal">{t("eventStatus")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {events.items.map((event) => (
+                  <tr key={event.id} className="border-t border-border/60">
+                    <td className="px-2 py-1.5 text-muted-foreground">
+                      {new Date(event.created_at).toLocaleTimeString()}
+                    </td>
+                    <td className="px-2 py-1.5 font-mono">{event.model}</td>
+                    <td className="px-2 py-1.5 text-muted-foreground">
+                      {event.agent_name ?? "—"}
+                    </td>
+                    <td className="px-2 py-1.5 text-right">{formatTokens(event.total_tokens)}</td>
+                    <td className="px-2 py-1.5 text-right">{event.latency_ms} ms</td>
+                    <td className="px-2 py-1.5 text-right">{formatUsd(event.cost_usd)}</td>
+                    <td
+                      className={
+                        event.status === "ok"
+                          ? "px-2 py-1.5 text-emerald-300"
+                          : "px-2 py-1.5 text-rose-300"
+                      }
+                    >
+                      {event.status === "ok" ? "ok" : (event.error_code ?? "error")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 
@@ -268,6 +338,11 @@ export default function ProvidersPage() {
                           className="rounded bg-muted/30 px-2 py-0.5 font-mono text-foreground"
                         >
                           {model.id}
+                          {model.input_usd_per_1m || model.output_usd_per_1m
+                            ? ` · ${formatUsd(model.input_usd_per_1m ?? 0)}/${formatUsd(
+                                model.output_usd_per_1m ?? 0,
+                              )}`
+                            : ""}
                         </code>
                       ))}
                       {provider.models.length === 0 && <span>{t("noModels")}</span>}
@@ -349,8 +424,21 @@ export default function ProvidersPage() {
             placeholder="gpt-4o-mini"
             onChange={(value) => setForm({ ...form, model: value })}
           />
+          <Field
+            label={t("fieldInputPrice")}
+            value={form.input_price}
+            placeholder="0"
+            onChange={(value) => setForm({ ...form, input_price: value })}
+          />
+          <Field
+            label={t("fieldOutputPrice")}
+            value={form.output_price}
+            placeholder="0"
+            onChange={(value) => setForm({ ...form, output_price: value })}
+          />
         </div>
         <p className="mt-2 text-xs text-muted-foreground">{t("fieldResolveIpsHint")}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{t("fieldPriceHint")}</p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button
             type="button"

@@ -298,11 +298,11 @@ async def delete_graph(principal, session, graph_id: UUID) -> None
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
-| `m04_providers` | `id, team_id, name(64), kind, base_url, resolve_ips, api_key_cipher, api_key_last4, models(jsonb), enabled, created_by` + `uq(team_id,name)` | 供应商 + 加密后的密钥；`models` 存 `[{id, display_name, context_window}]`，不单独建模型表（V1.0 一个供应商几个模型，够用）；`resolve_ips` 可选固定地址（域名 DNS 不可靠时跳过解析） |
-| `m04_usage_events` | `id(bigserial), team_id, provider_id, project_id?, model, prompt_tokens, completion_tokens, total_tokens, latency_ms, status(ok\|error), error_code, created_at` | 用量流水（只追加，含失败） |
+| `m04_providers` | `id, team_id, name(64), kind, base_url, resolve_ips, api_key_cipher, api_key_last4, models(jsonb), enabled, created_by` + `uq(team_id,name)` | 供应商 + 加密后的密钥；`models` 存 `[{id, display_name, context_window, input_usd_per_1m, output_usd_per_1m}]`，价格随模型走（Day 21）；`resolve_ips` 可选固定地址（域名 DNS 不可靠时跳过解析） |
+| `m04_usage_events` | `id(bigserial), team_id, provider_id, project_id?, agent_id?, agent_name?, model, prompt_tokens, completion_tokens, total_tokens, latency_ms, status(ok\|error), error_code, cost_usd, created_at` | 用量流水（只追加，含失败）；`cost_usd` 是调用时的价格快照，`agent_id/agent_name` 是归因快照（无外键） |
 
-> Day 6 只落地这两张表。原计划的 `m04_models`（独立模型表 + 价格）、`task_id`、`cost_usd` 推迟：
-> 模型清单进 `models` jsonb，价格表与金额折算在 Day 21 与 M11 成本视图一起做。
+> Day 21 起价格字段与 `cost_usd` 已落地（迁移 0020，ADR-037）。不建独立模型/价格表：
+> 供应商的模型清单本就随供应商变，价格与模型同生命周期；改价只影响之后的调用。
 
 **对外接口**
 
@@ -314,7 +314,11 @@ async def update_provider(principal, provider_id, patch, session) -> ProviderOut
 async def delete_provider(principal, provider_id, session) -> None
 async def test_provider(principal, provider_id, request, session) -> ProviderTestOut
 async def chat(principal, provider_id, request, session) -> ChatOut
-async def usage_summary(principal, *, since_hours, provider_id=None, session) -> dict
+async def usage_summary(principal, *, since_hours, provider_id=None, project_id=None, session) -> dict
+async def list_events(principal, *, since_hours, provider_id=None, project_id=None,
+                      model=None, status=None, limit=50, offset=0) -> UsageEventListOut
+async def project_cost(*, team_id, project_id, since_hours) -> dict          # 内部，调用方判权
+async def metrics_by_model(hours=24) -> list[dict]                           # Prometheus 抓取
 ```
 
 **关键规则**
@@ -325,6 +329,9 @@ async def usage_summary(principal, *, since_hours, provider_id=None, session) ->
 - 计量以上游 `usage` 为准；上游缺失才按 `len/4` 估算并标记。
 - 上游域名解析出多个 IP 时逐个尝试（TLS 仍按 hostname 校验）；只对连接级错误换 IP，HTTP 4xx 不重试。
 - 推理模型（思考模式）在 `max_tokens` 过小时只返回 `reasoning_content`，适配器转成明确错误而不是空串。
+- 成本 `(prompt × 输入单价 + completion × 输出单价) / 1e6`，保留 6 位小数；单价 0 表示未计价，不猜价格。
+- 按 Agent 聚合读事件里的 `agent_id/agent_name` 快照；Agent 删除/改名不影响历史账单。
+- `agent_id` 不建外键：M04 不反向依赖 M03（分层契约）。
 
 **Day 6 验收（已通过）**：A6API（`gpt-6-sol`）与 Loctek（`glm-5.3-flash`）两家 `test → ok`、`chat → "pong"`；
 用量分别 3473 / 68 token；库内 `api_key_cipher` 全为 `v1.` 前缀且 `like '%sk-%'` 计数为 0；
@@ -548,7 +555,12 @@ async def sample_project(principal, session, project_id) -> RuntimeOverviewOut  
 async def recent_stats(principal, session, project_id, *, deployment_id=None, limit=100)
 async def logs(principal, session, deployment_id, *, tail=200) -> LogListOut
 async def restart(principal, session, deployment_id) -> RuntimeContainerOut
+async def container_metrics(session) -> list[str]   # Prometheus 文本，Day 21
 ```
+
+> `GET /metrics`（根路径，不在 `/api/v1`）由 `app/api/metrics.py` 负责：
+> `aif_containers_live`、每个运行中容器的 `aif_container_cpu_percent` / `aif_container_memory_mb`，
+> 以及 M04 的近 24h `aif_model_*_total_24h{model}`。`METRICS_ENABLED=false` 时 404。
 
 **关键规则**
 
@@ -614,6 +626,9 @@ async def clone_from_market(app_id: UUID, team_id: UUID) -> UUID
 async def ingest_traefik(session, *, salt: str) -> IngestResult          # 增量解析 access.log
 async def rollup_day(session, day: date) -> int                          # 重算某天 + 评分卡
 async def project_usage(principal, session, project_id, *, range="7d") -> UsageSummaryOut
+async def project_cost_view(principal, session, project_id, *, range="7d") -> ProjectCostViewOut
+async def scorecard(principal, session, project_id) -> ScorecardOut
+async def export_usage_csv(principal, session, project_id, *, range="7d") -> str
 async def team_usage(principal, session, *, range="7d") -> TeamUsageOut
 async def ingest_now(principal, session) -> IngestResultOut              # 需要 team:manage
 async def ingest_loop() -> None                                          # lifespan 周期任务
@@ -631,6 +646,9 @@ async def ingest_loop() -> None                                          # lifes
    + 错误率(20) + 回访(10) 构成，`grade` A≥80/B≥60/C≥40/D≥20/E。
 4. **原始输出即事实**：解析失败的日志行计入 `skipped`，不猜测、不补全。
 5. **只建议不执行**：M11 不触发任何删除、下线、停止部署的动作。
+6. **成本交叉视图**（Day 21）：`project_cost_view` 把 M11 的 PV/UV 与 M04 的
+   `project_cost` 合并，给出 `ai_cost_usd` 与 `cost_per_uv_usd`（uv=0 时为 null）；
+   成本口径是调用时的价格快照，不是实时报价。M11 → M04 单向调用，M04 不感知 M11。
 
 **验收（Day 17 实测）**：`check-day17.ps1` 真实部署一个 Python 服务，经 Traefik
 访问 5 次（含 1 个 500），增量采集后 `pv=6, uv=1, errors_5xx=1, p95=2ms`；

@@ -39,6 +39,8 @@ from app.modules.m04_models.schemas.provider import (
     ProviderOut,
     ProviderPatchIn,
     TokenUsage,
+    UsageEventListOut,
+    UsageEventOut,
 )
 from app.modules.m04_models.service.adapter import (
     OpenAICompatibleClient,
@@ -49,6 +51,32 @@ from app.modules.m04_models.service.adapter import (
 # 推理模型预算升级的上限：再高就会让单次调用变得又慢又贵，且超出多数网关的
 # max_tokens 限制。一次升级拿不到正文，就应当让调用方缩小输出结构，而不是继续翻倍。
 _ESCALATION_CAP_TOKENS = 8192
+
+
+def model_pricing(provider: Provider, model: str) -> tuple[float, float]:
+    """返回 `(输入单价, 输出单价)`，单位：美元 / 100 万 token。
+
+    价格随 `Provider.models` 保存。未配置或模型不在清单里一律按 0 计，
+    宁可在界面上显示“未配置价格”，也不替用户猜一个数字。
+    """
+    for item in provider.models:
+        if item.get("id") == model:
+            return (
+                float(item.get("input_usd_per_1m") or 0),
+                float(item.get("output_usd_per_1m") or 0),
+            )
+    return 0.0, 0.0
+
+
+def estimate_cost_usd(
+    *, prompt_tokens: int, completion_tokens: int, input_usd_per_1m: float, output_usd_per_1m: float
+) -> float:
+    """按 token 数折算美元，保留 6 位小数（与 NUMERIC(14,6) 对齐）。"""
+    cost = (
+        prompt_tokens * input_usd_per_1m
+        + completion_tokens * output_usd_per_1m
+    ) / 1_000_000
+    return round(cost, 6)
 
 
 def _active_team(principal: Principal) -> uuid.UUID:
@@ -97,6 +125,8 @@ def _models_payload(models: list[ModelSpec]) -> list[dict[str, Any]]:
             "id": item.id,
             "display_name": item.display_name or item.id,
             "context_window": item.context_window,
+            "input_usd_per_1m": item.input_usd_per_1m,
+            "output_usd_per_1m": item.output_usd_per_1m,
         }
         for item in models
     ]
@@ -315,6 +345,8 @@ async def complete(
     temperature: float = 0.2,
     max_tokens: int = 1024,
     project_id: uuid.UUID | None = None,
+    agent_id: uuid.UUID | None = None,
+    agent_name: str | None = None,
     tools: list[dict[str, Any]] | None = None,
 ) -> Completion:
     """供应商无关的一次补全。
@@ -338,6 +370,7 @@ async def complete(
             details={"field": "model", "allowed": allowed},
         )
 
+    input_price, output_price = model_pricing(provider, model)
     client = _client(provider)
     # 推理模型把预算花光只会留下 reasoning_content，表现为「上游没吐正文」。
     # 这不是供应商故障，放大一档预算就能拿到正文，因此在这里做**一次**有限的升级重试，
@@ -366,8 +399,11 @@ async def complete(
                 completion_tokens=0,
                 total_tokens=0,
                 latency_ms=latency_ms,
+                cost_usd=0.0,
                 status="error",
                 error_code=exc.upstream_code or "MODEL_PROVIDER_ERROR",
+                agent_id=agent_id,
+                agent_name=agent_name,
             )
             if exc.reasoning_only and not escalated and budget < _ESCALATION_CAP_TOKENS:
                 escalated = True
@@ -391,8 +427,16 @@ async def complete(
         completion_tokens=result.completion_tokens,
         total_tokens=result.total_tokens,
         latency_ms=result.latency_ms,
+        cost_usd=estimate_cost_usd(
+            prompt_tokens=result.prompt_tokens,
+            completion_tokens=result.completion_tokens,
+            input_usd_per_1m=input_price,
+            output_usd_per_1m=output_price,
+        ),
         status="ok",
         error_code=None,
+        agent_id=agent_id,
+        agent_name=agent_name,
     )
     return Completion(
         provider_name=provider.name,
@@ -452,12 +496,72 @@ async def _record_usage(**kwargs: Any) -> Any:
 
 
 async def usage_summary(
-    *, principal: Principal, provider_id: uuid.UUID | None = None, since_hours: int = 24
+    *,
+    principal: Principal,
+    provider_id: uuid.UUID | None = None,
+    project_id: uuid.UUID | None = None,
+    since_hours: int = 24,
 ) -> dict[str, Any]:
     team_id = _active_team(principal)
     require_permission(principal, "project:read", team_id=team_id)
     since = datetime.now(timezone.utc) - timedelta(hours=since_hours)
     async with get_session_factory()() as session:
         return await provider_repo.usage_summary(
-            session, team_id=team_id, provider_id=provider_id, since=since
+            session,
+            team_id=team_id,
+            provider_id=provider_id,
+            project_id=project_id,
+            since=since,
         )
+
+
+async def list_events(
+    *,
+    principal: Principal,
+    provider_id: uuid.UUID | None = None,
+    project_id: uuid.UUID | None = None,
+    model: str | None = None,
+    status: str | None = None,
+    since_hours: int = 24,
+    limit: int = 50,
+    offset: int = 0,
+) -> UsageEventListOut:
+    """失败调用也在这里：只统计成功会让“花了钱但报错”从账单上消失。"""
+    team_id = _active_team(principal)
+    require_permission(principal, "project:read", team_id=team_id)
+    since = datetime.now(timezone.utc) - timedelta(hours=since_hours)
+    async with get_session_factory()() as session:
+        items, total = await provider_repo.list_events(
+            session,
+            team_id=team_id,
+            provider_id=provider_id,
+            project_id=project_id,
+            model=model,
+            status=status,
+            since=since,
+            limit=limit,
+            offset=offset,
+        )
+    return UsageEventListOut(
+        items=[UsageEventOut(**item) for item in items],
+        total=total,
+        has_more=offset + len(items) < total,
+    )
+
+
+async def project_cost(
+    *, team_id: uuid.UUID, project_id: uuid.UUID, since_hours: int = 24 * 7
+) -> dict[str, Any]:
+    """内部接口：M11 交叉视图用。**不做权限校验**，调用方必须先校验项目权限。"""
+    since = datetime.now(timezone.utc) - timedelta(hours=since_hours)
+    async with get_session_factory()() as session:
+        return await provider_repo.project_cost(
+            session, team_id=team_id, project_id=project_id, since=since
+        )
+
+
+async def metrics_by_model(hours: int = 24) -> list[dict[str, Any]]:
+    """Prometheus 抓取用：全平台模型消耗，不含任何团队/项目标识。"""
+    since = datetime.now(timezone.utc) - timedelta(hours=hours)
+    async with get_session_factory()() as session:
+        return await provider_repo.metrics_by_model(session, since=since)

@@ -25,9 +25,12 @@ from app.modules.m02_projects.repo import project_repo
 from app.modules.m02_projects.service import project_access
 from app.modules.m11_analytics.models.analytics import VisitEvent
 from app.modules.m11_analytics.repo import analytics_repo
+from app.modules.m04_models.service import provider_service as model_usage_service
 from app.modules.m11_analytics.schemas.analytics import (
     AppUsageOut,
     IngestResultOut,
+    ModelCostOut,
+    ProjectCostViewOut,
     ScorecardOut,
     TeamUsageOut,
     UsagePointOut,
@@ -236,6 +239,48 @@ async def project_usage(
         grade=latest.grade if latest and has_data else None,
         has_data=has_data,
         points=_points(rows),
+    )
+
+
+async def project_cost_view(
+    principal: Principal,
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    *,
+    range: str = "7d",
+) -> ProjectCostViewOut:
+    """成本 vs 使用量：AI 成本来自 M04 流水，PV/UV 来自 M11 汇总。
+
+    只给所有者/管理员看逐模型拆分；viewer 仍可读 project:read，但这里要求
+    analytics:read 的 detail 范围 —— 与项目用量页保持同一门槛。
+    """
+    project = await _load_project(session, principal, project_id)
+    require_permission(principal, "analytics:read", team_id=project.team_id, scope="detail")
+    days = RANGE_DAYS.get(range)
+    if days is None:
+        raise AnalyticsRangeInvalid(details={"allowed": sorted(RANGE_DAYS)})
+    start = range_start(range)
+    stats = await analytics_repo.range_stats(
+        session, project_id=project.id, team_id=project.team_id, start=start
+    )
+    cost = await model_usage_service.project_cost(
+        team_id=project.team_id, project_id=project.id, since_hours=days * 24
+    )
+    uv = int(stats["uv"])
+    ai_cost = float(cost["cost_usd"])
+    return ProjectCostViewOut(
+        project_id=project.id,
+        range=range,
+        pv=int(stats["pv"]),
+        uv=uv,
+        sessions=int(stats["sessions"]),
+        ai_cost_usd=ai_cost,
+        cost_per_uv_usd=round(ai_cost / uv, 6) if uv else None,
+        total_tokens=int(cost["total_tokens"]),
+        requests=int(cost["requests"]),
+        errors=int(cost["errors"]),
+        by_model=[ModelCostOut(**item) for item in cost["by_model"]],
+        has_data=ai_cost > 0 or int(stats["pv"]) > 0,
     )
 
 
