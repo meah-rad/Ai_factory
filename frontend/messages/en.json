@@ -14,7 +14,8 @@
     "delete": "Delete",
     "skills": "Skills",
     "graphs": "Orchestration",
-    "analytics": "Analytics"
+    "analytics": "Analytics",
+    "templates": "Templates"
   },
   "home": {
     "badge": "Day 3 done · accounts and teams are live",
@@ -853,5 +854,33 @@
     "remove": "Remove",
     "confirmRemove": "Remove {email}?",
     "added": "Project member added."
+  },
+  "templates": {
+    "title": "Template center",
+    "subtitle": "Start from a reviewed baseline: CRUD admin, data insight, or an internal tool. Each template ships pages, tests and i18n scaffolding, ready to develop, test, build and deploy.",
+    "refresh": "Refresh",
+    "loading": "Loading templates…",
+    "builtin": "Built-in",
+    "team": "Team",
+    "files": "files",
+    "noSkills": "No linked skill",
+    "copy": "Copy as team template",
+    "fileList": "Files",
+    "projectName": "Project name",
+    "projectLocale": "Default locale",
+    "projectDescription": "Description",
+    "requirement": "Initial requirement (optional)",
+    "requirementHint": "Stored as requirement v1 for the production pipeline.",
+    "createProject": "Create project from template",
+    "creating": "Creating…",
+    "createHint": "Creates the workspace, writes the files and makes one Git commit.",
+    "created": "Project created.",
+    "copied": "Copied to team templates.",
+    "resultTitle": "Created",
+    "resultBody": "Project {slug}, {files} files written.",
+    "missingSkills": "Skills not installed and skipped: {skills}",
+    "openWorkspace": "Open workspace",
+    "openProduction": "Production",
+    "empty": "No templates yet."
   }
 }

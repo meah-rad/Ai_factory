@@ -345,9 +345,13 @@ scorecard/CSV 两档、团队成员页与项目成员页、`check-day20.ps1`。
 项目 cost-view 非零；`/metrics` 输出容器与近 24h 模型四类指标。128 个单测通过。
 **未做**：价格自动同步供应商官网、按项目/Agent 的预算告警、Prometheus 服务端与 Grafana（Compose 里没有，指标端点先就绪）。
 
-### Day 22 — 模板中心 ⬜
+### Day 22 — 模板中心 ✅
 `crud-admin` / `data-insight` / `internal-tool` 三模板，导入/复制/初始化/关联 Skill；
 模板内置 i18n 脚手架与 `aif_sid` 访问标识 cookie（让新应用能产出精确 UV）。
+
+**实测**：`check-day22` 用 `crud-admin` 实例化 8 文件项目，构建/部署后端口返回
+「客户管理后台」，`aif_sid` cookie + beacon 204；复制出 `crud-admin-team`；
+`internal-tool/initialize` 套用到空项目；`test.ps1` 136 passed。
 
 ### Day 23 — 应用市场 ⬜
 应用列表、介绍、发布、访问、复制、团队内共享；**卡片显示本周访问人数 / 周环比 / 潜力评分**

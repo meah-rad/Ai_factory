@@ -64,6 +64,12 @@ export function PageHeader() {
           {t("graphs")}
         </Link>
         <Link
+          href="/templates"
+          className="text-muted-foreground transition-colors hover:text-foreground"
+        >
+          {t("templates")}
+        </Link>
+        <Link
           href="/analytics"
           className="text-muted-foreground transition-colors hover:text-foreground"
         >

@@ -14,7 +14,8 @@
     "delete": "Xóa",
     "skills": "Kỹ năng",
     "graphs": "Điều phối",
-    "analytics": "Phân tích"
+    "analytics": "Phân tích",
+    "templates": "Mẫu"
   },
   "home": {
     "badge": "Hoàn thành Ngày 3 · tài khoản và đội nhóm đã hoạt động",
@@ -853,5 +854,33 @@
     "remove": "Xóa",
     "confirmRemove": "Xóa {email}?",
     "added": "Đã thêm thành viên dự án."
+  },
+  "templates": {
+    "title": "Trung tâm mẫu",
+    "subtitle": "Bắt đầu từ nền tảng đã được duyệt: CRUD admin, phân tích dữ liệu hoặc công cụ nội bộ. Mỗi mẫu có sẵn trang, kiểm thử và i18n để phát triển, kiểm thử, build và triển khai.",
+    "refresh": "Làm mới",
+    "loading": "Đang tải mẫu…",
+    "builtin": "Có sẵn",
+    "team": "Nhóm",
+    "files": "tệp",
+    "noSkills": "Chưa liên kết Skill",
+    "copy": "Sao chép thành mẫu nhóm",
+    "fileList": "Danh sách tệp",
+    "projectName": "Tên dự án",
+    "projectLocale": "Ngôn ngữ mặc định",
+    "projectDescription": "Mô tả",
+    "requirement": "Yêu cầu ban đầu (tùy chọn)",
+    "requirementHint": "Được lưu thành yêu cầu phiên bản 1 cho quy trình sản xuất.",
+    "createProject": "Tạo dự án từ mẫu",
+    "creating": "Đang tạo…",
+    "createHint": "Tạo workspace, ghi tệp và commit Git một lần.",
+    "created": "Đã tạo dự án.",
+    "copied": "Đã sao chép thành mẫu nhóm.",
+    "resultTitle": "Đã tạo",
+    "resultBody": "Dự án {slug}, đã ghi {files} tệp.",
+    "missingSkills": "Các Skill chưa cài đặt, đã bỏ qua: {skills}",
+    "openWorkspace": "Mở workspace",
+    "openProduction": "Sản xuất",
+    "empty": "Chưa có mẫu."
   }
 }

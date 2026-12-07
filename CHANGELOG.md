@@ -337,6 +337,24 @@
 - **验收**：`scripts/check-day20.ps1`（四账号矩阵 / 白名单 / 导出）；`scripts/test.ps1`
   119 passed；`scripts/check.ps1` 增至 24 步。
 
+### Added — Day 22（模板中心，2026-12-07）
+
+- **三个内置模板**（`catalog.py`，代码常量）：`crud-admin` / `data-insight` /
+  `internal-tool`，每个 8 个文件（`app.py`、`requirements.txt`、`README.md`、
+  `farch.template.json`、`tests/test_app.py`、三语 `i18n/*.json`）。
+  模板应用零第三方依赖，自带 `/healthz`、`aif_sid` cookie、`/api/beacon`。
+- **团队模板（迁移 0021）**：`m10_templates`（`team_id+key` 唯一、`files` JSONB 快照、
+  `name_i18n` / `description_i18n`、`skills`）；内置模板不入库，复制时保存快照。
+- **接口**：`GET /templates`、`GET /templates/{key}`、
+  `POST /templates/{key}/instantiate`、`POST /templates/{key}/initialize`、
+  `POST /templates/{key}/copy`；读 `project:read`，写 `project:write`。
+- **Skill 关联**：实例化/套用时按 slug 查 M05，命中写入项目配置 `template`，
+  缺失只报告不阻断。
+- **前端**：`/templates` 模板中心（卡片、详情、文件清单、创建项目、复制），顶栏入口；
+  zh-CN/en/vi 新增 `templates` 段。
+- **测试与自检**：`tests/test_day22_templates.py`（8 例）；`scripts/check-day22.ps1`
+  实例化→构建→部署→页面/cookie/beacon→复制→套用→负例；`check.ps1` 增至 26 步。
+
 ### Added — Day 21（模型成本与可观测性，2026-12-07）
 
 - **模型价格（迁移 0020）**：`m04_providers.models` 的每个模型增加

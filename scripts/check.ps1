@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 <#
-    一键自检：验证 Day 1–21 验收标准
+    一键自检：验证 Day 1–22 验收标准
       1) docker compose 配置语法
       2) 七个服务容器全部 running（且 healthy）
       3) 文档一致性（ADR 文件存在、MODULES 含 M11/M12、无陈旧 M01–M10 引用）
@@ -27,6 +27,7 @@
      23) 端到端生产（八段审计 / 端口与 Traefik / 容器上限 / 取消与重试 / 隔离）
      24) 权限与项目白名单（四账号 / deploy:execute / 名单外 404 / scorecard 与 CSV 两档）
      25) 成本与可观测性（价格快照 / 成本估算 / Agent 归因 / 项目成本视图 / Prometheus）
+     26) 模板中心（三内置模板 / 实例化 / 构建部署 / aif_sid beacon / 复制 / 套用）
 
     用法： powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
            （本机只有 Windows PowerShell 5.1，没有 pwsh 7）
@@ -251,6 +252,11 @@ try {
     Test-Step '成本与可观测性' {
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day21.ps1')
         if ($LASTEXITCODE -ne 0) { throw "check-day21.ps1 退出码 $LASTEXITCODE" }
+    }
+
+    Test-Step '模板中心' {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day22.ps1')
+        if ($LASTEXITCODE -ne 0) { throw "check-day22.ps1 退出码 $LASTEXITCODE" }
     }
 }finally {
     Pop-Location

@@ -581,19 +581,33 @@ async def container_metrics(session) -> list[str]   # Prometheus 文本，Day 21
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
-| `m10_templates` | `id, team_id(null=内置), key, name, name_i18n, category, tech_stack(jsonb), repo_ref, skills(jsonb), is_builtin` | 模板；`name_i18n` 为语言映射 |
-| `m10_market_apps` | `id, team_id, project_id, deployment_id, title_i18n, summary_i18n, cover_path, visibility(team/private), published_by` | 市场条目；标题/简介可多语（AI 生成三语，人工可改） |
+| `m10_templates` | `id, team_id, key, name, name_i18n, description_i18n, category, tech_stack(jsonb), repo_ref, skills(jsonb), files(jsonb), is_builtin, created_by` | **只存团队模板**；`files` 是复制时的完整快照；`(team_id,key)` 唯一 |
+| `m10_market_apps` | `id, team_id, project_id, deployment_id, title_i18n, summary_i18n, cover_path, visibility(team/private), published_by` | Day 23 市场条目；标题/简介可多语 |
 
-**对外接口**
+**内置三模板**（Day 22，代码常量 `service/catalog.py`，不入库）：
+`crud-admin`（CRUD 管理系统）、`data-insight`（数据分析）、`internal-tool`（内部工具）。
+每个 8 文件：`app.py`、`requirements.txt`、`README.md`、`farch.template.json`、
+`tests/test_app.py`、`i18n/{zh-CN,en,vi}.json`；零第三方依赖，自带 `aif_sid` 与
+`/api/beacon`。
+
+**对外接口（已落地）**
 
 ```python
-async def list_templates(team_id: UUID, category: str | None) -> list[Template]
-async def instantiate(template_key: str, team_id: UUID, name: str) -> UUID   # 返回新 project_id
-async def publish_to_market(project_id: UUID, meta: MarketMeta) -> MarketApp
-async def clone_from_market(app_id: UUID, team_id: UUID) -> UUID
+async def list_templates(*, principal, session, category=None) -> list[TemplateOut]
+async def get_template(*, principal, session, key) -> TemplateDetailOut
+async def instantiate(*, principal, session, key, payload) -> TemplateInstantiateOut
+async def initialize(*, principal, session, key, project_id) -> TemplateInstantiateOut
+async def copy_template(*, principal, session, key, payload) -> TemplateCreateOut
 ```
 
-**内置三模板**（Day 22）：`crud-admin`（CRUD 管理系统）、`data-insight`（数据分析）、`internal-tool`（内部工具）。
+**规则**
+
+1. 内置模板随代码版本走，团队模板保存快照；升级内置模板不影响已有团队模板。
+2. 复制内置模板默认 key 为 `<key>-team`，避免与内置 key 同名后被遮蔽。
+3. 实例化复用 M02 建项目、M06 写文件并提交一次 Git；不新建第二套工作区逻辑。
+4. Skill 按 slug 查 M05，缺失只报告、不阻断；命中的写入项目配置 `template`。
+5. `initialize` 仅允许除 `.gitignore` 外为空的工作区，防覆盖。
+6. 模板文件写入失败时项目已创建，可在工作区继续修；不自动删除项目。
 
 ---
 

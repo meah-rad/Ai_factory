@@ -14,7 +14,8 @@
     "delete": "删除",
     "skills": "Skill",
     "graphs": "编排",
-    "analytics": "分析"
+    "analytics": "分析",
+    "templates": "模板"
   },
   "home": {
     "badge": "Day 3 完成 · 账号与团队已接入",
@@ -853,5 +854,33 @@
     "remove": "移除",
     "confirmRemove": "确定移除 {email}？",
     "added": "已添加项目成员。"
+  },
+  "templates": {
+    "title": "模板中心",
+    "subtitle": "从经过评审的起点创建项目：CRUD 后台、数据洞察、内部工具。模板自带页面、测试与三语骨架，创建后即可开发、测试、构建和部署。",
+    "refresh": "刷新",
+    "loading": "加载模板中…",
+    "builtin": "内置",
+    "team": "团队",
+    "files": "个文件",
+    "noSkills": "无关联 Skill",
+    "copy": "复制为团队模板",
+    "fileList": "文件清单",
+    "projectName": "项目名称",
+    "projectLocale": "默认语言",
+    "projectDescription": "项目描述",
+    "requirement": "初始需求（可选）",
+    "requirementHint": "会把这段需求写成项目的第 1 版需求，并交给生产流水线。",
+    "createProject": "用此模板创建项目",
+    "creating": "创建中…",
+    "createHint": "会创建工作区并写入模板文件，然后提交一次 Git。",
+    "created": "项目已创建。",
+    "copied": "已复制为团队模板。",
+    "resultTitle": "创建成功",
+    "resultBody": "项目 {slug}，写入 {files} 个文件。",
+    "missingSkills": "以下 Skill 未安装，已跳过：{skills}",
+    "openWorkspace": "打开工作区",
+    "openProduction": "一键生产",
+    "empty": "还没有模板。"
   }
 }

@@ -25,6 +25,7 @@ from app.modules.m07_test_center.api import tests as m07_tests
 from app.modules.m08_release.api import deploy as m08_deploy
 from app.modules.m08_release.api import release as m08_release
 from app.modules.m09_runtime.api import runtime as m09_runtime
+from app.modules.m10_market.api import templates as m10_templates
 from app.modules.m11_analytics.api import analytics as m11_analytics
 from app.modules.m12_production.api import production as m12_production
 
@@ -68,6 +69,7 @@ api_router.include_router(m09_runtime.router)
 api_router.include_router(m11_analytics.router)
 # Day 19：M12 完整生产流水线（需求 → PRD → 开发 → 测试 → 构建 → 部署 → 验证）
 api_router.include_router(m12_production.router)
-# Day 17: M09 运行
-# Day 23: M10 模板与市场
-# Day 24: M11 使用分析
+# Day 22：M10 模板中心（内置模板 / 团队模板 / 实例化 / 套用 / 复制）
+api_router.include_router(m10_templates.router)
+# Day 23: M10 模板市场（上架 / 搜索 / 安装）
+# Day 24: M11 使用分析扩展

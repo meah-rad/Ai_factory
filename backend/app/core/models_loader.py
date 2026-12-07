@@ -27,5 +27,6 @@ def import_all_models() -> None:
     from app.modules.m08_release.models import deploy  # noqa: F401
     from app.modules.m08_release.models import image  # noqa: F401
     from app.modules.m09_runtime.models import runtime  # noqa: F401
+    from app.modules.m10_market.models import template  # noqa: F401
     from app.modules.m11_analytics.models import analytics  # noqa: F401
     from app.modules.m12_production.models import production  # noqa: F401

@@ -551,6 +551,15 @@ class AnalyticsRangeInvalid(AppError):
     default_message = "时间范围不合法，只支持 24h / 7d / 30d"
 
 
+# ------------------------------ M10 模板（Day 22）-----------------------------
+class TemplateNotFound(AppError):
+    """模板不存在，或不属于当前团队。"""
+
+    code = "TEMPLATE_NOT_FOUND"
+    status_code = 404
+    default_message = "模板不存在"
+
+
 # ------------------------------ 装配 ------------------------------
 _ENVELOPE_KEYS = ("code", "message", "details", "request_id")
 
