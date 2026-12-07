@@ -560,6 +560,17 @@ async def project_cost(
         )
 
 
+async def team_cost_by_project(
+    *, team_id: uuid.UUID, since_hours: int = 24 * 7
+) -> dict[uuid.UUID, dict[str, Any]]:
+    """内部接口：M11 团队看板用，一次返回全团队项目成本。"""
+    since = datetime.now(timezone.utc) - timedelta(hours=since_hours)
+    async with get_session_factory()() as session:
+        return await provider_repo.team_cost_by_project(
+            session, team_id=team_id, since=since
+        )
+
+
 async def metrics_by_model(hours: int = 24) -> list[dict[str, Any]]:
     """Prometheus 抓取用：全平台模型消耗，不含任何团队/项目标识。"""
     since = datetime.now(timezone.utc) - timedelta(hours=hours)

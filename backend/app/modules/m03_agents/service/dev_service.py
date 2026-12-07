@@ -23,11 +23,15 @@ from app.core.errors import (
     DevRunActive,
     DevRunNotCancellable,
     DevRunNotFound,
+    ValidationFailed,
 )
 from app.core.rbac import Principal, require_permission
+from app.modules.m02_projects.repo import project_repo
 from app.modules.m03_agents.repo import agent_repo, dev_repo
 from app.modules.m03_agents.schemas.dev import DevRunCreateIn, DevRunOut, DevStepOut
 from app.modules.m03_agents.service import dev_runner
+from app.modules.m03_agents.service.workspace_port import get_workspace_port
+from app.modules.m05_skills.service import skill_service
 
 REQUIRED_ROLES = ("planner", "architect", "coder", "tester")
 #: Coder 必须能写文件，否则「开发链路」只是聊天。
@@ -147,11 +151,45 @@ async def create_dev_run(
         role: _snapshot(agents[role], versions[role]) for role in REQUIRED_ROLES
     }
 
+    if payload.requirement_id is not None:
+        requirement = await project_repo.get_requirement(
+            session,
+            requirement_id=payload.requirement_id,
+            project_id=payload.project_id,
+        )
+        if requirement is None:
+            raise ValidationFailed(
+                "需求版本不存在",
+                details={"requirement_id": str(payload.requirement_id)},
+            )
+
+    project_skills = await skill_service.resolve_project_skills(
+        session, team_id=team_id, project_id=payload.project_id
+    )
+    skill_snapshot = [
+        {
+            "slug": item.slug,
+            "name": item.name,
+            "version": item.version,
+            "checksum": item.checksum,
+        }
+        for item in project_skills
+    ]
+    base_commit = (
+        await get_workspace_port().current_commit(session, principal, payload.project_id)
+        if payload.incremental
+        else None
+    )
+
     run = await dev_repo.create_run(
         session,
         team_id=team_id,
         project_id=payload.project_id,
         requirement=payload.requirement.strip(),
+        requirement_id=payload.requirement_id,
+        base_commit=base_commit,
+        skill_snapshot=skill_snapshot,
+        incremental=payload.incremental,
         status="pending",
         stage="plan",
         round=0,
@@ -187,6 +225,10 @@ def _run_out(run, *, steps: list | None = None) -> DevRunOut:
         team_id=run.team_id,
         project_id=run.project_id,
         requirement=run.requirement,
+        requirement_id=getattr(run, "requirement_id", None),
+        base_commit=getattr(run, "base_commit", None),
+        skill_snapshot=getattr(run, "skill_snapshot", []) or [],
+        incremental=bool(getattr(run, "incremental", False)),
         status=run.status,
         stage=run.stage,
         round=getattr(run, "round", 0) or 0,

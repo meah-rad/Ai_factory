@@ -464,6 +464,22 @@ async def _stage_build(
                 content="# stdlib only\n",
                 commit_message="chore: add requirements.txt for image build",
             )
+        # 构建协议固定从 app.py 启动；模型偶尔把主程序写成 server.py。
+        paths = {entry.path for entry in tree.entries}
+        if "app.py" not in paths and "server.py" in paths:
+            await workspace_service.write_file(
+                session,
+                principal,
+                run.project_id,
+                path="app.py",
+                content=(
+                    '"""兼容入口：主程序在 server.py 时按构建协议从 app.py 启动。"""\n'
+                    "from pathlib import Path\n"
+                    "import runpy\n\n"
+                    'runpy.run_path(str(Path(__file__).with_name("server.py")), run_name="__main__")\n'
+                ),
+                commit_message="chore: add app.py entrypoint for image build",
+            )
         accepted = await release_service.start_build(session, principal, run.project_id)
     result = await _poll_build(run_id, principal, accepted.id)
     output = {

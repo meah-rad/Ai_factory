@@ -14,6 +14,8 @@ export interface DevStep {
   latency_ms: number;
   error_code: string | null;
   error_message: string | null;
+  started_at: string | null;
+  finished_at: string | null;
   created_at: string;
 }
 
@@ -22,6 +24,10 @@ export interface DevRun {
   team_id: string;
   project_id: string;
   requirement: string;
+  requirement_id: string | null;
+  base_commit: string | null;
+  skill_snapshot: { slug: string; name: string; version: number; checksum: string }[];
+  incremental: boolean;
   status: DevRunStatus;
   stage: string;
   round: number;

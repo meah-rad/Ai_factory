@@ -337,6 +337,21 @@
 - **验收**：`scripts/check-day20.ps1`（四账号矩阵 / 白名单 / 导出）；`scripts/test.ps1`
   119 passed；`scripts/check.ps1` 增至 24 步。
 
+### Added — Day 24/25（开发可视化、运营看板、项目 Skill 与增量开发，2026-12-07）
+
+- **开发过程可视化**：`m03_dev_steps` 新增 `started_at` / `finished_at`；`m03_dev_runs` 新增
+  `requirement_id` / `base_commit` / `skill_snapshot` / `incremental`；`/projects/{id}/develop` 显示
+  当前 stage、当前 Agent、总耗时、总 Token、每步耗时与错误。
+- **运营看板**：`GET /analytics/overview`（24h/7d/30d）返回团队全部应用、PV/UV/错误率/P95/资源/成本、
+  `uv_score/depth_score/quality_score/return_score` 因子分解与 A/B/C/D 建议；`/analytics/overview/export`
+  导出 CSV（不含 `ip_hash` / `session_id`），仅 `analytics:export`。
+- **项目 Skill**：新表 `m05_project_skills`，支持绑定、固定版本、启停、解绑；解析结果写入
+  `DevRun.skill_snapshot`；跨团队 404。
+- **增量开发**：`DevRunCreateIn` 新增 `requirement_id` 与 `incremental`；增量运行读取工作区文本文件
+  与项目 Skill 前置到全部 Agent prompt，并记录 `base_commit`。
+- 迁移 `0023_add_project_skills_and_dev_iteration.py`；新增 `scripts/check-day24.ps1`，`check.ps1` 增至 28 步。
+- 文档：`docs/architecture/ADR-040-develop-visibility-and-ops-dashboard.md`、`docs/HANDOFF-Day24-25.md`。
+
 ### Added — Day 23（应用市场，2026-12-07）
 
 - **`m10_market_apps`**：项目上架的标题/简介（多语）、`visibility(team/private)`、

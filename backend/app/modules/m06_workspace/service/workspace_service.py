@@ -242,6 +242,20 @@ async def get_workspace(
     )
 
 
+async def current_commit(
+    session: AsyncSession, principal: Principal, project_id: uuid.UUID
+) -> str | None:
+    """当前 HEAD 提交（未初始化返回 None），用于增量开发的 base_commit。"""
+    project = await project_access.require_project_permission(
+        session, principal, project_id, "project:read"
+    )
+    team_slug = await _team_slug(session, project)
+    root = workspace_root_dir(team_slug, project.slug)
+    if not root.is_dir() or not await _is_initialized(root):
+        return None
+    return await _head(root)
+
+
 async def list_tree(
     session: AsyncSession, principal: Principal, project_id: uuid.UUID, path: str = ""
 ) -> TreeOut:
@@ -559,4 +573,54 @@ async def exec_command(
         duration_ms=result.duration_ms,
         truncated=result.truncated,
         timed_out=result.timed_out,
+    )
+
+
+#: 增量开发上下文只读这些后缀，避免把二进制塞进提示词。
+_CONTEXT_SUFFIXES = {
+    ".py", ".md", ".txt", ".json", ".toml", ".yaml", ".yml", ".html", ".css",
+    ".js", ".jsx", ".ts", ".tsx", ".sql", ".sh", ".dockerfile",
+}
+_CONTEXT_MAX_FILES = 20
+_CONTEXT_MAX_CHARS = 12_000
+_CONTEXT_MAX_FILE_BYTES = 100_000
+
+
+async def incremental_context(
+    session: AsyncSession, *, project_id: uuid.UUID, team_id: uuid.UUID
+) -> str:
+    """把工作区已有文本文件限量拼成增量开发上下文（供 M03 的 WorkspacePort 调用）。"""
+    project = await project_repo.get(session, project_id=project_id, team_id=team_id)
+    team = await team_repo.get(session, team_id)
+    if project is None or team is None:
+        return ""
+    root = workspace_root_dir(team.slug, project.slug)
+    if not root.is_dir():
+        return ""
+    chunks: list[str] = []
+    total = 0
+    for path in sorted(root.rglob("*")):
+        if len(chunks) >= _CONTEXT_MAX_FILES:
+            break
+        if not path.is_file() or ".git" in path.parts:
+            continue
+        if path.suffix.lower() not in _CONTEXT_SUFFIXES:
+            continue
+        try:
+            if path.stat().st_size > _CONTEXT_MAX_FILE_BYTES:
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        rel = path.relative_to(root).as_posix()
+        block = f"### {rel}\n```\n{text}\n```"
+        if total + len(block) > _CONTEXT_MAX_CHARS:
+            break
+        chunks.append(block)
+        total += len(block)
+    if not chunks:
+        return ""
+    return (
+        "以下是当前工作区已有的代码文件（增量开发，请在此基础上修改，"
+        "不要重写无关文件）：\n\n" + "\n\n".join(chunks)
     )

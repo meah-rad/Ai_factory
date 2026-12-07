@@ -52,7 +52,7 @@ export default function MarketPage() {
     try {
       const [market, analytics, projectList] = await Promise.all([
         apiRequest<MarketAppList>("/market/apps?include_inactive=true", {}, { auth: true }),
-        apiRequest<TeamAnalytics>("/analytics/team?range=7d", {}, { auth: true }).catch(
+        apiRequest<TeamAnalytics>("/analytics/apps?range=7d", {}, { auth: true }).catch(
           () => ({ range: "7d", apps: [], total_pv: 0, total_uv: 0, total_errors: 0, generated_at: "" }),
         ),
         apiRequest<ProjectList>("/projects", {}, { auth: true })

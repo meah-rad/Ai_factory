@@ -566,7 +566,11 @@
       "test": "Test",
       "fix": "Fix",
       "tester": "Review"
-    }
+    },
+    "totalElapsed": "{seconds}s elapsed",
+    "totalTokens": "{tokens} tokens",
+    "currentStage": "Current: {stage}",
+    "stepSeconds": "{seconds}s"
   },
   "tests": {
     "title": "Test center",
@@ -768,7 +772,8 @@
     "score": "Score",
     "range_24h": "24 hours",
     "range_7d": "7 days",
-    "range_30d": "30 days"
+    "range_30d": "30 days",
+    "totalCost": "Total AI cost"
   },
   "production": {
     "title": "One-click production",

@@ -17,6 +17,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -54,6 +55,21 @@ class DevRun(Base):
         nullable=False,
     )
     requirement: Mapped[str] = mapped_column(Text, nullable=False)
+    requirement_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("m02_project_requirements.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    #: 增量开发开始时的 git 提交，用于回答「这次是在哪一版代码上改的」。
+    base_commit: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    #: 实际注入的项目级 Skill 快照（slug/name/version/checksum）。
+    skill_snapshot: Mapped[list[Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    incremental: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, server_default="pending"
     )
@@ -126,6 +142,8 @@ class DevStep(Base):
     latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

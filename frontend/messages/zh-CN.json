@@ -566,7 +566,11 @@
       "test": "测试",
       "fix": "修复",
       "tester": "测试复核"
-    }
+    },
+    "totalElapsed": "总耗时 {seconds} 秒",
+    "totalTokens": "{tokens} tokens",
+    "currentStage": "当前：{stage}",
+    "stepSeconds": "耗时 {seconds} 秒"
   },
   "tests": {
     "title": "测试中心",
@@ -768,7 +772,8 @@
     "score": "评分",
     "range_24h": "24 小时",
     "range_7d": "7 天",
-    "range_30d": "30 天"
+    "range_30d": "30 天",
+    "totalCost": "总 AI 成本"
   },
   "production": {
     "title": "一键生产",

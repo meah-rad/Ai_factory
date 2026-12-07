@@ -491,3 +491,157 @@ async def set_enabled(
             raise SkillNotFound()
         await skill_repo.set_meta(session, skill, enabled=payload.enabled)
         return _skill_out(skill)
+
+
+# ------------------------------ 项目 Skill 绑定（Day 25） ------------------------------
+
+
+def _binding_out(
+    binding, skill: Skill
+) -> "ProjectSkillOut":
+    from app.modules.m05_skills.schemas.skill import ProjectSkillOut
+
+    return ProjectSkillOut(
+        id=binding.id,
+        project_id=binding.project_id,
+        skill_id=skill.id,
+        slug=skill.slug,
+        name=skill.name,
+        category=skill.category,
+        current_version=skill.current_version,
+        pinned_version=binding.pinned_version,
+        effective_version=binding.pinned_version or skill.current_version,
+        enabled=binding.enabled,
+        skill_enabled=skill.enabled,
+        updated_at=binding.updated_at,
+    )
+
+
+async def _require_project(principal: Principal, project_id: uuid.UUID, permission: str):
+    from app.modules.m02_projects.service import project_access
+
+    async with get_session_factory()() as session:
+        project = await project_access.require_project_permission(
+            session, principal, project_id, permission
+        )
+        return project.team_id
+
+
+async def list_project_skills(
+    *, principal: Principal, project_id: uuid.UUID
+) -> "ProjectSkillListOut":
+    from app.modules.m05_skills.schemas.skill import ProjectSkillListOut
+
+    await _require_project(principal, project_id, "project:read")
+    async with get_session_factory()() as session:
+        rows = await skill_repo.list_project_skills(session, project_id=project_id)
+        return ProjectSkillListOut(
+            items=[_binding_out(binding, skill) for binding, skill in rows]
+        )
+
+
+async def bind_project_skill(
+    *, principal: Principal, project_id: uuid.UUID, payload: "ProjectSkillIn"
+) -> "ProjectSkillOut":
+    from app.modules.m05_skills.schemas.skill import ProjectSkillIn
+
+    team_id = await _require_project(principal, project_id, "project:write")
+    async with transaction() as session:
+        skill = await skill_repo.get(
+            session, skill_id=payload.skill_id, team_id=team_id
+        )
+        if skill is None:
+            raise SkillNotFound()
+        if payload.pinned_version is not None and not any(
+            version.version == payload.pinned_version for version in skill.versions
+        ):
+            raise ValidationFailed(
+                "固定版本不存在",
+                details={"skill": skill.slug, "pinned_version": payload.pinned_version},
+            )
+        binding = await skill_repo.upsert_project_skill(
+            session,
+            project_id=project_id,
+            skill_id=skill.id,
+            pinned_version=payload.pinned_version,
+            enabled=payload.enabled,
+            created_by=principal.user_id,
+        )
+        skill.versions  # 确保关系已加载（selectin）
+        return _binding_out(binding, skill)
+
+
+async def patch_project_skill(
+    *,
+    principal: Principal,
+    project_id: uuid.UUID,
+    skill_id: uuid.UUID,
+    payload: "ProjectSkillPatchIn",
+) -> "ProjectSkillOut":
+    from app.modules.m05_skills.schemas.skill import ProjectSkillPatchIn
+
+    team_id = await _require_project(principal, project_id, "project:write")
+    async with transaction() as session:
+        skill = await skill_repo.get(session, skill_id=skill_id, team_id=team_id)
+        if skill is None:
+            raise SkillNotFound()
+        binding = await skill_repo.get_project_skill(
+            session, project_id=project_id, skill_id=skill_id
+        )
+        if binding is None:
+            raise SkillNotFound(details={"binding": "project"})
+        if payload.pinned_version is not None and not any(
+            version.version == payload.pinned_version for version in skill.versions
+        ):
+            raise ValidationFailed(
+                "固定版本不存在",
+                details={"skill": skill.slug, "pinned_version": payload.pinned_version},
+            )
+        if payload.pinned_version is not None:
+            binding.pinned_version = payload.pinned_version
+        if payload.enabled is not None:
+            binding.enabled = payload.enabled
+        await session.flush()
+        return _binding_out(binding, skill)
+
+
+async def unbind_project_skill(
+    *, principal: Principal, project_id: uuid.UUID, skill_id: uuid.UUID
+) -> None:
+    await _require_project(principal, project_id, "project:write")
+    async with transaction() as session:
+        deleted = await skill_repo.delete_project_skill(
+            session, project_id=project_id, skill_id=skill_id
+        )
+        if not deleted:
+            raise SkillNotFound(details={"binding": "project"})
+
+
+async def resolve_project_skills(
+    session: AsyncSession, *, team_id: uuid.UUID, project_id: uuid.UUID
+) -> list[ResolvedSkill]:
+    """解析项目绑定（启用的绑定 + 启用的 Skill），按绑定版本锁定。
+
+    返回的顺序稳定（按 Skill 名称），便于测试与审计。
+    """
+    rows = await skill_repo.list_project_skills(session, project_id=project_id)
+    items: list[ResolvedSkill] = []
+    for binding, skill in rows:
+        if not binding.enabled or not skill.enabled:
+            continue
+        target = binding.pinned_version or skill.current_version
+        version = next((v for v in skill.versions if v.version == target), None)
+        if version is None:
+            continue
+        items.append(
+            ResolvedSkill(
+                slug=skill.slug,
+                name=skill.name,
+                version=version.version,
+                semver=str(version.manifest.get("version", "")),
+                enabled=True,
+                checksum=version.checksum,
+                body=split_body(version.content),
+            )
+        )
+    return items

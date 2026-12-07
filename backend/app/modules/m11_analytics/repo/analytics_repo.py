@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.m08_release.models.deploy import Deployment
+from app.modules.m09_runtime.models.runtime import ContainerStat
 from app.modules.m11_analytics.models.analytics import (
     AppMetricsDaily,
     AppScorecard,
@@ -254,3 +255,39 @@ async def has_events(session: AsyncSession, *, project_id: uuid.UUID) -> bool:
 async def purge_before(session: AsyncSession, *, cutoff: datetime) -> int:
     result = await session.execute(sa.delete(VisitEvent).where(VisitEvent.ts < cutoff))
     return int(result.rowcount or 0)
+
+
+async def latest_project_resources(
+    session: AsyncSession, *, team_id: uuid.UUID
+) -> dict[uuid.UUID, tuple[float | None, float | None]]:
+    """每个项目最新一次容器采样（cpu%、内存 MB）。没有采样的项目不在结果里。"""
+    ranked = (
+        select(
+            Deployment.project_id.label("project_id"),
+            ContainerStat.cpu_pct.label("cpu_pct"),
+            ContainerStat.mem_mb.label("mem_mb"),
+            sa.func.row_number()
+            .over(
+                partition_by=Deployment.project_id,
+                order_by=ContainerStat.sampled_at.desc(),
+            )
+            .label("rn"),
+        )
+        .join(Deployment, Deployment.id == ContainerStat.deployment_id)
+        .where(Deployment.team_id == team_id)
+        .subquery()
+    )
+    rows = (
+        await session.execute(
+            select(ranked.c.project_id, ranked.c.cpu_pct, ranked.c.mem_mb).where(
+                ranked.c.rn == 1
+            )
+        )
+    ).all()
+    return {
+        project_id: (
+            float(cpu) if cpu is not None else None,
+            float(mem) if mem is not None else None,
+        )
+        for project_id, cpu, mem in rows
+    }

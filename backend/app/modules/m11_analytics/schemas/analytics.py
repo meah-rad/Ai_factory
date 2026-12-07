@@ -101,3 +101,49 @@ class IngestResultOut(BaseModel):
     skipped: int
     offset: int
     log_path: str
+
+
+class ScoreFactorOut(BaseModel):
+    key: str
+    label: str
+    score: int
+    max_score: int
+    detail: str
+
+
+class SuggestionOut(BaseModel):
+    action: str
+    reason: str
+
+
+class AppOverviewOut(BaseModel):
+    project_id: uuid.UUID
+    project_name: str
+    slug: str
+    pv: int = 0
+    uv: int = 0
+    sessions: int = 0
+    errors_5xx: int = 0
+    error_rate: float = 0.0
+    p95_ms: int = 0
+    bytes_out: int = 0
+    cpu_pct: float | None = None
+    mem_mb: float | None = None
+    ai_cost_usd: float = 0.0
+    ai_tokens: int = 0
+    ai_requests: int = 0
+    cost_per_uv_usd: float | None = None
+    score: int = 0
+    grade: str = "D"
+    factors: list[ScoreFactorOut] = Field(default_factory=list)
+    suggestion: SuggestionOut | None = None
+
+
+class OverviewOut(BaseModel):
+    range: str
+    apps: list[AppOverviewOut] = Field(default_factory=list)
+    total_pv: int = 0
+    total_uv: int = 0
+    total_errors: int = 0
+    total_cost_usd: float = 0.0
+    generated_at: datetime

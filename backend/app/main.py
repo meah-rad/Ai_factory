@@ -23,6 +23,8 @@ from app.core.config import get_settings
 from app.core.db import dispose_engine
 from app.core.sandbox_client import close_sandbox_client
 from app.core.errors import register_exception_handlers
+from app.modules.m03_agents.service.workspace_port import set_workspace_port
+from app.modules.m06_workspace.service import workspace_service
 from app.core.logging import get_logger, new_request_id, request_id_ctx, setup_logging
 from app.core.redis import close_redis
 
@@ -93,6 +95,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_app() -> FastAPI:
     settings = get_settings()
     setup_logging(settings.log_level)
+
+    set_workspace_port(workspace_service)
 
     app = FastAPI(
         title=settings.app_name,

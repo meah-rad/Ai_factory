@@ -54,6 +54,37 @@ class SkillListOut(BaseModel):
     has_more: bool = False
 
 
+class ProjectSkillIn(BaseModel):
+    skill_id: uuid.UUID
+    pinned_version: int | None = Field(default=None, ge=1)
+    enabled: bool = True
+
+
+class ProjectSkillPatchIn(BaseModel):
+    pinned_version: int | None = Field(default=None, ge=1)
+    enabled: bool | None = None
+
+
+class ProjectSkillOut(BaseModel):
+    id: uuid.UUID
+    project_id: uuid.UUID
+    skill_id: uuid.UUID
+    slug: str
+    name: str
+    category: str
+    current_version: int
+    pinned_version: int | None = None
+    #: 实际会注入的版本：固定版本或当前版本。
+    effective_version: int
+    enabled: bool
+    skill_enabled: bool
+    updated_at: datetime | None = None
+
+
+class ProjectSkillListOut(BaseModel):
+    items: list[ProjectSkillOut]
+
+
 class SkillImportIn(BaseModel):
     """导入一份 SKILL.md（整份文本，含 front-matter）。"""
 

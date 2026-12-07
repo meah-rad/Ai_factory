@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.api.deps import get_principal
 from app.core.principal import Principal
 from app.modules.m05_skills.schemas.skill import (
+    ProjectSkillIn,
+    ProjectSkillListOut,
+    ProjectSkillOut,
+    ProjectSkillPatchIn,
     SkillContentIn,
     SkillImportIn,
     SkillListOut,
@@ -105,3 +109,64 @@ async def get_version(
     return await skill_service.get_version(
         principal=principal, skill_id=skill_id, version=version
     )
+
+
+# ------------------------------ 项目 Skill 绑定（Day 25） ------------------------------
+
+
+@router.get(
+    "/projects/{project_id}/skills", response_model=ProjectSkillListOut
+)
+async def list_project_skills(
+    project_id: uuid.UUID, principal: Principal = Depends(get_principal)
+) -> ProjectSkillListOut:
+    return await skill_service.list_project_skills(
+        principal=principal, project_id=project_id
+    )
+
+
+@router.post(
+    "/projects/{project_id}/skills",
+    response_model=ProjectSkillOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def bind_project_skill(
+    project_id: uuid.UUID,
+    payload: ProjectSkillIn,
+    principal: Principal = Depends(get_principal),
+) -> ProjectSkillOut:
+    return await skill_service.bind_project_skill(
+        principal=principal, project_id=project_id, payload=payload
+    )
+
+
+@router.patch(
+    "/projects/{project_id}/skills/{skill_id}", response_model=ProjectSkillOut
+)
+async def patch_project_skill(
+    project_id: uuid.UUID,
+    skill_id: uuid.UUID,
+    payload: ProjectSkillPatchIn,
+    principal: Principal = Depends(get_principal),
+) -> ProjectSkillOut:
+    return await skill_service.patch_project_skill(
+        principal=principal,
+        project_id=project_id,
+        skill_id=skill_id,
+        payload=payload,
+    )
+
+
+@router.delete(
+    "/projects/{project_id}/skills/{skill_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def unbind_project_skill(
+    project_id: uuid.UUID,
+    skill_id: uuid.UUID,
+    principal: Principal = Depends(get_principal),
+) -> Response:
+    await skill_service.unbind_project_skill(
+        principal=principal, project_id=project_id, skill_id=skill_id
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

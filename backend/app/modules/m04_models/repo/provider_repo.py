@@ -345,3 +345,35 @@ async def metrics_by_model(
         }
         for model, count, tokens, cost in rows
     ]
+
+
+async def team_cost_by_project(
+    session: AsyncSession, *, team_id: uuid.UUID, since: datetime
+) -> dict[uuid.UUID, dict[str, Any]]:
+    """团队项目成本映射（M11 运营看板一次查完，避免 N+1）。"""
+    rows = (
+        await session.execute(
+            select(
+                UsageEvent.project_id,
+                func.count(UsageEvent.id),
+                func.count(UsageEvent.id).filter(UsageEvent.status == "error"),
+                func.coalesce(func.sum(UsageEvent.total_tokens), 0),
+                func.coalesce(func.sum(UsageEvent.cost_usd), 0),
+            )
+            .where(
+                UsageEvent.team_id == team_id,
+                UsageEvent.created_at >= since,
+                UsageEvent.project_id.is_not(None),
+            )
+            .group_by(UsageEvent.project_id)
+        )
+    ).all()
+    return {
+        project_id: {
+            "requests": int(count),
+            "errors": int(errors),
+            "total_tokens": int(tokens),
+            "cost_usd": round(float(cost or 0), 6),
+        }
+        for project_id, count, errors, tokens, cost in rows
+    }

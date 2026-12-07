@@ -27,11 +27,15 @@ from app.modules.m11_analytics.models.analytics import VisitEvent
 from app.modules.m11_analytics.repo import analytics_repo
 from app.modules.m04_models.service import provider_service as model_usage_service
 from app.modules.m11_analytics.schemas.analytics import (
+    AppOverviewOut,
     AppUsageOut,
     IngestResultOut,
     ModelCostOut,
+    OverviewOut,
     ProjectCostViewOut,
     ScorecardOut,
+    ScoreFactorOut,
+    SuggestionOut,
     TeamUsageOut,
     UsagePointOut,
     UsageSummaryOut,
@@ -342,6 +346,139 @@ async def team_usage(
         total_pv=sum(app.pv for app in apps),
         total_uv=sum(app.uv for app in apps),
         total_errors=sum(app.errors_5xx for app in apps),
+        generated_at=datetime.now(UTC),
+    )
+
+
+def _factor_list(factors: dict) -> list[ScoreFactorOut]:
+    return [
+        ScoreFactorOut(
+            key="uv",
+            label="触达（UV）",
+            score=int(factors.get("uv_score", 0)),
+            max_score=40,
+            detail=f"活跃用户 {factors.get('uv', 0)}",
+        ),
+        ScoreFactorOut(
+            key="depth",
+            label="深度（PV/UV）",
+            score=int(factors.get("depth_score", 0)),
+            max_score=30,
+            detail=(
+                f"{round(int(factors.get('pv', 0)) / max(int(factors.get('uv', 0)), 1), 2)} 页/人"
+            ),
+        ),
+        ScoreFactorOut(
+            key="quality",
+            label="质量（错误率）",
+            score=int(factors.get("quality_score", 0)),
+            max_score=20,
+            detail=(
+                f"{round(int(factors.get('errors', 0)) / max(int(factors.get('pv', 0)), 1) * 100, 2)}% 5xx"
+            ),
+        ),
+        ScoreFactorOut(
+            key="return",
+            label="回访（会话/UV）",
+            score=int(factors.get("return_score", 0)),
+            max_score=10,
+            detail=(
+                f"{round(int(factors.get('sessions', 0)) / max(int(factors.get('uv', 0)), 1), 2)} 会话/人"
+            ),
+        ),
+    ]
+
+
+def _suggestion(score: int, grade: str, factors: dict) -> SuggestionOut:
+    if grade == "A":
+        return SuggestionOut(action="保持投入", reason="用户规模与深度都在健康区间。")
+    if grade == "B":
+        if factors.get("return_score", 0) < 10:
+            return SuggestionOut(action="提升回访", reason="有用户但没有形成重复使用。")
+        return SuggestionOut(action="加深使用", reason="触达不错，PV/UV 深度还有空间。")
+    if grade == "C":
+        if factors.get("quality_score", 0) < 20:
+            return SuggestionOut(action="先修错误", reason="5xx 比例拖累了评分，先降错误率。")
+        return SuggestionOut(action="扩大触达", reason="质量尚可，但使用人数偏少。")
+    return SuggestionOut(action="评估收缩", reason="流量与深度都很低，考虑归档或重做需求。")
+
+
+async def overview(
+    principal: Principal, session: AsyncSession, *, range: str = "7d"
+) -> OverviewOut:
+    """团队运营看板：每个应用的流量、资源、成本、因子与建议。"""
+    if principal.active_team_id is None:
+        raise TeamRequired()
+    if range not in RANGE_DAYS:
+        raise AnalyticsRangeInvalid(details={"allowed": sorted(RANGE_DAYS)})
+    require_permission(
+        principal, "analytics:read", team_id=principal.active_team_id, scope="summary"
+    )
+    start = range_start(range)
+    rows = await analytics_repo.team_stats(
+        session, team_id=principal.active_team_id, start=start
+    )
+    stats = {row.project_id: row for row in rows}
+    role = principal.role_in(principal.active_team_id)
+    visible_to = None if role in ("owner", "admin") else principal.user_id
+    projects = await project_repo.list_for_team(
+        session,
+        team_id=principal.active_team_id,
+        visible_to_user_id=visible_to,
+    )
+    resources = await analytics_repo.latest_project_resources(
+        session, team_id=principal.active_team_id
+    )
+    costs = await model_usage_service.team_cost_by_project(
+        team_id=principal.active_team_id, since_hours=RANGE_DAYS[range] * 24
+    )
+
+    apps: list[AppOverviewOut] = []
+    for project in projects:
+        row = stats.get(project.id)
+        pv = int(row.pv or 0) if row else 0
+        uv = int(row.uv or 0) if row else 0
+        sessions = int(row.sessions or 0) if row else 0
+        errors = int(row.errors_5xx or 0) if row else 0
+        p95 = int(row.p95_ms or 0) if row else 0
+        bytes_out = int(row.bytes_out or 0) if row else 0
+        score, factors = score_for(pv=pv, uv=uv, sessions=sessions, errors=errors)
+        grade = grade_for(score)
+        cost = costs.get(project.id, {})
+        ai_cost = float(cost.get("cost_usd", 0.0))
+        cpu, mem = resources.get(project.id, (None, None))
+        apps.append(
+            AppOverviewOut(
+                project_id=project.id,
+                project_name=project.name,
+                slug=project.slug,
+                pv=pv,
+                uv=uv,
+                sessions=sessions,
+                errors_5xx=errors,
+                error_rate=round(errors / pv, 4) if pv else 0.0,
+                p95_ms=p95,
+                bytes_out=bytes_out,
+                cpu_pct=cpu,
+                mem_mb=mem,
+                ai_cost_usd=ai_cost,
+                ai_tokens=int(cost.get("total_tokens", 0)),
+                ai_requests=int(cost.get("requests", 0)),
+                cost_per_uv_usd=round(ai_cost / uv, 6) if uv else None,
+                score=score,
+                grade=grade,
+                factors=_factor_list(factors) if uv else [],
+                suggestion=_suggestion(score, grade, factors) if uv else None,
+            )
+        )
+    apps.sort(key=lambda app: (app.score, app.uv), reverse=True)
+    return OverviewOut(
+        range=range,
+        apps=apps,
+        total_pv=sum(app.pv for app in apps),
+        total_uv=sum(app.uv for app in apps),
+        total_errors=sum(app.errors_5xx for app in apps),
+        total_cost_usd=round(sum(app.ai_cost_usd for app in apps), 6),
         generated_at=datetime.now(UTC),
     )
 

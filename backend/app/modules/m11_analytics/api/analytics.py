@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import uuid
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -12,6 +14,7 @@ from app.core.db import get_session
 from app.core.principal import Principal
 from app.modules.m11_analytics.schemas.analytics import (
     IngestResultOut,
+    OverviewOut,
     ProjectCostViewOut,
     ScorecardOut,
     TeamUsageOut,
@@ -89,3 +92,65 @@ async def ingest(
     session: AsyncSession = Depends(get_session),
 ) -> IngestResultOut:
     return await analytics_service.ingest_now(principal, session)
+
+
+@router.get("/analytics/overview", response_model=OverviewOut)
+async def overview(
+    range: str = Query(default="7d", pattern="^(24h|7d|30d)$"),
+    principal: Principal = Depends(get_principal),
+    session: AsyncSession = Depends(get_session),
+) -> OverviewOut:
+    return await analytics_service.overview(principal, session, range=range)
+
+
+@router.get("/analytics/overview/export")
+async def export_overview(
+    range: str = Query(default="7d", pattern="^(24h|7d|30d)$"),
+    principal: Principal = Depends(get_principal),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    data = await analytics_service.overview(principal, session, range=range)
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(
+        [
+            "slug",
+            "name",
+            "pv",
+            "uv",
+            "sessions",
+            "errors_5xx",
+            "error_rate",
+            "p95_ms",
+            "ai_cost_usd",
+            "cost_per_uv_usd",
+            "score",
+            "grade",
+            "suggestion",
+        ]
+    )
+    for app in data.apps:
+        writer.writerow(
+            [
+                app.slug,
+                app.project_name,
+                app.pv,
+                app.uv,
+                app.sessions,
+                app.errors_5xx,
+                app.error_rate,
+                app.p95_ms,
+                app.ai_cost_usd,
+                app.cost_per_uv_usd if app.cost_per_uv_usd is not None else "",
+                app.score,
+                app.grade,
+                app.suggestion.action if app.suggestion else "",
+            ]
+        )
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="analytics-overview-{range}.csv"'
+        },
+    )

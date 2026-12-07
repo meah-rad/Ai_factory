@@ -566,7 +566,11 @@
       "test": "Kiểm thử",
       "fix": "Sửa lỗi",
       "tester": "Đánh giá"
-    }
+    },
+    "totalElapsed": "Đã chạy {seconds} giây",
+    "totalTokens": "{tokens} tokens",
+    "currentStage": "Hiện tại: {stage}",
+    "stepSeconds": "{seconds} giây"
   },
   "tests": {
     "title": "Trung tâm kiểm thử",
@@ -768,7 +772,8 @@
     "score": "Điểm",
     "range_24h": "24 giờ",
     "range_7d": "7 ngày",
-    "range_30d": "30 ngày"
+    "range_30d": "30 ngày",
+    "totalCost": "Tổng chi phí AI"
   },
   "production": {
     "title": "Sản xuất một chạm",

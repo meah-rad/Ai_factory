@@ -362,7 +362,7 @@ M11 `/analytics/team` 增加 `uv_prev_week`/`wow_pct`；前端 `/market` 并行�
 按 `project_id` 合并卡片。`check-day23` 实测：模板实例化 → 构建 → 部署 → 上架 →
 搜索/详情/复制/下架/私有可见性全部通过，`test.ps1` 141 passed。
 
-### Day 24 — 开发过程可视化 + 运营看板 ⬜
+### Day 24 — 开发过程可视化 + 运营看板 ✅
 两件事都做（需求方确认：任务量不是问题，不要砍需求）：
 
 - **A. 开发过程可视化**：Agent 工作状态、当前任务、执行日志、任务耗时、Token 消耗、错误提示。
@@ -372,7 +372,11 @@ M11 `/analytics/team` 增加 `uv_prev_week`/`wow_pct`；前端 `/market` 并行�
 **验收**：用户既能看懂「AI 正在做什么、为什么失败」，也能看到「本周多少人访问、消耗多少资源、
 这个项目值不值得继续做」，且分数可展开解释。两个页面都要能独立打开、互不阻塞。
 
-### Day 25 — Skill 复用与项目迭代 ⬜
+**实测（2026-12-07）**：`check-day24.ps1` 通过；`/analytics/overview` 与 CSV 正常；
+项目 Skill 绑定/固定/解绑与跨团队 404 通过；增量开发运行带 `requirement_id`、`incremental`、`base_commit`；
+开发页显示当前 stage、总耗时、总 Token 与每步耗时。
+
+### Day 25 — Skill 复用与项目迭代 ✅
 项目 Skill 绑定、版本记录、需求修改、基于已有代码增量开发、再次测试发布。
 
 ---

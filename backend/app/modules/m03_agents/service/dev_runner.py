@@ -22,12 +22,15 @@ import asyncio
 import logging
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 
 from app.core.db import get_session_factory, transaction
 from app.core.errors import AppError
 from app.core.tool_runtime import ToolContext, execute_tool
 from app.modules.m03_agents.repo import dev_repo
 from app.modules.m03_agents.service import agent_service
+from app.modules.m03_agents.service.workspace_port import get_workspace_port
+from app.modules.m05_skills.service import skill_service
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +76,15 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+_TEXT_SUFFIXES = {
+    ".py", ".md", ".txt", ".json", ".toml", ".yml", ".yaml", ".ini", ".cfg",
+    ".html", ".css", ".js", ".jsx", ".ts", ".tsx", ".sql", ".sh", ".dockerfile",
+}
+_CONTEXT_MAX_FILES = 20
+_CONTEXT_MAX_CHARS = 12_000
+_CONTEXT_MAX_FILE_BYTES = 100_000
+
+
 async def _mark_failed(run_id: uuid.UUID, *, code: str, message: str) -> None:
     factory = get_session_factory()
     async with factory() as session:
@@ -99,10 +111,32 @@ async def run_dev(run_id: uuid.UUID) -> None:
         project_id = run.project_id
         team_id = run.team_id
         max_fix_rounds = run.max_fix_rounds
+        incremental = bool(getattr(run, "incremental", False))
         async with transaction() as tx:
             await dev_repo.set_status(
                 tx, run_id=run_id, status="running", stage="plan", started_at=_now()
             )
+
+    async with factory() as session:
+        project_skills = await skill_service.resolve_project_skills(
+            session, team_id=team_id, project_id=project_id
+        )
+    skill_prompt = skill_service.render_prompt(project_skills)
+    workspace_context = ""
+    if incremental:
+        factory = get_session_factory()
+        async with factory() as session:
+            workspace_context = await get_workspace_port().incremental_context(
+                session, project_id=project_id, team_id=team_id
+            )
+
+    def contextualize(prompt: str) -> str:
+        prefix = ""
+        if skill_prompt:
+            prefix += skill_prompt + "\n\n"
+        if workspace_context:
+            prefix += workspace_context + "\n\n"
+        return prefix + prompt
 
     tokens = 0
     try:
@@ -111,7 +145,7 @@ async def run_dev(run_id: uuid.UUID) -> None:
             stage="plan",
             round_no=0,
             agent=snapshot["planner"],
-            prompt=_planner_prompt(requirement),
+            prompt=contextualize(_planner_prompt(requirement)),
             team_id=team_id,
             project_id=project_id,
         )
@@ -122,7 +156,7 @@ async def run_dev(run_id: uuid.UUID) -> None:
             stage="design",
             round_no=0,
             agent=snapshot["architect"],
-            prompt=_architect_prompt(requirement, plan["text"]),
+            prompt=contextualize(_architect_prompt(requirement, plan["text"])),
             team_id=team_id,
             project_id=project_id,
         )
@@ -133,7 +167,7 @@ async def run_dev(run_id: uuid.UUID) -> None:
             stage="code",
             round_no=0,
             agent=snapshot["coder"],
-            prompt=_coder_prompt(requirement, plan["text"], design["text"]),
+            prompt=contextualize(_coder_prompt(requirement, plan["text"], design["text"])),
             team_id=team_id,
             project_id=project_id,
         )
@@ -150,7 +184,7 @@ async def run_dev(run_id: uuid.UUID) -> None:
                 stage="fix",
                 round_no=round_no,
                 agent=snapshot["coder"],
-                prompt=_fix_prompt(requirement, design["text"], test["output"]),
+                prompt=contextualize(_fix_prompt(requirement, design["text"], test["output"])),
                 team_id=team_id,
                 project_id=project_id,
             )
@@ -164,8 +198,10 @@ async def run_dev(run_id: uuid.UUID) -> None:
             stage="tester",
             round_no=round_no,
             agent=snapshot["tester"],
-            prompt=_tester_prompt(
-                requirement, test["exit_code"], test["output"], round_no
+            prompt=contextualize(
+                _tester_prompt(
+                    requirement, test["exit_code"], test["output"], round_no
+                )
             ),
             team_id=team_id,
             project_id=project_id,
@@ -231,6 +267,7 @@ async def _stage(
     if await _is_cancelled(run_id):
         raise _Aborted()
 
+    started_at = _now()
     factory = get_session_factory()
     async with factory() as session:
         async with transaction() as tx:
@@ -244,6 +281,7 @@ async def _stage(
                 agent_version=agent["version"],
                 status="running",
                 input_text=prompt[:_PROMPT_ARTIFACT_CHARS],
+                started_at=started_at,
             )
             step_id = step.id
             await dev_repo.set_status(
@@ -265,6 +303,7 @@ async def _stage(
                 status="failed",
                 error_code=exc.code,
                 error_message=str(exc.message)[:2000],
+                finished_at=_now(),
             )
         raise
 
@@ -281,6 +320,7 @@ async def _stage(
             },
             tokens=result.total_tokens,
             latency_ms=result.latency_ms,
+            finished_at=_now(),
         )
         # 阶段结束就累计到 run 上：前端轮询能实时看到花费，而不是等最终摘要。
         await _bump_tokens(tx, run_id=run_id, tokens=result.total_tokens)
@@ -319,6 +359,7 @@ async def _test(
                 agent_version=None,
                 status="running",
                 input_text="python -m unittest discover -v",
+                started_at=_now(),
             )
             step_id = step.id
 
@@ -340,6 +381,7 @@ async def _test(
             output={"exit_code": exit_code, "output": output[:8000]},
             error_code=None if exit_code == 0 else (outcome.error_code or "DEV_TESTS_FAILED"),
             error_message=None if exit_code == 0 else output[:2000],
+            finished_at=_now(),
         )
         await dev_repo.set_status(tx, run_id=run_id, test_exit_code=exit_code)
     return {"exit_code": exit_code, "output": output}

@@ -105,6 +105,21 @@ export default function ProjectDevelopPage() {
 
   const missingRoles = DEV_ROLES.filter((role) => candidates[role].length === 0);
 
+  const progress = useMemo(() => {
+    if (!run) return null;
+    const started = run.started_at ? new Date(run.started_at).getTime() : Number.NaN;
+    const last = run.steps[run.steps.length - 1];
+    const finished = run.finished_at
+      ? new Date(run.finished_at).getTime()
+      : last?.finished_at
+        ? new Date(last.finished_at).getTime()
+        : Date.now();
+    const elapsed = Number.isFinite(started) ? Math.max(0, Math.round((finished - started) / 1000)) : 0;
+    const tokens = run.steps.reduce((sum, step) => sum + (step.tokens ?? 0), 0);
+    const current = [...run.steps].reverse().find((step) => step.status === "running") ?? last;
+    return { elapsed, tokens, current };
+  }, [run]);
+
   async function handleStart() {
     setError("");
     setNotice("");
@@ -285,11 +300,29 @@ export default function ProjectDevelopPage() {
           <div className={`${cardClass} lg:col-span-2`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-medium">{t("timeline")}</h2>
-              <span className={`text-xs ${stageTone(run.status)}`}>{t(`status.${run.status}`)}</span>
+              <span className="text-xs text-muted-foreground">
+                {t("totalElapsed", { seconds: progress?.elapsed ?? 0 })} ·{" "}
+                {t("totalTokens", { tokens: progress?.tokens ?? 0 })}
+              </span>
             </div>
+            {progress?.current && (
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                {t("currentStage", { stage: t(`stages.${progress.current.stage}`) })} ·{" "}
+                {progress.current.agent_name ?? "platform"}
+              </p>
+            )}
             <ol className="mt-3 space-y-3">
               {run.steps.map((step) => {
                 const text = typeof step.output?.text === "string" ? step.output.text : "";
+                const seconds =
+                  step.started_at && step.finished_at
+                    ? Math.max(
+                        0,
+                        Math.round(
+                          (new Date(step.finished_at).getTime() - new Date(step.started_at).getTime()) / 1000,
+                        ),
+                      )
+                    : null;
                 return (
                   <li key={step.id} className="border-l border-border pl-3">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -304,6 +337,9 @@ export default function ProjectDevelopPage() {
                         <span className="text-muted-foreground">
                           {step.tokens} tok · {step.latency_ms} ms
                         </span>
+                      )}
+                      {seconds !== null && (
+                        <span className="text-muted-foreground">{t("stepSeconds", { seconds })}</span>
                       )}
                     </div>
                     {step.error_message && (

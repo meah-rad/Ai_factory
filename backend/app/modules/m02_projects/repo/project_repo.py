@@ -124,6 +124,16 @@ async def list_requirements(
     return list((await session.execute(stmt)).scalars())
 
 
+async def get_requirement(
+    session: AsyncSession, *, requirement_id: uuid.UUID, project_id: uuid.UUID
+) -> ProjectRequirement | None:
+    stmt = select(ProjectRequirement).where(
+        ProjectRequirement.id == requirement_id,
+        ProjectRequirement.project_id == project_id,
+    )
+    return (await session.execute(stmt)).scalar_one_or_none()
+
+
 async def latest_requirement(
     session: AsyncSession, project_id: uuid.UUID
 ) -> ProjectRequirement | None:

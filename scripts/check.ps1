@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 <#
-    一键自检：验证 Day 1–23 验收标准
+    一键自检：验证 Day 1–25 验收标准
       1) docker compose 配置语法
       2) 七个服务容器全部 running（且 healthy）
       3) 文档一致性（ADR 文件存在、MODULES 含 M11/M12、无陈旧 M01–M10 引用）
@@ -88,7 +88,8 @@ try {
             'docs/architecture/ADR-036-team-permissions-and-project-members.md',
             'docs/architecture/ADR-037-model-cost-and-observability.md',
             'docs/architecture/ADR-038-template-catalog.md',
-            'docs/architecture/ADR-039-app-market.md'
+            'docs/architecture/ADR-039-app-market.md',
+            'docs/architecture/ADR-040-develop-visibility-and-ops-dashboard.md'
         )) {
             if (-not (Test-Path $f)) { throw "缺少文档 $f" }
         }
@@ -97,9 +98,11 @@ try {
         if ($modules -notmatch 'M12') { throw 'MODULES.md 未包含 M12 契约' }
         if ($modules -notmatch 'm02_project_members') { throw 'MODULES.md 未包含项目成员白名单契约' }
         if ($modules -notmatch 'm10_market_apps') { throw 'MODULES.md 未包含应用市场契约' }
+        if ($modules -notmatch 'm05_project_skills') { throw 'MODULES.md 未包含项目 Skill 绑定契约' }
         $arch = Get-Content 'ARCHITECTURE.md' -Raw -Encoding UTF8
         if ($arch -notmatch 'ADR-16') { throw 'ARCHITECTURE.md 未登记 ADR-16' }
         if ($arch -notmatch 'ADR-35') { throw 'ARCHITECTURE.md 未登记 ADR-35' }
+        if ($arch -notmatch 'ADR-40') { throw 'ARCHITECTURE.md 未登记 ADR-40' }
         if ($arch -notmatch 'ADR-37') { throw 'ARCHITECTURE.md 未登记 ADR-37' }
         if ($arch -notmatch 'ADR-39') { throw 'ARCHITECTURE.md 未登记 ADR-39' }
         if ($modules -notmatch 'cost_usd') { throw 'MODULES.md 未包含用量成本契约' }
@@ -267,6 +270,11 @@ try {
     Test-Step '应用市场' {
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day23.ps1')
         if ($LASTEXITCODE -ne 0) { throw "check-day23.ps1 退出码 $LASTEXITCODE" }
+    }
+
+    Test-Step '开发可视化与运营看板' {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day24.ps1')
+        if ($LASTEXITCODE -ne 0) { throw "check-day24.ps1 退出码 $LASTEXITCODE" }
     }
 }finally {
     Pop-Location

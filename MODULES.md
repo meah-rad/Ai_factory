@@ -193,8 +193,8 @@ async def remove_project_member(principal, project_id, user_id) -> None  # team:
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
-| `m03_dev_runs` | `id, team_id, project_id, requirement(10–20000), status, stage, round(≥0), max_fix_rounds(0–3), agent_snapshot(jsonb), output(jsonb), test_exit_code, total_tokens, error_*, created_by, started_at, finished_at` | `status ∈ pending/running/succeeded/failed/cancelled`；索引 `(team_id, created_at)`、`(project_id, created_at)` |
-| `m03_dev_steps` | `id, run_id, stage, round, agent_id/agent_name/agent_version, status, input_text, output(jsonb), tokens, latency_ms, error_*` | 每阶段先写 `running` 再回填结果，前端时间线直接读 |
+| `m03_dev_runs` | `id, team_id, project_id, requirement(10–20000), requirement_id, base_commit, skill_snapshot(jsonb), incremental, status, stage, round(≥0), max_fix_rounds(0–3), agent_snapshot(jsonb), output(jsonb), test_exit_code, total_tokens, error_*, created_by, started_at, finished_at` | `status ∈ pending/running/succeeded/failed/cancelled`；索引 `(team_id, created_at)`、`(project_id, created_at)` |
+| `m03_dev_steps` | `id, run_id, stage, round, agent_id/agent_name/agent_version, status, input_text, output(jsonb), tokens, latency_ms, started_at, finished_at, error_*` | 每阶段先写 `running` 再回填结果，前端时间线直接读 |
 
 ```python
 async def create_dev_run(principal, session, payload) -> DevRunOut      # project:write，同项目并发 409
@@ -347,7 +347,8 @@ async def metrics_by_model(hours=24) -> list[dict]                           # P
 
 | 表 | 关键列 | 说明 |
 |---|---|---|
-| `m05_skills` | `id, team_id, slug(uniq/team), name, category, description, enabled, current_version, created_by, created_at, updated_at` | Skill 身份；`slug` 即 SKILL.md 的 `key`，Agent 绑定用它 |
+| `m05_skills` | `id, team_id, slug(uniq/team), name, category, description, enabled, current_version, created_by, created_at, updated_at` |
+| `m05_project_skills` | `id, project_id, skill_id, pinned_version(nullable), enabled, created_by, created_at, updated_at` | 唯一 `(project_id, skill_id)`；`pinned_version` 为空时用 Skill 当前版本；解析结果写入 `DevRun.skill_snapshot` | Skill 身份；`slug` 即 SKILL.md 的 `key`，Agent 绑定用它 |
 | `m05_skill_versions` | `id, skill_id, version(int, uniq/skill), manifest(jsonb), content(text), checksum(uniq/skill), created_by, created_at` | 不可变版本快照；`manifest` 是 front-matter 解析结果，`checksum=sha256(原文)` |
 
 原计划的 `name_i18n/description_i18n`、`deleted_at` 与 `m05_project_skills` 在 Day 10 **未实现**：
@@ -655,6 +656,7 @@ async def project_usage(principal, session, project_id, *, range="7d") -> UsageS
 async def project_cost_view(principal, session, project_id, *, range="7d") -> ProjectCostViewOut
 async def scorecard(principal, session, project_id) -> ScorecardOut
 async def export_usage_csv(principal, session, project_id, *, range="7d") -> str
+async def overview(principal, session, *, range="7d") -> OverviewOut
 async def team_usage(principal, session, *, range="7d") -> TeamUsageOut
 async def ingest_now(principal, session) -> IngestResultOut              # 需要 team:manage
 async def ingest_loop() -> None                                          # lifespan 周期任务

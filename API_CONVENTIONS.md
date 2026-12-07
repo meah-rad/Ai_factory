@@ -573,6 +573,21 @@ Authorization: Bearer <access_token>
 - 读需要 `project:read`，写/复制需要 `project:write`；私有条目对非发布者 404 `MARKET_APP_NOT_FOUND`。
 - 卡片指标不在本接口返回：前端并行取 `/analytics/team?range=7d`，按 `project_id` 合并。
 
+### 9.0.14 已落地的开发可视化、运营看板与项目 Skill 接口（Day 24/25，ADR-040）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/analytics/overview?range=24h|7d|30d` | 团队全部应用、汇总 PV/UV/成本、因子分解、资源、A/B/C/D 建议 |
+| GET | `/api/v1/analytics/overview/export?range=` | CSV 导出；仅 `analytics:export`，不含 `ip_hash` / `session_id` |
+| GET | `/api/v1/skills/projects/{project_id}/skills` | 项目 Skill 绑定列表（`project:read`） |
+| POST | `/api/v1/skills/projects/{project_id}/skills` | **201**；绑定 Skill（`project:write`） |
+| PATCH | `/api/v1/skills/projects/{project_id}/skills/{skill_id}` | 固定版本 / 启停 |
+| DELETE | `/api/v1/skills/projects/{project_id}/skills/{skill_id}` | **204**；解绑 |
+
+- `overview` 对 viewer 只返回其可见项目；`export` 对 viewer/member 返回 403 `FORBIDDEN`。
+- 项目 Skill 跨团队一律 404 `PROJECT_NOT_FOUND`；开发运行的 `skill_snapshot` 是解析结果快照。
+- `POST /api/v1/dev-runs` 新增可选 `requirement_id` 与 `incremental`；增量运行读取工作区文本上下文并记录 `base_commit`。
+
 ### 9.1 团队权限矩阵（落地于 `backend/app/core/rbac.py`）
 
 

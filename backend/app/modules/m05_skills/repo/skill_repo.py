@@ -7,7 +7,7 @@ import uuid
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.m05_skills.models.skill import Skill, SkillVersion
+from app.modules.m05_skills.models.skill import ProjectSkill, Skill, SkillVersion
 
 
 async def list_for_team(
@@ -186,3 +186,64 @@ async def set_meta(
 
 async def delete(session: AsyncSession, skill: Skill) -> None:
     await session.delete(skill)
+
+
+async def list_project_skills(
+    session: AsyncSession, *, project_id: uuid.UUID
+) -> list[tuple[ProjectSkill, Skill]]:
+    stmt = (
+        select(ProjectSkill, Skill)
+        .join(Skill, Skill.id == ProjectSkill.skill_id)
+        .where(ProjectSkill.project_id == project_id)
+        .order_by(Skill.name.asc())
+    )
+    return [(binding, skill) for binding, skill in (await session.execute(stmt)).all()]
+
+
+async def get_project_skill(
+    session: AsyncSession, *, project_id: uuid.UUID, skill_id: uuid.UUID
+) -> ProjectSkill | None:
+    stmt = select(ProjectSkill).where(
+        ProjectSkill.project_id == project_id, ProjectSkill.skill_id == skill_id
+    )
+    return (await session.execute(stmt)).scalars().one_or_none()
+
+
+async def upsert_project_skill(
+    session: AsyncSession,
+    *,
+    project_id: uuid.UUID,
+    skill_id: uuid.UUID,
+    pinned_version: int | None,
+    enabled: bool,
+    created_by: uuid.UUID | None,
+) -> ProjectSkill:
+    binding = await get_project_skill(
+        session, project_id=project_id, skill_id=skill_id
+    )
+    if binding is None:
+        binding = ProjectSkill(
+            project_id=project_id,
+            skill_id=skill_id,
+            pinned_version=pinned_version,
+            enabled=enabled,
+            created_by=created_by,
+        )
+        session.add(binding)
+    else:
+        binding.pinned_version = pinned_version
+        binding.enabled = enabled
+    await session.flush()
+    return binding
+
+
+async def delete_project_skill(
+    session: AsyncSession, *, project_id: uuid.UUID, skill_id: uuid.UUID
+) -> bool:
+    binding = await get_project_skill(
+        session, project_id=project_id, skill_id=skill_id
+    )
+    if binding is None:
+        return False
+    await session.delete(binding)
+    return True

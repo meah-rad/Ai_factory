@@ -106,4 +106,46 @@ class SkillVersion(Base):
     skill: Mapped[Skill] = relationship(back_populates="versions")
 
 
-__all__ = ["Skill", "SkillVersion"]
+__all__ = ["ProjectSkill", "Skill", "SkillVersion"]
+
+
+class ProjectSkill(Base, TimestampMixin):
+    """项目与 Skill 的绑定（Day 25）。
+
+    绑定默认跟随 Skill 的当前版本；`pinned_version` 用于把项目锁在某个已审计的
+    版本上。运行时用 `skill_snapshot` 记录实际注入的版本，之后重新发布 Skill
+    不会改变历史运行的解读。
+    """
+
+    __tablename__ = "m05_project_skills"
+    __table_args__ = (
+        UniqueConstraint(
+            "project_id", "skill_id", name="uq_m05_project_skills_project_skill"
+        ),
+        CheckConstraint(
+            "pinned_version IS NULL OR pinned_version >= 1",
+            name="ck_m05_project_skills_pinned_positive",
+        ),
+        Index("ix_m05_project_skills_project", "project_id"),
+        Index("ix_m05_project_skills_skill", "skill_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("m02_projects.id", ondelete="CASCADE"), nullable=False
+    )
+    skill_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("m05_skills.id", ondelete="CASCADE"), nullable=False
+    )
+    pinned_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("m01_users.id", ondelete="SET NULL"), nullable=True
+    )
