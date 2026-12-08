@@ -570,7 +570,11 @@
     "totalElapsed": "{seconds}s elapsed",
     "totalTokens": "{tokens} tokens",
     "currentStage": "Current: {stage}",
-    "stepSeconds": "{seconds}s"
+    "stepSeconds": "{seconds}s",
+    "historyTitle": "Run history",
+    "historyHint": "Click a run to view its full timeline",
+    "historyEmpty": "No development runs yet",
+    "incremental": "Incremental"
   },
   "tests": {
     "title": "Test center",

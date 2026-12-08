@@ -7,7 +7,7 @@ import { useParams } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { ApiError, apiRequest } from "@/lib/api";
 import type { Agent, AgentList } from "@/lib/agents";
-import { DEV_ROLES, type DevRun, type DevRole } from "@/lib/dev";
+import { DEV_ROLES, type DevRun, type DevRunList, type DevRole } from "@/lib/dev";
 import { Link } from "@/lib/navigation";
 import { readSession } from "@/lib/session";
 import type { Project } from "@/lib/projects";
@@ -39,6 +39,7 @@ export default function ProjectDevelopPage() {
   const [maxRounds, setMaxRounds] = useState(1);
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [run, setRun] = useState<DevRun | null>(null);
+  const [runs, setRuns] = useState<DevRun[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -61,12 +62,15 @@ export default function ProjectDevelopPage() {
     }
     setError("");
     try {
-      const [projectData, agentData] = await Promise.all([
+      const [projectData, agentData, history] = await Promise.all([
         apiRequest<Project>(`/projects/${projectId}`, {}, { auth: true }),
         apiRequest<AgentList>("/agents?limit=200", {}, { auth: true }),
+        apiRequest<DevRunList>(`/dev-runs?project_id=${projectId}&limit=20`, {}, { auth: true }),
       ]);
       setProject(projectData);
       setAgents(agentData.items);
+      setRuns(history.items);
+      if (history.items.length > 0) setRun((current) => current ?? history.items[0]);
       setPhase("ready");
     } catch (err) {
       setError(describe(err));
@@ -85,6 +89,7 @@ export default function ProjectDevelopPage() {
       try {
         const fresh = await apiRequest<DevRun>(`/dev-runs/${run.id}`, {}, { auth: true });
         setRun(fresh);
+        setRuns((items) => items.map((item) => (item.id === fresh.id ? fresh : item)));
       } catch (err) {
         setError(describe(err));
       }
@@ -148,6 +153,7 @@ export default function ProjectDevelopPage() {
         { auth: true },
       );
       setRun(created);
+      setRuns((items) => [created, ...items.filter((item) => item.id !== created.id)]);
       setNotice(t("startedNotice"));
     } catch (err) {
       setError(describe(err));
@@ -293,6 +299,37 @@ export default function ProjectDevelopPage() {
           </p>
         )}
         <p className="mt-2 text-[11px] text-muted-foreground">{t("hint")}</p>
+      </section>
+
+      <section className={`mt-5 ${cardClass}`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-sm font-medium">{t("historyTitle")}</h2>
+          <span className="text-[11px] text-muted-foreground">{t("historyHint")}</span>
+        </div>
+        {runs.length === 0 ? (
+          <p className="mt-2 text-xs text-muted-foreground">{t("historyEmpty")}</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-border">
+            {runs.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => setRun(item)}
+                  className={`flex w-full flex-wrap items-center gap-x-3 gap-y-1 py-2 text-left text-[11px] hover:bg-white/[0.03] ${
+                    run?.id === item.id ? "text-emerald-300" : "text-muted-foreground"
+                  }`}
+                >
+                  <span className="font-mono">{t(`status.${item.status}`)}</span>
+                  <span>{t(`stages.${item.stage}`)}</span>
+                  <span>{new Date(item.created_at).toLocaleString()}</span>
+                  <span>{item.total_tokens} tok</span>
+                  {item.incremental && <span className="text-sky-300">{t("incremental")}</span>}
+                  {item.error_code && <span className="text-rose-300">{item.error_code}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {run && (

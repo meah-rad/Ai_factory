@@ -570,7 +570,11 @@
     "totalElapsed": "Đã chạy {seconds} giây",
     "totalTokens": "{tokens} tokens",
     "currentStage": "Hiện tại: {stage}",
-    "stepSeconds": "{seconds} giây"
+    "stepSeconds": "{seconds} giây",
+    "historyTitle": "Lịch sử chạy",
+    "historyHint": "Nhấn để xem toàn bộ dòng thời gian",
+    "historyEmpty": "Chưa có lần chạy phát triển nào",
+    "incremental": "Tăng dần"
   },
   "tests": {
     "title": "Trung tâm kiểm thử",

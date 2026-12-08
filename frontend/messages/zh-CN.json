@@ -570,7 +570,11 @@
     "totalElapsed": "总耗时 {seconds} 秒",
     "totalTokens": "{tokens} tokens",
     "currentStage": "当前：{stage}",
-    "stepSeconds": "耗时 {seconds} 秒"
+    "stepSeconds": "耗时 {seconds} 秒",
+    "historyTitle": "历史运行",
+    "historyHint": "点击查看该次运行的完整时间线",
+    "historyEmpty": "还没有开发运行",
+    "incremental": "增量"
   },
   "tests": {
     "title": "测试中心",
