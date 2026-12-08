@@ -19,7 +19,9 @@
 | Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具/开发链路） | ✅ 已完成（Day 12 ✅） |
 | Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | ✅ 已完成（Day 19 ✅） |
 | Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ✅ 已完成（Day 25 ✅） |
-| Phase 5 | Day 26–30 | 稳定性、安全与正式验收 | 🚧 进行中（Day 27 ✅） |
+| Phase 5 | Day 26–30 | 稳定性、安全与正式验收 | ✅ 已完成（v1.0.0 🎉） |
+
+当前版本：**v1.0.0**（2026-12-08）。发布说明见 [docs/RELEASE_NOTES-v1.0.0.md](docs/RELEASE_NOTES-v1.0.0.md)。
 
 详细日程与验收标准见 [ROADMAP.md](ROADMAP.md)，变更历史见 [CHANGELOG.md](CHANGELOG.md)。
 
@@ -61,7 +63,7 @@ docker compose ps
 
 ```bash
 curl -s http://localhost:8000/health | jq
-# {"status":"ok","checks":{"database":"ok","redis":"ok"},"version":"0.1.0"}
+# {"status":"ok","checks":{"database":"ok","redis":"ok"},"version":"1.0.0"}
 
 # 一键自检（31 步：配置 / 七容器 / 文档 / 健康 / 三语页面 / 语言资源 / 分层契约 / 认证权限 / 项目管理 / 工作区与沙箱 / 模型接入 / Agent 框架 / 任务编排（DAG） / Skill 中心 / 工具调用 / 开发流水线 / 工作区可视化 / 测试中心 / 构建系统 / 应用部署 / 运行与使用分析 / 回滚与资源上限 / 端到端生产 / 权限与项目白名单 / 成本与可观测性 / 模板中心 / 应用市场 / 开发可视化与运营看板 / 安全加固 / 异常恢复与备份 / 性能日志与留存）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
@@ -482,6 +484,13 @@ ai-software-factory/
 3. **[API_CONVENTIONS.md](API_CONVENTIONS.md)** — 加接口前确认命名、错误码、状态码
 4. [ROADMAP.md](ROADMAP.md) — 今天该做什么、怎么算做完
 
+面向使用与交付：
+
+- **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** — 干净主机安装、运维、备份、升级、排障
+- **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)** — 角色权限、项目、生产、部署、分析、审计
+- **[docs/DEMO.md](docs/DEMO.md)** — 15 分钟演示脚本与话术
+- **[docs/RELEASE_NOTES-v1.0.0.md](docs/RELEASE_NOTES-v1.0.0.md)** — V1.0 能力、验收证据与已知限制
+
 ---
 
 ## 5. 开发流程（每天都要遵守）
@@ -614,17 +623,18 @@ cookie 记住，下次直接进同一语言。
 
 ---
 
-## 9. 文档与交付物清单（Day 30 目标）
+## 9. 文档与交付物清单（V1.0.0）
 
 - [x] 可运行平台（Docker Compose）
 - [x] 架构 / 模块 / 接口文档
-- [x] 数据库迁移文件（`0001`–`0024`，`alembic check` 无漂移）
-- [ ] API 文档（OpenAPI 导出）
-- [ ] Skill 示例、Agent 示例
-- [ ] 三个软件模板
-- [ ] 用户使用说明、运维说明（含三语界面截图）
-- [ ] 使用统计与运营看板说明（指标口径、评分公式、近似 UV 的含义）
-- [ ] 演示案例 A/B/C
+- [x] 数据库迁移文件（`0001`–`0025`，`alembic check` 无漂移）
+- [x] API 文档（运行中的 Swagger + `docs/openapi.json` 导出）
+- [x] Skill 示例、Agent 示例（`scripts/check-*.ps1` 中的真实配置）
+- [x] 三个软件模板（CRUD 管理后台 / 数据洞察 / 内部工具）
+- [x] 用户使用说明、运维说明（`docs/USER_GUIDE.md`、`docs/DEPLOYMENT.md`）
+- [x] 使用统计与运营看板说明（ADR-016 / ADR-037 / `docs/USER_GUIDE.md`）
+- [x] 演示案例（`docs/DEMO.md`）
+- [x] 发布说明与 tag（`docs/RELEASE_NOTES-v1.0.0.md`、`v1.0.0`）
 
 持续集成：`.github/workflows/ci.yml` 在 push / PR 时跑后端 `lint-imports` + `pytest`、
 前端 `npm run typecheck` + `npm run build`。

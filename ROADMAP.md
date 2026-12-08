@@ -410,11 +410,22 @@ Agent 超时、任务重试、worker 重启恢复、容器异常重启、DB 备�
 `test.ps1` 182 passed；`check-day28.ps1` 通过；全量 `check.ps1` 增加第 28 步。
 分区未在本轮引入：先用索引 + 显式保留清理，理由见 ADR-043。
 
-### Day 29 — 完整部署与业务验收 ⬜
+### Day 29 — 完整部署与业务验收 ✅
 干净 Docker 主机上按部署文档独立安装、初始化、建团队、配模型、建项目、生成并发布软件。
 
-### Day 30 — V1.0 发布 ⬜
+**实测（2026-12-08）**：`scripts/clean-deploy-acceptance.ps1` 生成独立 Compose 项目
+`farchclean`（独立容器/卷/网络，端口 8088/18000/13000/9200-9299），用空数据库启动 7 个服务，
+`scripts/check-day29.ps1` 从注册、建团队、配 deepseek、四角色 Agent、建项目到八段生产全部成功：
+`project=day29-136d`、`elapsed=118s`、`tokens=157419`、应用页面 200、容器限制正确；
+结束后 `down -v` 清空临时栈，主栈数据未受影响。部署手册见 `docs/DEPLOYMENT.md`。
+
+### Day 30 — V1.0 发布 ✅
 修关键问题、补文档、部署手册、用户手册、演示案例、打 tag `v1.0.0`。
+
+**交付**：`docs/DEPLOYMENT.md`、`docs/USER_GUIDE.md`、`docs/DEMO.md`、
+`docs/RELEASE_NOTES-v1.0.0.md`、`docs/openapi.json`；平台版本统一为 `1.0.0`
+（`APP_VERSION`、`frontend/package.json`、镜像 tag）；仓库 tag `v1.0.0`。
+全量 `scripts/check.ps1` 31 步通过、`scripts/test.ps1` 182 passed、`alembic check` 无漂移。
 
 ---
 
@@ -422,14 +433,14 @@ Agent 超时、任务重试、worker 重启恢复、容器异常重启、DB 备�
 
 | 指标 | 目标 | 状态 |
 |---|---|---|
-| 平台部署 | 一键 `docker compose up` | 🟡 已可一键启动；干净主机独立安装留 Day 29 |
+| 平台部署 | 一键 `docker compose up` | ✅ 一键启动；独立栈干净安装验收通过（Day 29） |
 | AI 引擎 | ≥ 2 个模型供应商 | ✅ A6API / Loctek（含 deepseek-flash、gpt-6-sol、glm-5.3-flash） |
 | Agent | ≥ 4 类基础 Agent | ✅ planner/architect/coder/tester |
 | Skill | 可导入、管理、绑定 | ✅ 团队 Skill + 项目绑定 + 版本固定（Day 25） |
-| 自动开发 | ≥ 2 个真实案例端到端 | ✅ Day19/24/25 多次真实生产跑通 |
+| 自动开发 | ≥ 2 个真实案例端到端 | ✅ Day19/24/25/29 多次真实生产跑通 |
 | 自动测试 | 能反馈失败并触发修复 | ✅ dev runner test→fix→retest |
 | 应用部署 | 能生成并启动 Docker 应用 | ✅ 构建 + 部署 + Traefik 路由 + 资源限制 |
-| 版本管理 | 支持 Git 版本与回滚 | 🟡 Git 工作区 + 部署回滚；Release/tag 留 Day 30 |
+| 版本管理 | 支持 Git 版本与回滚 | ✅ 工作区 Git + 部署回滚 + 平台 tag `v1.0.0`；应用级 Release 后续 |
 | 团队协作 | 多成员 + 权限隔离 | ✅ 四级角色 + 项目成员白名单（Day 20） |
 | 运行监控 | 可查看日志与运行状态 | ✅ 容器日志/CPU/内存 + Prometheus `/metrics`（Day 21） |
 | 多语言 | 管理界面 zh-CN/en/vi 三语完整，无硬编码文案 | ✅ 842 key 三语一致；模板应用内置 i18n |

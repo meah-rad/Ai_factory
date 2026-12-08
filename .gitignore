@@ -52,3 +52,6 @@ Thumbs.db
 # 运行数据备份（含全量数据库与证书，绝不入库仓）
 backups/
 deploy/certs/
+
+# Day29 干净部署验收临时目录
+.clean/

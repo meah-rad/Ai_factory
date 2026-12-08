@@ -399,3 +399,22 @@ powershell ... -File .\scripts\reset-dev.ps1 -Full      # 需输入 RESET 确认
   `You must provide a value expression following the '/' operator`。用编辑工具改完脚本后要补 BOM
   （`[IO.File]::WriteAllText($p, $text, [Text.UTF8Encoding]::new($true))`）。
 - `docker compose cp` 把文件写进容器后属主是 root；再次覆盖/删除要用 `exec -u 0`，否则 `Permission denied`。
+## clean-deploy-acceptance.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\clean-deploy-acceptance.ps1
+```
+
+在隔离的 Compose 项目（`farchclean`，端口 8088/18000/13000、应用端口 9200-9299）上启动整套服务，验证空库迁移到 head、注册/团队/模型/Agent/项目/一句话生产/部署/访问/资源上限，结束后 `down -v` 清理。`-KeepStack` 保留现场，`-SkipAcceptance` 只起栈。
+
+## check-day29.ps1
+
+干净安装后的业务验收：首用户注册、空库团队为 0、建团队、配 deepseek Provider、四角色 Agent、建项目与需求、跑 M12 生产流水线到八段成功，并校验 `app_url`、容器资源上限与 `/metrics`。
+
+## export-openapi.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\export-openapi.ps1
+```
+
+从运行中的 backend 导出 OpenAPI 3.1 到 `docs/openapi.json`。

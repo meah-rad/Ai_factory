@@ -93,10 +93,17 @@ try {
             'docs/architecture/ADR-040-develop-visibility-and-ops-dashboard.md',
             'docs/architecture/ADR-041-security-audit-and-containment.md',
             'docs/architecture/ADR-042-recovery-and-backup.md',
-            'docs/architecture/ADR-043-performance-and-log-retention.md'
+            'docs/architecture/ADR-043-performance-and-log-retention.md',
+            'docs/DEPLOYMENT.md',
+            'docs/USER_GUIDE.md',
+            'docs/DEMO.md',
+            'docs/RELEASE_NOTES-v1.0.0.md',
+            'docs/openapi.json'
         )) {
             if (-not (Test-Path $f)) { throw "缺少文档 $f" }
         }
+        $readme = Get-Content 'README.md' -Raw -Encoding UTF8
+        if ($readme -notmatch 'v1\.0\.0') { throw 'README.md 未标注 v1.0.0' }
         $modules = Get-Content 'MODULES.md' -Raw -Encoding UTF8
         if ($modules -notmatch 'M11') { throw 'MODULES.md 未包含 M11 契约' }
         if ($modules -notmatch 'M12') { throw 'MODULES.md 未包含 M12 契约' }

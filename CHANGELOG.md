@@ -3,7 +3,19 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [1.0.0] — 2026-12-08
+
+### Added — Day 29–30（V1.0.0 发布）
+
+- `docs/DEPLOYMENT.md`：干净主机安装、启动、备份/恢复、日志轮转、升级、安全默认值与排障。
+- `docs/USER_GUIDE.md`：角色/项目白名单、生产、部署回滚、分析、审计与 FAQ。
+- `docs/DEMO.md`：15 分钟演示线、话术与纯命令行版本。
+- `docs/RELEASE_NOTES-v1.0.0.md`：V1.0 能力、验收证据、升级说明、已知限制。
+- `docs/openapi.json` 与 `scripts/export-openapi.ps1`：OpenAPI 3.1 快照，可重复导出。
+- `scripts/clean-deploy-acceptance.ps1`：独立 Compose 栈（独立容器/卷/网络/端口）从零安装验收，结束自动清理，不影响主栈。
+- `scripts/check-day29.ps1`：空库注册→团队→供应商→四角色 Agent→项目→八段生产→应用 200→资源限制。
+- 平台版本统一 `1.0.0`（`APP_VERSION`、镜像 tag、`frontend/package.json`）；仓库 tag `v1.0.0`。
+- 干净部署实测：`project=day29-136d`、`elapsed=118s`、`tokens=157419`，7 服务 healthy，页面 200。
 
 ### Added — Day 28
 
