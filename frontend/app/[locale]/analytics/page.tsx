@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 
 import { PageHeader } from "@/components/PageHeader";
 import { ApiError, apiRequest } from "@/lib/api";
+import { canRole, useTeamRole } from "@/lib/permissions";
 import { readSession } from "@/lib/session";
 import { formatCost, Overview, UsageRange } from "@/lib/analytics";
 
@@ -13,6 +14,8 @@ const cardClass = "rounded-2xl border border-border bg-card/60 p-4";
 export default function AnalyticsPage() {
   const t = useTranslations("analytics");
   const tErrors = useTranslations("errors");
+  const { role } = useTeamRole();
+  const canBackfill = canRole(role, "team:manage");
 
   const [phase, setPhase] = useState<"loading" | "anonymous" | "ready" | "error">(
     "loading",
@@ -21,6 +24,8 @@ export default function AnalyticsPage() {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const [backfilling, setBackfilling] = useState(false);
+  const [notice, setNotice] = useState("");
 
   const load = useCallback(
     async (next: UsageRange) => {
@@ -52,6 +57,24 @@ export default function AnalyticsPage() {
     [t, tErrors],
   );
 
+  const backfill = useCallback(async () => {
+    setBackfilling(true);
+    setNotice("");
+    try {
+      const body = await apiRequest<{ rows: number; days: number }>(
+        "/analytics/backfill",
+        { method: "POST", body: JSON.stringify({ days: 7 }) },
+        { auth: true },
+      );
+      setNotice(t("backfillDone", { rows: body.rows }));
+      await load(range);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t("loadFailed"));
+    } finally {
+      setBackfilling(false);
+    }
+  }, [load, range, t]);
+
   useEffect(() => {
     void load(range);
   }, [load, range]);
@@ -77,20 +100,35 @@ export default function AnalyticsPage() {
           <h1 className="text-xl font-semibold">{t("title")}</h1>
           <p className="text-sm text-slate-400">{t("subtitle")}</p>
         </div>
-        <div className="flex rounded-lg border border-border p-0.5 text-xs">
-          {(["24h", "7d", "30d"] as UsageRange[]).map((item) => (
+        <div className="flex items-center gap-2">
+          {canBackfill && (
             <button
-              key={item}
-              onClick={() => setRange(item)}
-              className={`rounded-md px-2.5 py-1 ${
-                range === item ? "bg-violet-400/15 text-violet-300" : "text-slate-400 hover:bg-white/5"
-              }`}
+              onClick={() => void backfill()}
+              disabled={backfilling}
+              className="rounded-lg border border-border px-2.5 py-1 text-xs text-slate-300 hover:bg-white/5 disabled:opacity-50"
             >
-              {t(`range_${item}` as never)}
+              {backfilling ? t("backfilling") : t("backfill")}
             </button>
-          ))}
+          )}
+          <div className="flex rounded-lg border border-border p-0.5 text-xs">
+            {(["24h", "7d", "30d"] as UsageRange[]).map((item) => (
+              <button
+                key={item}
+                onClick={() => setRange(item)}
+                className={`rounded-md px-2.5 py-1 ${
+                  range === item ? "bg-violet-400/15 text-violet-300" : "text-slate-400 hover:bg-white/5"
+                }`}
+              >
+                {t(`range_${item}` as never)}
+              </button>
+            ))}
+          </div>
         </div>
       </header>
+
+      {notice && (
+        <p className="mt-3 rounded-lg bg-emerald-400/10 p-2.5 text-xs text-emerald-300">{notice}</p>
+      )}
 
       {error && (
         <p className="mt-3 rounded-lg bg-rose-400/10 p-2.5 text-xs text-rose-300">{error}</p>

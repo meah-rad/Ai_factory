@@ -390,9 +390,14 @@ API Key 加密、权限校验、容器隔离、文件访问限制、命令白名
 **已完成**：审计日志（m01_audit_logs + 变更中间件 + 登录显式记录 + /settings/audit，team:manage）、Windows 盘符与 .. 逃逸拒绝、应用容器 --cap-drop ALL --security-opt no-new-privileges:true、沙箱无 docker.sock/rootfs 只读/cap-drop ALL。
 **实测**：check-day26 通过；166 单测；861 三语键；全量 29 步。
 
-### Day 27 — 异常恢复 ⬜
+### Day 27 — 异常恢复 ✅
 Agent 超时、任务重试、worker 重启恢复、容器异常重启、DB 备份、状态恢复；
 **M11 定时任务纳入恢复范围**：漏跑的 `rollup_daily` / `score_apps` 要能按区间补算。
+
+- 实测（2026-12-08）：`check-day27.ps1` 通过——重启后 dev/production/deploy 的 running 记录分别变为
+  `DEV_RUN_INTERRUPTED`/`PRODUCTION_INTERRUPTED`/`DEPLOY_INTERRUPTED`，运行中步骤失败、未开始步骤跳过；
+  `POST /analytics/backfill` 200；备份 2.82 MB 且 `pg_restore -l` 可读；容器被 `docker stop` 后自动恢复 running。
+  `test.ps1` 176 passed；全量 `check.ps1` 30 步通过。
 
 ### Day 28 — 性能与稳定性 ⬜
 多用户并发、多项目并行、API 压测、容器资源限制、日志容量、索引优化；

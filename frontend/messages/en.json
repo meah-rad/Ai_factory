@@ -777,7 +777,10 @@
     "range_24h": "24 hours",
     "range_7d": "7 days",
     "range_30d": "30 days",
-    "totalCost": "Total AI cost"
+    "totalCost": "Total AI cost",
+    "backfill": "Backfill last 7 days",
+    "backfilling": "Backfilling…",
+    "backfillDone": "Backfilled {rows} rollup rows"
   },
   "production": {
     "title": "One-click production",

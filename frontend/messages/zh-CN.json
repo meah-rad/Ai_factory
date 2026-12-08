@@ -777,7 +777,10 @@
     "range_24h": "24 小时",
     "range_7d": "7 天",
     "range_30d": "30 天",
-    "totalCost": "总 AI 成本"
+    "totalCost": "总 AI 成本",
+    "backfill": "补算最近 7 天",
+    "backfilling": "补算中…",
+    "backfillDone": "已补算 {rows} 条汇总"
   },
   "production": {
     "title": "一键生产",

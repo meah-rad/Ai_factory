@@ -103,6 +103,10 @@ class Settings(BaseSettings):
     analytics_ingest_interval_seconds: int = Field(default=60, ge=15, le=600)
     analytics_event_retention_days: int = Field(default=30, ge=1, le=365)
 
+    # Day 27：进程重启后的孤儿运行恢复与漏跑汇总补算。
+    recovery_on_startup_enabled: bool = True
+    analytics_startup_backfill_days: int = Field(default=2, ge=0, le=30)
+
     # Day 21：Prometheus 抓取入口。默认开启，内网 Compose 由 Prometheus 拉取；
     # 关闭时返回 404，避免公网部署误暴露容器与模型消耗信息。
     metrics_enabled: bool = True

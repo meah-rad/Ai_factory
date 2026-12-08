@@ -763,3 +763,15 @@ async def get_deployment(
     require_permission(principal, "project:read")
     item = await _get_owned(session, principal, deployment_id)
     return _deployment_out(item)
+
+
+async def recover_interrupted() -> int:
+    """启动时把上次进程遗留的部署标成失败，返回数量。"""
+    from app.core.db import get_session_factory
+
+    async with get_session_factory()() as session:
+        count = await repo.recover_interrupted(session)
+        await session.commit()
+    if count:
+        logger.warning("deploy_recovery", extra={"affected_deployments": count})
+    return count

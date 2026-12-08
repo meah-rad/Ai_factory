@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.base import utcnow
 from app.modules.m03_agents.models.dev import DevRun, DevStep
 
 
@@ -66,3 +67,37 @@ async def set_status(session: AsyncSession, *, run_id: uuid.UUID, **fields: Any)
         return
     for key, value in fields.items():
         setattr(run, key, value)
+
+
+async def recover_interrupted(session: AsyncSession) -> int:
+    """把上次进程遗留的 pending/running 开发运行标成中断，返回运行数。"""
+    now = utcnow()
+    runs = (
+        await session.execute(
+            select(DevRun.id).where(DevRun.status.in_(("pending", "running")))
+        )
+    ).scalars().all()
+    if not runs:
+        return 0
+
+    await session.execute(
+        update(DevStep)
+        .where(DevStep.run_id.in_(runs), DevStep.status == "running")
+        .values(
+            status="failed",
+            error_code="DEV_RUN_INTERRUPTED",
+            error_message="后端重启导致步骤中断",
+            finished_at=now,
+        )
+    )
+    await session.execute(
+        update(DevRun)
+        .where(DevRun.id.in_(runs))
+        .values(
+            status="failed",
+            error_code="DEV_RUN_INTERRUPTED",
+            error_message="后端重启导致执行中断，可重试",
+            finished_at=now,
+        )
+    )
+    return len(runs)

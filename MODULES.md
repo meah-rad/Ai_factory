@@ -477,6 +477,8 @@ def parse_test_output(text: str, *, root: str | None = None) -> ParsedRun  # 纯
 4. 失败归因只用于排序与提示，不参与通过判定；不确定落到 `unknown`。
 5. 同一项目允许并行运行（最多 2 个），但写库与沙箱执行互不共享状态；跨团队一律 404。
 6. `output` 会随运行次数增长，后续需要保留策略（单项目保留最近 N 次）。
+7. **Day 27**：启动时 `dev_runner.recover()` 把 `pending/running` 运行与运行中步骤标为
+   `DEV_RUN_INTERRUPTED`；`POST /dev-runs/{id}/retry` 用原参数新建运行，不原地改历史。
 
 ---
 
@@ -535,6 +537,8 @@ async def rollback(principal, session, deployment_id) -> DeploymentOut       # 2
   `deployed/pending/deploying` 的 keep 清单清理容器与无主路由，镜像不自动 prune（Day 18）。
 - Traefik 3.1 的 Docker provider 与 Engine 29 API 不兼容，路由改由 builder 写
   `aif-traefik-dynamic` 卷的 file provider 配置（ADR-032）；backend 仍然不碰 socket。
+- **Day 27**：启动时 `pending/deploying` 的部署被标为 `DEPLOY_INTERRUPTED`；这是状态恢复，
+  不会自动重新部署，用户按需重试；容器自动重启由 M09 负责。
 
 ---
 
@@ -572,6 +576,9 @@ async def container_metrics(session) -> list[str]   # Prometheus 文本，Day 21
 3. 异常判据：容器未 running、`restart_count > 0`、CPU ≥ 80%、内存 ≥ 512MB；
    阈值当前写在 `runtime_service.evaluate_anomalies`，后续可配置化。
 4. 日志「读取即入库」：先落 `m09_log_entries` 再返回最近 500 行；单行超过 8KB 截断。
+5. **Day 27 自动重启**：采样器发现 `deployed` 容器状态不是
+   `running/restarting/created/paused` 时调用 builder `/containers/restart`；
+   同一部署 300 秒内最多一次；`stopped` 是用户意图，不自动拉起。
 
 ---
 
@@ -678,6 +685,8 @@ async def ingest_loop() -> None                                          # lifes
 6. **成本交叉视图**（Day 21）：`project_cost_view` 把 M11 的 PV/UV 与 M04 的
    `project_cost` 合并，给出 `ai_cost_usd` 与 `cost_per_uv_usd`（uv=0 时为 null）；
    成本口径是调用时的价格快照，不是实时报价。M11 → M04 单向调用，M04 不感知 M11。
+7. **补算**（Day 27）：`rollup_daily`/`score_apps` 按天 upsert；`POST /analytics/backfill`
+   （team:manage）可重跑 1–90 天，启动时自动补最近 `ANALYTICS_STARTUP_BACKFILL_DAYS` 天。
 
 **验收（Day 17 实测）**：`check-day17.ps1` 真实部署一个 Python 服务，经 Traefik
 访问 5 次（含 1 个 500），增量采集后 `pv=6, uv=1, errors_5xx=1, p95=2ms`；

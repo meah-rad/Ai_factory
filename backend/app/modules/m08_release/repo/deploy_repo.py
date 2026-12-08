@@ -177,3 +177,20 @@ async def update_deployment(
     await session.execute(
         update(Deployment).where(Deployment.id == deployment_id).values(**fields)
     )
+
+
+async def recover_interrupted(session: AsyncSession) -> int:
+    """把上次进程遗留的 pending/deploying 部署标成失败，返回数量。"""
+    from app.core.base import utcnow
+
+    result = await session.execute(
+        update(Deployment)
+        .where(Deployment.status.in_(ACTIVE_DEPLOY_STATUSES))
+        .values(
+            status="failed",
+            error_code="DEPLOY_INTERRUPTED",
+            log="后端重启导致部署中断，请重新部署",
+            finished_at=utcnow(),
+        )
+    )
+    return int(result.rowcount or 0)

@@ -419,6 +419,8 @@ Authorization: Bearer <access_token>
 - 单节点超时归因 `STEP_TIMEOUT`（504），与模型报错分开；失败按 `max_attempts` 退避重试（2s/5s/10s）。
 - 建图时成环 → 422 `VALIDATION_FAILED`，`details.nodes` 给出成环的节点键；边引用不存在的节点同样 422。
 - 后端重启时 `running/paused/pending` 的图被标记 `failed`（`GRAPH_INTERRUPTED`），**V1.0 不自动续跑**（避免双倍计费）。
+- Day 27 起同样处理开发运行/生产运行/部署：分别写 `DEV_RUN_INTERRUPTED`、`PRODUCTION_INTERRUPTED`、
+  `DEPLOY_INTERRUPTED`；它们只出现在运行记录的 `error_code`，不是 HTTP 错误码；开发运行可 `retry`。
 - 对终态调用 `pause`/`cancel`、对非失败节点 `retry` → 409 `GRAPH_INVALID_STATE`。
 
 ### 9.0.6 已落地的 Skill 接口（Day 10，ADR-025）
@@ -452,6 +454,7 @@ Authorization: Bearer <access_token>
 | POST | `/api/v1/dev-runs` | **202**；`{project_id, requirement(10..20000), agent_ids?, max_fix_rounds?(0..3)}`，返回初始快照，后台开跑 |
 | GET | `/api/v1/dev-runs/{id}` | 运行详情：`status/stage/round/test_exit_code/output/steps[]`，轮询用 |
 | POST | `/api/v1/dev-runs/{id}/cancel` | 取消排队/运行中的任务，在阶段边界生效；只对 `pending/running` 有效 |
+| POST | `/api/v1/dev-runs/{id}/retry` | **202**；仅 `failed/cancelled`；用原 requirement/agent 快照/增量标记新建一次运行，不覆盖历史（Day 27） |
 
 - 发起与取消需要 `project:write`，读需要 `project:read`；跨团队一律 404 `DEV_RUN_NOT_FOUND`。
 - **四角色**：`planner → architect → coder → tester`；不传 `agent_ids` 时按角色取团队里第一个启用的 Agent。
@@ -536,6 +539,7 @@ Authorization: Bearer <access_token>
 | GET | `/api/v1/projects/{project_id}/usage?range=24h\|7d\|30d` | 项目使用量：PV/UV/会话/5xx/P95/评分 + 日点 |
 | GET | `/api/v1/analytics/apps?range=` | 团队内应用对比（按 PV 降序） |
 | POST | `/api/v1/analytics/ingest` | 手动增量采集 access.log（需要 `team:manage`） |
+| POST | `/api/v1/analytics/backfill` | **200**；`{days(1..90)}`，按天重跑 rollup 与评分（需要 `team:manage`），返回 `{days,rows,from_day,to_day}`（Day 27） |
 
 - 运行数据需要 `project:read`，重启需要 `project:write`；使用分析需要 `analytics:read`
   （owner/admin/member/viewer），手动采集需要 `team:manage`（owner/admin）；跨团队一律 404。

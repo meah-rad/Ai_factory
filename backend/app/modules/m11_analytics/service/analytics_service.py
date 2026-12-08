@@ -29,6 +29,7 @@ from app.modules.m04_models.service import provider_service as model_usage_servi
 from app.modules.m11_analytics.schemas.analytics import (
     AppOverviewOut,
     AppUsageOut,
+    BackfillOut,
     IngestResultOut,
     ModelCostOut,
     OverviewOut,
@@ -181,6 +182,47 @@ async def rollup_day(session: AsyncSession, day) -> int:
         )
     await session.commit()
     return len(rows)
+
+
+def backfill_window(days: int, today) -> list:
+    """返回需要补算的日期，从 today-days+1 到 today。"""
+    return [today - timedelta(days=offset) for offset in range(days - 1, -1, -1)]
+
+
+async def backfill(
+    principal: Principal, session: AsyncSession, *, days: int = 7
+) -> BackfillOut:
+    """按区间补算漏跑的 rollup_daily / score_apps；team:manage 才能触发。"""
+    if principal.active_team_id is None:
+        raise TeamRequired()
+    require_permission(principal, "team:manage", team_id=principal.active_team_id)
+    window = backfill_window(days, datetime.now(UTC).date())
+    total = 0
+    for day in window:
+        total += await rollup_day(session, day)
+    logger.info("analytics_backfill", extra={"days": days, "rows": total})
+    return BackfillOut(
+        days=days,
+        rows=total,
+        from_day=window[0],
+        to_day=window[-1],
+    )
+
+
+async def backfill_missed(days: int) -> int:
+    """启动时补算最近 days 天，覆盖进程停机期间漏跑的汇总。"""
+    if days <= 0:
+        return 0
+    total = 0
+    from app.core.db import get_session_factory
+
+    factory = get_session_factory()
+    async with factory() as session:
+        for day in backfill_window(days, datetime.now(UTC).date()):
+            total += await rollup_day(session, day)
+    if total:
+        logger.info("analytics_startup_backfill", extra={"days": days, "rows": total})
+    return total
 
 
 async def _load_project(session: AsyncSession, principal: Principal, project_id: uuid.UUID):

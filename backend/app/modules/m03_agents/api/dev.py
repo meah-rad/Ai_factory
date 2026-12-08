@@ -68,3 +68,18 @@ async def cancel_dev_run(
     return await dev_service.cancel_dev_run(
         principal=principal, session=session, run_id=run_id
     )
+
+
+@router.post(
+    "/{run_id}/retry",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=DevRunOut,
+)
+async def retry_dev_run(
+    run_id: uuid.UUID,
+    principal: Principal = Depends(get_principal),
+    session: AsyncSession = Depends(get_session),
+) -> DevRunOut:
+    return await dev_service.retry_dev_run(
+        principal=principal, session=session, run_id=run_id
+    )

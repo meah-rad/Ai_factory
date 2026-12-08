@@ -41,6 +41,9 @@ MAX_LOG_CHARS = 8000
 MAX_TAIL = 500
 CPU_ALERT_PCT = 80.0
 MEM_ALERT_MB = 512.0
+#: 同一容器两次自动重启之间的冷却，避免崩溃循环里反复拉起。
+CONTAINER_RESTART_COOLDOWN_SECONDS = 300
+_last_restart: dict[uuid.UUID, datetime] = {}
 
 
 def parse_log_line(line: str) -> tuple[datetime | None, str]:
@@ -86,6 +89,27 @@ def evaluate_anomalies(
     if mem_mb >= MEM_ALERT_MB:
         anomalies.append("memory_high")
     return anomalies
+
+
+def should_auto_restart(
+    *,
+    deployment_status: str,
+    container_exists: bool,
+    container_status: str,
+    last_attempt: datetime | None,
+    now: datetime,
+    cooldown_seconds: int = CONTAINER_RESTART_COOLDOWN_SECONDS,
+) -> bool:
+    """已部署容器的进程退出/死亡时自动拉起；冷却期内不重复。"""
+    if deployment_status != "deployed" or not container_exists:
+        return False
+    if container_status in ("running", "restarting", "created", "paused"):
+        return False
+    if last_attempt is not None:
+        elapsed = (now - last_attempt).total_seconds()
+        if elapsed < cooldown_seconds:
+            return False
+    return True
 
 
 async def _builder_get(path: str, params: dict[str, object]) -> dict:
@@ -350,6 +374,27 @@ async def _sample_all() -> None:
         deployments = await runtime_repo.all_live_deployments(session)
         for item in deployments:
             try:
+                inspect = await _inspect(item.container_name)
+                now = datetime.now(UTC)
+                if should_auto_restart(
+                    deployment_status=item.status,
+                    container_exists=bool(inspect),
+                    container_status=str(inspect.get("status") or "unknown"),
+                    last_attempt=_last_restart.get(item.id),
+                    now=now,
+                ):
+                    body = await _builder_post(
+                        "/containers/restart", {"name": item.container_name}
+                    )
+                    _last_restart[item.id] = now
+                    logger.warning(
+                        "container_auto_restarted",
+                        extra={
+                            "deployment_id": str(item.id),
+                            "container": item.container_name,
+                            "ok": bool(body and body.get("ok")),
+                        },
+                    )
                 stat = await _stats(item.container_name)
                 if stat:
                     await runtime_repo.add_stat(

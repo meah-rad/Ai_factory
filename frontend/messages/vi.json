@@ -777,7 +777,10 @@
     "range_24h": "24 giờ",
     "range_7d": "7 ngày",
     "range_30d": "30 ngày",
-    "totalCost": "Tổng chi phí AI"
+    "totalCost": "Tổng chi phí AI",
+    "backfill": "Tính bù 7 ngày gần đây",
+    "backfilling": "Đang tính bù…",
+    "backfillDone": "Đã tính bù {rows} dòng tổng hợp"
   },
   "production": {
     "title": "Sản xuất một chạm",

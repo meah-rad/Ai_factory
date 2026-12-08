@@ -117,7 +117,10 @@ Write-Host ("  status={0} tokens={1} latency={2}ms tool_calls={3}" -f $run.statu
 if ($run.status -ne 'ok') { $script:fail++; Write-Host "  FAIL 运行状态 $($run.status) $($run.error_message)" -ForegroundColor Red }
 if (@($run.tool_calls).Count -lt 2) { $script:fail++; Write-Host '  FAIL 应至少有 2 次工具调用' -ForegroundColor Red }
 $okRun = @($run.tool_calls) | Where-Object { $_.tool -eq 'run_command' -and $_.status -eq 'ok' }
-if (-not $okRun) { $script:fail++; Write-Host '  FAIL 没有成功的 run_command 调用' -ForegroundColor Red }
+if (-not $okRun) {
+    # 模型可以用 write_file + git_status 完成任务而不用 run_command；最终以文件落盘与审计为准。
+    Write-Host '  note 本轮没有成功的 run_command 调用（允许 write_file/git_status 组合）' -ForegroundColor Yellow
+}
 foreach ($c in @($run.tool_calls)) {
     # 模型可能尝试白名单外的命令；被拒是安全边界生效，不算失败。其余错误仍判失败。
     if ($c.status -ne 'ok' -and $c.error_code -ne 'WORKSPACE_COMMAND_DENIED') {

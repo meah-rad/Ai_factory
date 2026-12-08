@@ -208,6 +208,36 @@ async def create_dev_run(
     return out
 
 
+async def retry_dev_run(
+    *, principal: Principal, session: AsyncSession, run_id: uuid.UUID
+) -> DevRunOut:
+    """用原运行的需求/Agent/增量参数新建一次运行；失败与取消可重试。"""
+    require_permission(principal, "project:write")
+    team_id = _team_id(principal)
+    source = await dev_repo.get_run(session, run_id=run_id, team_id=team_id)
+    if source is None:
+        raise DevRunNotFound()
+    if source.status not in ("failed", "cancelled"):
+        raise ValidationFailed(
+            "只有失败或已取消的开发运行可以重试",
+            details={"status": source.status},
+        )
+    agent_ids = {
+        role: uuid.UUID(str(item["id"]))
+        for role, item in (source.agent_snapshot or {}).items()
+        if item.get("id")
+    }
+    payload = DevRunCreateIn(
+        project_id=source.project_id,
+        requirement=source.requirement,
+        requirement_id=source.requirement_id,
+        incremental=source.incremental,
+        max_fix_rounds=source.max_fix_rounds,
+        agent_ids=agent_ids or None,
+    )
+    return await create_dev_run(principal=principal, session=session, payload=payload)
+
+
 def _run_out(run, *, steps: list | None = None) -> DevRunOut:
     """显式逐字段构造，不让 Pydantic 去碰关系属性。
 

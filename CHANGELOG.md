@@ -5,6 +5,15 @@
 
 ## [Unreleased]
 
+### Added — Day 27
+
+- 启动恢复：graph/dev/production/deploy 的孤儿 running 记录统一标失败（`GRAPH_INTERRUPTED`、`DEV_RUN_INTERRUPTED`、`PRODUCTION_INTERRUPTED`、`DEPLOY_INTERRUPTED`），不自动续跑。
+- `POST /dev-runs/{run_id}/retry`：复制原运行参数新建一次开发运行，历史不被覆盖。
+- 运行采样器对 deployed 且异常退出的容器自动 `restart`，300s 冷却；`stopped` 不自动拉起。
+- M11 `POST /analytics/backfill` 与启动补算最近 2 天，支持按区间重跑 `rollup_daily`/`score_apps`。
+- `scripts/backup-db.ps1`：pg_dump custom-format、`pg_restore -l` 校验、保留 7 份；`backups/` 不入库。
+- `docs/architecture/ADR-042-recovery-and-backup.md`、`docs/HANDOFF-Day27.md`、`scripts/check-day27.ps1`、`tests/test_day27_recovery.py`。
+
 ### Added — Day 26
 
 - m01_audit_logs 审计日志：变更请求中间件、登录成功/失败显式记录、GET /audit-logs（team:manage、团队隔离）、/settings/audit 前端页。

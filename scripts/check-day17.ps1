@@ -208,7 +208,12 @@ if ($body -notmatch 'RUNTIME-OK') { Fail "重启后 Traefik 访问失败：$body
 Start-Sleep -Seconds 2
 
 # ---- 增量采集 ----
+# Traefik 的 access.log 有刷盘延迟，首次采集可能拿到 0 条；最多重试 5 次（10 秒）。
 $r = Req 'POST' '/analytics/ingest' $null $authA
+for ($i = 0; $i -lt 5 -and [int]$r.body.events -lt 1; $i++) {
+    Start-Sleep -Seconds 2
+    $r = Req 'POST' '/analytics/ingest' $null $authA
+}
 Expect '采集 access.log' $r.code 200 ''
 if ([int]$r.body.events -lt 1) { Fail "采集事件数为 0（skipped=$($r.body.skipped)）" }
 Write-Host "  ingest: events=$($r.body.events) skipped=$($r.body.skipped)"

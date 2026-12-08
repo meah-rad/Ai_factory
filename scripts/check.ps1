@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 <#
-    一键自检：验证 Day 1–26 验收标准
+    一键自检：验证 Day 1–27 验收标准
       1) docker compose 配置语法
       2) 七个服务容器全部 running（且 healthy）
       3) 文档一致性（ADR 文件存在、MODULES 含 M11/M12、无陈旧 M01–M10 引用）
@@ -90,7 +90,8 @@ try {
             'docs/architecture/ADR-038-template-catalog.md',
             'docs/architecture/ADR-039-app-market.md',
             'docs/architecture/ADR-040-develop-visibility-and-ops-dashboard.md',
-            'docs/architecture/ADR-041-security-audit-and-containment.md'
+            'docs/architecture/ADR-041-security-audit-and-containment.md',
+            'docs/architecture/ADR-042-recovery-and-backup.md'
         )) {
             if (-not (Test-Path $f)) { throw "缺少文档 $f" }
         }
@@ -108,6 +109,7 @@ try {
         if ($arch -notmatch 'ADR-37') { throw 'ARCHITECTURE.md 未登记 ADR-37' }
         if ($arch -notmatch 'ADR-39') { throw 'ARCHITECTURE.md 未登记 ADR-39' }
         if ($arch -notmatch 'ADR-41') { throw 'ARCHITECTURE.md 未登记 ADR-41' }
+        if ($arch -notmatch 'ADR-42') { throw 'ARCHITECTURE.md 未登记 ADR-42' }
         if ($modules -notmatch 'cost_usd') { throw 'MODULES.md 未包含用量成本契约' }
         # CHANGELOG 的历史条目允许保留旧口径，其余文档不得再有 M01–M10
         $stale = Select-String -Path 'ARCHITECTURE.md', 'MODULES.md', 'README.md', 'ROADMAP.md', 'API_CONVENTIONS.md' `
@@ -283,6 +285,11 @@ try {
     Test-Step '安全加固' {
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day26.ps1')
         if ($LASTEXITCODE -ne 0) { throw "check-day26.ps1 退出码 $LASTEXITCODE" }
+    }
+
+    Test-Step '异常恢复与备份' {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day27.ps1')
+        if ($LASTEXITCODE -ne 0) { throw "check-day27.ps1 退出码 $LASTEXITCODE" }
     }
 }finally {
     Pop-Location

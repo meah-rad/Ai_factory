@@ -61,6 +61,17 @@ def schedule(run_id: uuid.UUID) -> None:
     task.add_done_callback(_tasks.discard)
 
 
+async def recover() -> int:
+    """启动时把上次进程遗留的开发运行标成中断，返回数量。"""
+    factory = get_session_factory()
+    async with factory() as session:
+        async with transaction() as tx:
+            count = await dev_repo.recover_interrupted(tx)
+    if count:
+        logger.warning("dev_run_recovery", extra={"affected_runs": count})
+    return count
+
+
 async def _run_guarded(run_id: uuid.UUID) -> None:
     try:
         async with _semaphore:

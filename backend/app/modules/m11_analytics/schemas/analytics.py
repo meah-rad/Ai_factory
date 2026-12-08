@@ -147,3 +147,14 @@ class OverviewOut(BaseModel):
     total_errors: int = 0
     total_cost_usd: float = 0.0
     generated_at: datetime
+
+
+class BackfillIn(BaseModel):
+    days: int = Field(default=7, ge=1, le=90)
+
+
+class BackfillOut(BaseModel):
+    days: int
+    rows: int
+    from_day: date
+    to_day: date

@@ -5,10 +5,11 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.base import utcnow
 from app.modules.m12_production.models.production import ProductionRun, ProductionStep
 
 ACTIVE_STATUSES = ("pending", "running")
@@ -105,3 +106,52 @@ async def update_step(
     for key, value in fields.items():
         setattr(step, key, value)
     await session.flush()
+
+
+async def recover_interrupted(session: AsyncSession) -> int:
+    """把上次进程遗留的生产运行标成中断；运行中的步骤失败，未开始的跳过。"""
+    now = utcnow()
+    runs = (
+        await session.execute(
+            select(ProductionRun.id).where(ProductionRun.status.in_(ACTIVE_STATUSES))
+        )
+    ).scalars().all()
+    if not runs:
+        return 0
+    await session.execute(
+        update(ProductionStep)
+        .where(
+            ProductionStep.run_id.in_(runs),
+            ProductionStep.status == "running",
+        )
+        .values(
+            status="failed",
+            error_code="PRODUCTION_INTERRUPTED",
+            error_message="后端重启导致步骤中断",
+            finished_at=now,
+        )
+    )
+    await session.execute(
+        update(ProductionStep)
+        .where(
+            ProductionStep.run_id.in_(runs),
+            ProductionStep.status == "pending",
+        )
+        .values(
+            status="skipped",
+            error_code="PRODUCTION_INTERRUPTED",
+            error_message="后端重启，未开始的步骤已跳过",
+            finished_at=now,
+        )
+    )
+    await session.execute(
+        update(ProductionRun)
+        .where(ProductionRun.id.in_(runs))
+        .values(
+            status="failed",
+            error_code="PRODUCTION_INTERRUPTED",
+            error_message="后端重启导致执行中断，可重试",
+            finished_at=now,
+        )
+    )
+    return len(runs)

@@ -48,14 +48,30 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     workspace_tools.register_workspace_tools()
 
-    # 上一次进程如果死在任务图中间，库里的 running/pending 会永远挂着。
-    # 这里在启动时把它们标成「被中断」，让用户能重跑而不是干等。
-    try:
-        from app.modules.m03_agents.service import graph_runner
+    # Day 27：上一次进程遗留的图/开发/生产/部署运行会永远挂在 running。
+    # 启动时统一标成「被中断」，失败/取消后可按原参数重试；单模块失败不影响启动。
+    if settings.recovery_on_startup_enabled:
+        from app.modules.m03_agents.service import dev_runner, graph_runner
+        from app.modules.m08_release.service import deploy_service
+        from app.modules.m12_production.service import production_service
 
-        await graph_runner.recover()
-    except Exception:  # noqa: BLE001 - 恢复失败不该阻止服务启动
-        logger.exception("graph_recovery_failed")
+        for name, recover in (
+            ("graph", graph_runner.recover),
+            ("dev", dev_runner.recover),
+            ("production", production_service.recover),
+            ("deploy", deploy_service.recover_interrupted),
+        ):
+            try:
+                await recover()
+            except Exception:  # noqa: BLE001 - 恢复失败不该阻止服务启动
+                logger.exception(f"{name}_recovery_failed")
+
+        try:
+            from app.modules.m11_analytics.service import analytics_service
+
+            await analytics_service.backfill_missed(settings.analytics_startup_backfill_days)
+        except Exception:  # noqa: BLE001
+            logger.exception("analytics_backfill_failed")
 
     # Day 17：常驻后台任务（不引入 Celery，单机内网够用，ADR-033）。
     background: list[asyncio.Task] = []

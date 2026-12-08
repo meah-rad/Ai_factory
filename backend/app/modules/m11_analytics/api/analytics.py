@@ -13,6 +13,8 @@ from app.api.deps import get_principal
 from app.core.db import get_session
 from app.core.principal import Principal
 from app.modules.m11_analytics.schemas.analytics import (
+    BackfillIn,
+    BackfillOut,
     IngestResultOut,
     OverviewOut,
     ProjectCostViewOut,
@@ -92,6 +94,15 @@ async def ingest(
     session: AsyncSession = Depends(get_session),
 ) -> IngestResultOut:
     return await analytics_service.ingest_now(principal, session)
+
+
+@router.post("/analytics/backfill", response_model=BackfillOut)
+async def backfill(
+    payload: BackfillIn,
+    principal: Principal = Depends(get_principal),
+    session: AsyncSession = Depends(get_session),
+) -> BackfillOut:
+    return await analytics_service.backfill(principal, session, days=payload.days)
 
 
 @router.get("/analytics/overview", response_model=OverviewOut)
