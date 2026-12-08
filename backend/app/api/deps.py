@@ -56,7 +56,7 @@ async def get_principal(
     )
 
     active_team_id = _resolve_active_team(x_team_id, memberships)
-    return Principal(
+    principal = Principal(
         user_id=user.id,
         email=user.email,
         display_name=user.display_name,
@@ -64,6 +64,9 @@ async def get_principal(
         memberships=memberships,
         active_team_id=active_team_id,
     )
+    # Day 26：审计中间件在同一请求里读取，避免重复解码 token。
+    request.state.principal = principal
+    return principal
 
 
 def _resolve_active_team(

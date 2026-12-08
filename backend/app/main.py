@@ -20,9 +20,10 @@ from app.api import health as health_api
 from app.api import metrics as metrics_api
 from app.api.router import api_router
 from app.core.config import get_settings
-from app.core.db import dispose_engine
+from app.core.db import dispose_engine, get_session_factory
 from app.core.sandbox_client import close_sandbox_client
 from app.core.errors import register_exception_handlers
+from app.modules.m01_users.service import audit_service
 from app.modules.m03_agents.service.workspace_port import set_workspace_port
 from app.modules.m06_workspace.service import workspace_service
 from app.core.logging import get_logger, new_request_id, request_id_ctx, setup_logging
@@ -151,6 +152,43 @@ def create_app() -> FastAPI:
             return response
         finally:
             request_id_ctx.reset(token)
+
+    # ---------------- 审计：所有变更请求落 m01_audit_logs ----------------
+    @app.middleware("http")
+    async def _audit_mutations(request: Request, call_next):  # type: ignore[no-untyped-def]
+        response = await call_next(request)
+        if request.method not in audit_service.MUTATING_METHODS:
+            return response
+        path = request.url.path
+        if path.startswith("/api/v1"):
+            path = path[7:]
+        # 登录由 auth 路由显式记录（成功/失败都要记，且要带邮箱）。
+        if path == "/auth/login":
+            return response
+        principal = getattr(request.state, "principal", None)
+        forwarded = request.headers.get("x-forwarded-for")
+        ip = forwarded.split(",")[0].strip() if forwarded else (
+            request.client.host if request.client else None
+        )
+        try:
+            async with get_session_factory()() as session:
+                await audit_service.record(
+                    session,
+                    team_id=getattr(principal, "active_team_id", None),
+                    user_id=getattr(principal, "user_id", None),
+                    user_email=getattr(principal, "email", None),
+                    action=audit_service.classify(request.method, path),
+                    method=request.method,
+                    path=path[:512],
+                    status_code=response.status_code,
+                    ip=ip,
+                )
+        except Exception:  # 审计失败不影响业务响应
+            logger.warning(
+                "audit_write_failed",
+                extra={"method": request.method, "path": path},
+            )
+        return response
 
     # ---------------- CORS ----------------
     # 生产走同源反向代理（Next rewrite / Traefik），因此这里只服务本地开发。

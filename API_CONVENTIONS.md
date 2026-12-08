@@ -588,6 +588,13 @@ Authorization: Bearer <access_token>
 - 项目 Skill 跨团队一律 404 `PROJECT_NOT_FOUND`；开发运行的 `skill_snapshot` 是解析结果快照。
 - `POST /api/v1/dev-runs` 新增可选 `requirement_id` 与 `incremental`；增量运行读取工作区文本上下文并记录 `base_commit`。
 
+### 9.0.15 已落地的审计日志接口（Day 26，ADR-041）
+
+- `GET /audit-logs`：团队审计（仅 `team:manage`，跨团队 404）。查询参数：`action`、`since_hours`（默认 168，1–8760）、`limit`（默认 100，1–500）、`offset`。
+- 响应：`{items:[{id, team_id, user_id, user_email, action, method, path, status_code, ip, detail, created_at}], total}`。
+- 写入：变更请求（POST/PUT/PATCH/DELETE）由中间件在响应后自动记录；`POST /auth/login` 成功/失败由登录路由显式记录（失败无 `team_id`）。审计写入失败只告警，不影响业务响应。
+- `detail` 不记录请求体、密码、API Key；响应绝不返回明文密钥。
+
 ### 9.1 团队权限矩阵（落地于 `backend/app/core/rbac.py`）
 
 

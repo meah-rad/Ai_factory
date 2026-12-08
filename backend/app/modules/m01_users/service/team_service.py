@@ -298,3 +298,8 @@ async def build_principal(*, user_id: uuid.UUID, team_id: uuid.UUID) -> Principa
         memberships=memberships,
         active_team_id=team_id,
     )
+
+async def first_team_id(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID | None:
+    """登录审计用：该用户所属的第一个团队。"""
+    rows = await team_repo.list_for_user(session, user_id)
+    return rows[0][0].id if rows else None

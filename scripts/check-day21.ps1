@@ -2,7 +2,7 @@
 <#
     Day 21 自检：模型调用成本、Token/按 Agent 聚合、Prometheus 指标、项目成本视图。
 
-    用 A6API 的 gpt-6-sol 真实调用一次 Agent，不依赖 deepseek 的速度。
+    用 Loctek 的 deepseek-flash 真实调用一次 Agent（A6API 不可达时的降级）。
     用法： powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-day21.ps1
     退出码：0 通过；1 失败
 #>
@@ -47,8 +47,8 @@ $teamId = $r.body.id
 $auth['X-Team-Id'] = $teamId
 
 $secret = Get-Content (Join-Path (Get-Location) '.secrets\providers.local.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-$spec = $secret.providers | Where-Object { $_.model -like 'gpt-6*' } | Select-Object -First 1
-if (-not $spec) { Write-Host '缺少 gpt-6 供应商配置' -ForegroundColor Red; exit 1 }
+$spec = $secret.providers | Where-Object { $_.model -like 'deepseek*' } | Select-Object -First 1
+if (-not $spec) { Write-Host '缺少 deepseek 供应商配置' -ForegroundColor Red; exit 1 }
 
 $r = Req 'POST' '/providers' @{
     name = "D21 Provider $suffix"; kind = 'openai_compatible'; base_url = $spec.base_url

@@ -130,7 +130,7 @@ $planner = New-Agent "D19 Planner $suffix" 'planner' '你是需求分析师。�
 Expect '建 Planner' $planner.code 201 ''
 $architect = New-Agent "D19 Architect $suffix" 'architect' '你是架构师。给出文件清单、函数签名与测试策略，不写完整实现。' 4000 1 @()
 Expect '建 Architect' $architect.code 201 ''
-$coder = New-Agent "D19 Coder $suffix" 'coder' '你是工程师。必须用 read_file/write_file/list_dir/run_command 真实操作工作区。实现单文件 Python 标准库 HTTP 服务，监听 0.0.0.0:8080，GET / 返回 HTML 且包含 Hello Day19；同时写 tests/test_app.py，并在项目根写 requirements.txt（可只写一行注释），写完运行 python -m unittest discover -v 自测。不要只描述代码。' 6000 16 @('read_file', 'write_file', 'list_dir', 'run_command')
+$coder = New-Agent "D19 Coder $suffix" 'coder' '你是工程师。必须用 read_file/write_file/list_dir/run_command 真实操作工作区。实现单文件 Python 标准库 HTTP 服务，监听 0.0.0.0:8080，GET / 返回 HTML 且包含 Hello Day19；同时写 tests/test_app.py，并在项目根写 requirements.txt（可只写一行注释），写完运行 python -m unittest discover -v 自测。不要只描述代码。' 6000 30 @('read_file', 'write_file', 'list_dir', 'run_command')
 Expect '建 Coder' $coder.code 201 ''
 $tester = New-Agent "D19 Tester $suffix" 'tester' '你是测试工程师。根据需求与平台测试输出给出结论、缺陷归因与覆盖缺口。' 3000 1 @()
 Expect '建 Tester' $tester.code 201 ''

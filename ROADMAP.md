@@ -383,9 +383,12 @@ M11 `/analytics/team` 增加 `uv_prev_week`/`wow_pct`；前端 `/market` 并行�
 
 ## Phase 5：稳定性、安全与正式验收（Day 26–30）
 
-### Day 26 — 安全加固 ⬜
+### Day 26 — 安全加固 ✅
 API Key 加密、权限校验、容器隔离、文件访问限制、命令白名单、日志审计、网络限制。
 **红线**：Agent 不得获得宿主 Docker Socket 的无约束访问。
+
+**已完成**：审计日志（m01_audit_logs + 变更中间件 + 登录显式记录 + /settings/audit，team:manage）、Windows 盘符与 .. 逃逸拒绝、应用容器 --cap-drop ALL --security-opt no-new-privileges:true、沙箱无 docker.sock/rootfs 只读/cap-drop ALL。
+**实测**：check-day26 通过；166 单测；861 三语键；全量 29 步。
 
 ### Day 27 — 异常恢复 ⬜
 Agent 超时、任务重试、worker 重启恢复、容器异常重启、DB 备份、状态恢复；

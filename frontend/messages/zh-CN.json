@@ -843,7 +843,8 @@
     "name": "姓名",
     "loading": "加载中…",
     "remove": "移出团队",
-    "confirmRemove": "确定将 {email} 移出团队？"
+    "confirmRemove": "确定将 {email} 移出团队？",
+    "auditLink": "查看审计日志"
   },
   "projectMembers": {
     "title": "项目成员",
@@ -926,5 +927,21 @@
     "delist": "下架",
     "relist": "重新上架",
     "cloned": "已复制 {count} 个文件到新项目。"
+  },
+  "audit": {
+    "title": "审计日志",
+    "subtitle": "最近 {total} 条变更记录（仅团队所有者/管理员可见）",
+    "action": "动作",
+    "range": "时间范围",
+    "refresh": "刷新",
+    "loading": "加载中…",
+    "empty": "该范围内没有审计记录",
+    "when": "时间",
+    "who": "操作者",
+    "path": "请求",
+    "status": "状态码",
+    "ip": "IP",
+    "loginRequired": "请先登录",
+    "login": "登录"
   }
 }

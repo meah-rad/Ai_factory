@@ -90,6 +90,9 @@ def normalize_relative(raw: str) -> str:
     value = raw.strip().replace("\\", "/")
     if value in {"", ".", "./"}:
         return ""
+    # Windows 盘符（C:/...）在 POSIX 下不算绝对路径，但对工作区毫无意义，直接拒绝。
+    if len(value) >= 2 and value[1] == ":":
+        raise WorkspacePathEscape("路径不允许包含盘符")
     if "\x00" in value:
         raise WorkspacePathEscape("路径包含非法字符")
     pure = PurePosixPath(value)

@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+### Added — Day 26
+
+- m01_audit_logs 审计日志：变更请求中间件、登录成功/失败显式记录、GET /audit-logs（team:manage、团队隔离）、/settings/audit 前端页。
+- 文件访问拒绝 Windows 盘符（WORKSPACE_PATH_ESCAPE）；应用容器默认 --cap-drop ALL --security-opt no-new-privileges:true。
+- docs/architecture/ADR-041-security-audit-and-containment.md、docs/HANDOFF-Day26.md、scripts/check-day26.ps1。
+
 ### Added
 
 - `docs/architecture/ADR-015-i18n-multilingual.md`、`docs/architecture/ADR-016-app-usage-analytics.md`。

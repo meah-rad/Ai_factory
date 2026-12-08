@@ -12,6 +12,7 @@ from fastapi import APIRouter
 
 from app.api import health
 from app.modules.m01_users.api import auth as m01_auth
+from app.modules.m01_users.api import audit as m01_audit
 from app.modules.m01_users.api import i18n as m01_i18n
 from app.modules.m01_users.api import teams as m01_teams
 from app.modules.m02_projects.api import projects as m02_projects
@@ -39,6 +40,8 @@ api_router.include_router(m01_i18n.router)
 # Day 3：M01 认证与团队
 api_router.include_router(m01_auth.router)
 api_router.include_router(m01_teams.router)
+# Day 26：M01 审计日志（team:manage）
+api_router.include_router(m01_audit.router)
 # Day 4：M02 项目管理中心
 api_router.include_router(m02_projects.router)
 # Day 5：M06 开发工作区（文件树 / 读写 / Git / 沙箱命令）

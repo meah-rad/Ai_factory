@@ -93,7 +93,7 @@ Check ([bool]$missing.Data.error.details.missing) 'details.missing 列出缺失�
 
 Write-Host '== 供应商与四个 Agent =='
 $secret = Get-Content (Join-Path (Get-Location) '.secrets\providers.local.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-$plain = $secret.providers | Where-Object { $_.model -notlike 'glm*' } | Select-Object -First 1
+$plain = $secret.providers | Where-Object { $_.model -like 'deepseek*' } | Select-Object -First 1
 $reasoning = $secret.providers | Where-Object { $_.model -like 'deepseek*' } | Select-Object -First 1
 
 function New-Provider([string]$name, $spec) {

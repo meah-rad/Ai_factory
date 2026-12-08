@@ -466,17 +466,24 @@ async def _stage_build(
             )
         # 构建协议固定从 app.py 启动；模型偶尔把主程序写成 server.py。
         paths = {entry.path for entry in tree.entries}
-        if "app.py" not in paths and "server.py" in paths:
+        root_py = sorted(
+            p for p in paths
+            if "/" not in p and p.endswith(".py") and p not in {"app.py", "conftest.py"}
+        )
+        server = next((p for p in root_py if p == "server.py"), None) or next(
+            (p for p in root_py if p.endswith("_server.py")), None
+        )
+        if "app.py" not in paths and server:
             await workspace_service.write_file(
                 session,
                 principal,
                 run.project_id,
                 path="app.py",
                 content=(
-                    '"""兼容入口：主程序在 server.py 时按构建协议从 app.py 启动。"""\n'
+                    f'"""兼容入口：主程序在 {server} 时按构建协议从 app.py 启动。"""\n'
                     "from pathlib import Path\n"
                     "import runpy\n\n"
-                    'runpy.run_path(str(Path(__file__).with_name("server.py")), run_name="__main__")\n'
+                    f'runpy.run_path(str(Path(__file__).with_name("{server}")), run_name="__main__")\n'
                 ),
                 commit_message="chore: add app.py entrypoint for image build",
             )

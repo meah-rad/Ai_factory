@@ -843,7 +843,8 @@
     "name": "Tên",
     "loading": "Đang tải…",
     "remove": "Xóa khỏi đội",
-    "confirmRemove": "Xóa {email} khỏi đội?"
+    "confirmRemove": "Xóa {email} khỏi đội?",
+    "auditLink": "Xem nhật ký kiểm toán"
   },
   "projectMembers": {
     "title": "Thành viên dự án",
@@ -926,5 +927,21 @@
     "delist": "Gỡ xuống",
     "relist": "Đăng lại",
     "cloned": "Đã sao chép {count} tệp sang dự án mới."
+  },
+  "audit": {
+    "title": "Nhật ký kiểm toán",
+    "subtitle": "{total} thay đổi gần nhất (chỉ chủ sở hữu/quản trị)",
+    "action": "Hành động",
+    "range": "Khoảng thời gian",
+    "refresh": "Làm mới",
+    "loading": "Đang tải…",
+    "empty": "Không có bản ghi trong khoảng này",
+    "when": "Thời gian",
+    "who": "Người thao tác",
+    "path": "Yêu cầu",
+    "status": "Mã trạng thái",
+    "ip": "IP",
+    "loginRequired": "Vui lòng đăng nhập",
+    "login": "Đăng nhập"
   }
 }

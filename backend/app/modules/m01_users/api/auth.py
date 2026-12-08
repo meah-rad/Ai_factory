@@ -9,8 +9,9 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import client_ip, get_principal
-from app.core.db import get_session
+from app.core.db import get_session, get_session_factory
 from app.core.principal import Principal
+from app.modules.m01_users.service import audit_service, auth_service, team_service
 from app.modules.m01_users.schemas.auth import (
     AuthOut,
     LoginIn,
@@ -56,12 +57,35 @@ async def register(payload: RegisterIn, request: Request) -> AuthOut:
 
 @router.post("/login", response_model=AuthOut)
 async def login(payload: LoginIn, request: Request) -> AuthOut:
-    result = await auth_service.login_user(
-        email=payload.email,
-        password=payload.password,
-        client_ip=client_ip(request),
-        user_agent=request.headers.get("user-agent"),
-    )
+    email = payload.email
+    ip = client_ip(request)
+    try:
+        result = await auth_service.login_user(
+            email=payload.email,
+            password=payload.password,
+            client_ip=ip,
+            user_agent=request.headers.get("user-agent"),
+        )
+    except Exception:
+        # Day 26：登录失败（含限流/停用）也留痕，审计写失败不掩盖原错误。
+        try:
+            async with get_session_factory()() as session:
+                await audit_service.record_login(session, email=email, ip=ip, success=False)
+        except Exception:
+            pass
+        raise
+    try:
+        async with get_session_factory()() as session:
+            first_team = await team_service.first_team_id(session, result.user.id)
+            await audit_service.record_login(
+                session,
+                email=email,
+                ip=ip,
+                success=True,
+                team_id=first_team,
+            )
+    except Exception:
+        pass
     return AuthOut(
         user=UserOut.model_validate(result.user),
         tokens=_token_out(result.tokens),

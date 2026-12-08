@@ -116,10 +116,15 @@ $run = (Call POST "/agents/$($agent.id)/run" @{
 Write-Host ("  status={0} tokens={1} latency={2}ms tool_calls={3}" -f $run.status, $run.total_tokens, $run.latency_ms, @($run.tool_calls).Count)
 if ($run.status -ne 'ok') { $script:fail++; Write-Host "  FAIL 运行状态 $($run.status) $($run.error_message)" -ForegroundColor Red }
 if (@($run.tool_calls).Count -lt 2) { $script:fail++; Write-Host '  FAIL 应至少有 2 次工具调用' -ForegroundColor Red }
+$okRun = @($run.tool_calls) | Where-Object { $_.tool -eq 'run_command' -and $_.status -eq 'ok' }
+if (-not $okRun) { $script:fail++; Write-Host '  FAIL 没有成功的 run_command 调用' -ForegroundColor Red }
 foreach ($c in @($run.tool_calls)) {
-    if ($c.status -ne 'ok') { $script:fail++; Write-Host "  FAIL 工具 $($c.tool) 未成功：$($c.error_code)" -ForegroundColor Red }
+    # 模型可能尝试白名单外的命令；被拒是安全边界生效，不算失败。其余错误仍判失败。
+    if ($c.status -ne 'ok' -and $c.error_code -ne 'WORKSPACE_COMMAND_DENIED') {
+        $script:fail++; Write-Host "  FAIL 工具 $($c.tool) 未成功：$($c.error_code)" -ForegroundColor Red
+    }
 }
-if (-not (@($run.tool_calls) | Where-Object { $_.tool -eq 'write_file' })) { $script:fail++; Write-Host '  FAIL 没有 write_file 调用' -ForegroundColor Red }
+if (-not (@($run.tool_calls) | Where-Object { $_.tool -eq 'write_file' -and $_.status -eq 'ok' })) { $script:fail++; Write-Host '  FAIL 没有成功的 write_file 调用' -ForegroundColor Red }
 
 $file = (Call GET "/projects/$projectId/workspace/file?path=tools-day11.txt" $null $sA $a.tokens.access_token $teamIdA 200).Data
 if ($file.content.Trim() -ne 'TOOL-OK') { $script:fail++; Write-Host "  FAIL 文件内容不对：$($file.content)" -ForegroundColor Red }

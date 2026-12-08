@@ -88,6 +88,7 @@
 | ADR-37 | 模型成本快照与 Prometheus 观测 | **价格存 `models` jsonb，调用时把 `cost_usd` 与 Agent 快照写进用量事件；M11 单向读 M04 组装项目成本视图；`/metrics` 手写文本、按模型聚合、`METRICS_ENABLED` 可关** | 历史账单不能因改价重算；M04 不能反向依赖 M03；抓取指标不暴露团队/项目明细；见 `docs/architecture/ADR-037-model-cost-and-observability.md` |
 | ADR-38 | 模板中心 | **内置模板是代码常量，团队模板存完整文件快照；模板是零依赖标准库 Python 应用，自带三语、`aif_sid` 与 beacon；实例化/初始化/复制都只写工作区** | 模板必须与构建协议同步演进，不能留数据库漂移；团队改动不被上游覆盖；见 `docs/architecture/ADR-038-template-catalog.md` |
 | ADR-40 | 开发可视化、运营看板与项目级 Skill | **DevStep 记录真实起止时间；看板由 M11 按区间实时算分并给 A/B/C/D 建议；项目 Skill 只存绑定/锁版本，解析结果快照进 DevRun；增量开发读取工作区文本上下文** | 开发运行必须可解释；M10 不依赖 M11；历史 Skill 升级不改写旧运行；见 `docs/architecture/ADR-040-develop-visibility-and-ops-dashboard.md` |
+| ADR-41 | 审计日志、路径逃逸与容器隔离 | **变更请求由中间件统一留痕，登录显式记录；文件路径拒绝盘符/..；应用容器 cap-drop ALL + no-new-privileges；沙箱无 docker.sock 且 rootfs 只读** | 新增写接口默认被审计；审计失败不阻断业务；见 docs/architecture/ADR-041-security-audit-and-containment.md |
 | ADR-39 | 应用市场 | **M10 只存上架元数据与可见性，访问人数/周环比/评分由 M11 提供，前端按 project_id 合并；私有条目 404 不泄露；复制=新建项目+文件快照** | M10 不得反向依赖 M11；条目可见性不等于项目权限；复制后两边独立演进；见 `docs/architecture/ADR-039-app-market.md` |
 
 > ADR-15 与 ADR-16 是 Day 1 结束时由需求方追加的范围，两条都改变了「V1.0 不做」清单，

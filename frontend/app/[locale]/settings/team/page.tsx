@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 
 import { PageHeader } from "@/components/PageHeader";
 import { ApiError, apiRequest } from "@/lib/api";
+import { Link } from "@/lib/navigation";
 import { canRole, useTeamRole } from "@/lib/permissions";
 import { readTeamId } from "@/lib/session";
 
@@ -135,6 +136,12 @@ export default function TeamSettingsPage() {
         <p className="mt-1 text-sm text-muted-foreground">
           {teamName || t("subtitle")}
         </p>
+        <Link
+          href="/settings/audit"
+          className="mt-3 inline-block rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-white/5"
+        >
+          {t("auditLink")}
+        </Link>
       </section>
 
       {error ? (

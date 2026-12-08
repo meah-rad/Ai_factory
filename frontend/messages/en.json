@@ -843,7 +843,8 @@
     "name": "Name",
     "loading": "Loading…",
     "remove": "Remove",
-    "confirmRemove": "Remove {email} from the team?"
+    "confirmRemove": "Remove {email} from the team?",
+    "auditLink": "View audit log"
   },
   "projectMembers": {
     "title": "Project members",
@@ -926,5 +927,21 @@
     "delist": "Delist",
     "relist": "Relist",
     "cloned": "Copied {count} files into a new project."
+  },
+  "audit": {
+    "title": "Audit log",
+    "subtitle": "Latest {total} mutations (owner/admin only)",
+    "action": "Action",
+    "range": "Range",
+    "refresh": "Refresh",
+    "loading": "Loading…",
+    "empty": "No audit entries in this range",
+    "when": "When",
+    "who": "Actor",
+    "path": "Request",
+    "status": "Status",
+    "ip": "IP",
+    "loginRequired": "Please sign in",
+    "login": "Sign in"
   }
 }

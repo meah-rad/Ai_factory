@@ -39,6 +39,7 @@ M11 是纯消费方：只读 M02/M08/M09 的 service，**任何模块都不得�
 | 表 | 关键列 | 说明 |
 |---|---|---|
 | `m01_users` | `id, email(uniq), password_hash, display_name, locale, is_active, last_login_at` | 账号；`locale` 必须存在于 `m01_locales` 且启用（ADR-015） |
+| `m01_audit_logs` | `id, team_id, user_id, user_email, action, method, path, status_code, ip, detail(jsonb), created_at` | 审计日志：变更请求中间件自动写；登录显式写；按团队隔离；详见 ADR-041 |
 | `m01_teams` | `id, name, slug(uniq), created_by, default_locale, is_active` | 团队 = 租户边界；`default_locale` 覆盖平台默认。计费字段（`plan`）留到 M06 计费需求出现时再加 |
 | `m01_team_members` | `team_id, user_id, role(default 'member'), joined_at` | 成员与角色（PK: team_id+user_id） |
 | `m01_refresh_tokens` | `id, user_id, family_id, token_hash(uniq), expires_at, revoked_at, replaced_by, user_agent` | 刷新令牌：**存 sha256 不存明文**；同族轮换 + 复用检测（ADR-017） |
