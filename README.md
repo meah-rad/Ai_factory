@@ -18,8 +18,8 @@
 | Phase 1 | Day 1–5 | 基础设施（仓库/框架/用户团队/项目/沙箱） | ✅ 已完成 |
 | Phase 2 | Day 6–12 | AI 核心引擎（模型/Agent/编排/Skill/工具/开发链路） | ✅ 已完成（Day 12 ✅） |
 | Phase 3 | Day 13–19 | 软件生产流水线（工作区/测试/构建/发布/运行/版本） | ✅ 已完成（Day 19 ✅） |
-| Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | 🚧 进行中（Day 21 ✅） |
-| Phase 5 | Day 26–30 | 稳定性、安全与正式验收 | ⬜ 未开始 |
+| Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ✅ 已完成（Day 25 ✅） |
+| Phase 5 | Day 26–30 | 稳定性、安全与正式验收 | 🚧 进行中（Day 27 ✅） |
 
 详细日程与验收标准见 [ROADMAP.md](ROADMAP.md)，变更历史见 [CHANGELOG.md](CHANGELOG.md)。
 
@@ -67,7 +67,7 @@ curl -s http://localhost:8000/health | jq
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 ```
 
-### 已经可用的接口（Day 17）
+### 已经可用的接口（Day 27）
 
 ```bash
 # 注册（首次启动没有任何账号，先注册一个 owner）
@@ -431,11 +431,22 @@ curl -s "http://localhost:8000/api/v1/analytics/apps?range=7d" \
 IP 只存盐化哈希，UV 为区间内 distinct。前端页面：`/projects/<id>/runtime`、
 `/projects/<id>/usage`、`/analytics`。详见 [ADR-033](docs/architecture/ADR-033-runtime-and-analytics.md)。
 
-### 使用 Skill（Day 10）
+### 模板中心与应用市场（Day 22/23）
 
-- 版本不可变：改内容必须发新版本，`GET /skills/{id}/versions/{n}` 永远返回当时那份原文。
-- 执行时把 enabled 的 Skill 正文注入 system prompt（预算 16000 字符）；缺失 409 `SKILL_UNAVAILABLE`，
-  停用则跳过并在结果里标 `injected=false`。详见 [ADR-025](docs/architecture/ADR-025-skill-center.md)。
+- `GET /templates` 返回 3 个内置模板；`POST /templates/{key}/instantiate` 直接建项目并写入
+  8 个文件，`initialize` 把模板套到已有空项目，`copy` 复制成团队模板。详见 [ADR-038](docs/architecture/ADR-038-template-catalog.md)。
+- 市场 `POST /market/apps` 上架项目，卡片的人数/评分来自 M11，私有条目只对发布者与 owner/admin 可见；
+  `POST /market/apps/{id}/clone` 复制成新项目。详见 [ADR-039](docs/architecture/ADR-039-app-market.md)。
+
+### 安全、恢复与备份（Day 26/27）
+
+- 变更请求统一写审计（`/settings/audit`，team:manage）；登录成功/失败也留痕。
+- 工作区路径拒绝 `..`、绝对路径、盘符与符号链接逃逸；应用容器强制
+  `--cap-drop ALL --security-opt no-new-privileges:true`。详见 [ADR-041](docs/architecture/ADR-041-security-audit-and-containment.md)。
+- 后端重启会把遗留的 graph/dev/production/deploy 标为 `*_INTERRUPTED`，不自动续跑；
+  开发运行可 `POST /dev-runs/{id}/retry`。已部署容器异常退出由采样器自动重启（300s 冷却）。
+- 数据库备份：`scripts/backup-db.ps1`（custom-format + 校验 + 保留 7 份）；
+  `scripts/backup.ps1` 仍做数据库 + 工作区卷的全量备份。详见 [ADR-042](docs/architecture/ADR-042-recovery-and-backup.md)。
 
 ## 3. 仓库结构
 
@@ -443,15 +454,14 @@ IP 只存盐化哈希，UV 为区间内 distinct。前端页面：`/projects/<id
 ai-software-factory/
 ├── README.md               # 本文件：怎么跑起来
 ├── ARCHITECTURE.md         # 架构冻结：分层、依赖规则、安全边界
-├── MODULES.md              # M01–M11 模块边界契约（拥有表 / 对外接口）
+├── MODULES.md              # M01–M12 模块边界契约（拥有表 / 对外接口）
 ├── API_CONVENTIONS.md      # 接口规范：错误码、分页、鉴权、SSE、i18n
 ├── ROADMAP.md              # 30 天日程与验收标准
 ├── CHANGELOG.md
 │
 ├── docs/                   # 需求 / 架构 / 数据库 / API / 安全 / 部署
 ├── frontend/               # Next.js 管理界面（zh-CN / en / vi 三语）
-├── backend/                # FastAPI 模块化单体（M01–M11）
-├── workers/                # Celery worker（Agent 执行、构建、测试）
+├── backend/                # FastAPI 模块化单体（M01–M12）
 ├── agents/                 # 内置 Agent 的 Prompt 与运行配置（数据，不是代码）
 ├── skills/                 # Skill 规范与示例（SKILL.md）
 ├── templates/              # 三个内置软件模板
@@ -499,7 +509,7 @@ ai-software-factory/
 ```bash
 # 日志
 docker compose logs -f backend
-docker compose logs -f worker
+docker compose logs -f backend
 
 # 进容器调试
 docker compose exec backend bash
@@ -513,10 +523,13 @@ docker compose exec backend alembic check        # 模型与库是否有漂移
 # 后端分层契约（core 不依赖业务模块 / 各模块五层 / api 不直连 repo）
 docker compose exec backend lint-imports
 
-# 单元测试（114 条：SKILL.md 解析 / 错误码契约 / 工具注册表 / 测试输出解析 / Dockerfile 模板 / 部署请求模型与回滚 / access.log 解析与评分 / 运行异常判据 / 生产流水线；与 CI 同款）
+# 单元测试（176 条：SKILL.md 解析 / 错误码契约 / 工具注册表 / 测试输出解析 / Dockerfile 模板 / 部署请求模型与回滚 / access.log 解析与评分 / 运行异常判据 / 生产流水线 / 权限与项目白名单 / 成本与指标 / 模板与市场 / 恢复与补算；与 CI 同款）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test.ps1
 
-# 备份：数据库 + 工作区卷 +（可选）证书，默认保留 14 份
+# 数据库备份（Day 27）：custom-format dump + 归档校验，默认保留 7 份
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\backup-db.ps1
+
+# 全量备份：数据库 + 工作区卷 +（可选）证书，默认保留 14 份
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\backup.ps1
 
 # 清理开发库：默认只删 @example.com 测试账号，-Full 才清空全部用户/团队
@@ -589,9 +602,11 @@ cookie 记住，下次直接进同一语言。
 
 ## 8. 重要安全提示
 
-- **`deploy-service` 是唯一持有 `docker.sock` 的组件**；`backend`/`worker` 永不挂载它。
+- **`builder` 是唯一持有 `docker.sock` 的组件**；`backend`/M12 编排器永不挂载它。
 - Agent 生成的代码只在隔离沙箱容器中执行，宿主目录只读写 `WORKSPACE_ROOT` 子路径。
-- API Key 加密入库，出参永远脱敏。
+- API Key 加密入库，出参只回 `api_key_last4` / `has_key`，明文不回传。
+- 应用容器由 builder 统一注入资源上限与 `--cap-drop ALL --security-opt no-new-privileges:true`，
+  backend 不能绕过。
 - 访问统计不存明文 IP / 完整 UA / 请求体，只存团队内加盐的 `ip_hash`（ADR-016）。
 - 内网部署默认自签证书（内网域名 + 自建 CA），80 只做跳转，不启用 HSTS；证书随数据库一起备份（ADR-026）。
 - 身份体系当前为邮箱自注册，飞书登录按「身份映射表 + 身份提供方」增量接入，不改现有 JWT（ADR-026）。
@@ -603,7 +618,7 @@ cookie 记住，下次直接进同一语言。
 
 - [x] 可运行平台（Docker Compose）
 - [x] 架构 / 模块 / 接口文档
-- [x] 数据库迁移文件（`0001`–`0009`，`alembic check` 无漂移）
+- [x] 数据库迁移文件（`0001`–`0024`，`alembic check` 无漂移）
 - [ ] API 文档（OpenAPI 导出）
 - [ ] Skill 示例、Agent 示例
 - [ ] 三个软件模板
