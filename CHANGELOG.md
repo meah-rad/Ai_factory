@@ -14,6 +14,14 @@
 - 修复 `/projects/{id}/builds`、`/deploy`、`/production` 三个页面共 15 处请求漏传 `auth: true` 导致的 401。
 - 语言资源新增 `nav`、`projectNav` 命名空间与审计日志时间范围文案，三语共 905 个 key。
 
+### Fixed — 一键生产卡在「开发」阶段（DEV_AGENT_MISSING）
+
+- 内置 Agent 模板的 `tools` 全部是空数组，用户「从模板创建」后不做修改，Coder 拿到空工具集，一键生产在开发阶段被 `dev_service.CODER_REQUIRED_TOOLS` 拒绝。
+- `backend/app/modules/m03_agents/service/templates.py`：Coder 模板预置 `read_file / write_file / list_dir / run_command`，Tester 预置 `read_file / list_dir`；`list_templates()` 改为深拷贝（原先 `dict(item)` 浅拷贝，调用方 append 会污染模板常量）。
+- `frontend/app/[locale]/settings/agents/page.tsx`：切换模板时把 `tools` 一并填进表单（之前只回填 prompt 与 JSON Schema）。
+- `backend/app/modules/m03_agents/service/dev_service.py`：`DEV_AGENT_MISSING` 的文案直接列出缺失的工具与修复入口，用户不用翻日志就知道该勾哪几个。
+- `tests/test_agent_templates.py`：模板契约测试，防止 Coder 模板再退回空工具集。
+
 ### Added — Day 29–30（V1.0.0 发布）
 
 - `docs/DEPLOYMENT.md`：干净主机安装、启动、备份/恢复、日志轮转、升级、安全默认值与排障。

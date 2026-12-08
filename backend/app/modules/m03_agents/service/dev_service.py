@@ -125,7 +125,8 @@ async def _resolve_agents(
     ]
     if missing_tools:
         raise DevAgentMissing(
-            "Coder 缺少写文件所需的工具，开发流水线无法改动工作区",
+            f"Coder 缺少写文件所需的工具（{', '.join(missing_tools)}），"
+            "开发流水线无法改动工作区；在「研发资源 → Agent 配置」里勾选后重试",
             details={"role": "coder", "missing_tools": missing_tools},
         )
 

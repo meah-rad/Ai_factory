@@ -3,6 +3,13 @@
 为什么不把模板写成数据库里的种子数据：
 模板里必然要引用"用哪个模型的哪个版本"，而这两者在每个团队都不同（供应商是团队资源）。
 所以模板是**只读常量**，由前端"从模板创建"时回填到表单，用户确认后才落库。
+
+`tools` 必须是"创建后就能跑通"的默认值，而不只是提示：
+- Coder 没有 `read_file / write_file / list_dir` 时，开发流水线在扣费前就会拒绝
+  （`dev_service.CODER_REQUIRED_TOOLS`），「一键生产」必然停在开发阶段；
+- 早期模板把四个角色的 tools 全留成空数组，用户从模板创建后一字不改，
+  于是 Coder 拿到空工具集，一键生产报 `DEV_AGENT_MISSING`。默认值在这里补齐。
+- 只读角色（Planner / Architect）不需要工作区工具：它们只产出文本方案。
 """
 
 from __future__ import annotations
@@ -50,7 +57,7 @@ AGENT_TEMPLATES: tuple[dict[str, Any], ...] = (
         "name": "Coder",
         "role": "coder",
         "description": "按方案写代码，遵守项目既有的文件结构与风格。",
-        "tools": [],
+        "tools": ["read_file", "write_file", "list_dir", "run_command"],
         "system_prompt": (
             "你是高级全栈工程师。输入是技术方案与任务清单，输出是可运行、可测试的代码。\n"
             "工作方式：\n"
@@ -68,7 +75,7 @@ AGENT_TEMPLATES: tuple[dict[str, Any], ...] = (
         "name": "Tester",
         "role": "tester",
         "description": "审查代码并给出可复现的缺陷报告与修复建议。",
-        "tools": [],
+        "tools": ["read_file", "list_dir"],
         "system_prompt": (
             "你是测试工程师。输入是代码变更与测试结果，输出缺陷报告。\n"
             "工作方式：\n"
@@ -85,4 +92,11 @@ AGENT_TEMPLATES: tuple[dict[str, Any], ...] = (
 
 
 def list_templates() -> list[dict[str, Any]]:
-    return [dict(item) for item in AGENT_TEMPLATES]
+    """返回深拷贝：`dict(item)` 是浅拷贝，调用方 append 一个工具就会污染模板常量。"""
+
+    items: list[dict[str, Any]] = []
+    for item in AGENT_TEMPLATES:
+        copied = dict(item)
+        copied["tools"] = list(item["tools"])
+        items.append(copied)
+    return items

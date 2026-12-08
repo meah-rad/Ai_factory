@@ -112,12 +112,15 @@ export default function AgentsPage() {
     void load();
   }, [load]);
 
-  // 模板变化时把 prompt 填进表单：模板只是起点，用户可随意改
+  // 模板变化时把 prompt 与建议工具填进表单：模板只是起点，用户可随意改。
+  // tools 必须一起带过来：Coder 没有 read_file/write_file/list_dir 时，
+  // 一键生产会在开发阶段被后端拒绝（DEV_AGENT_MISSING）。
   useEffect(() => {
     const found = templates.find((item) => item.key === templateKey);
     if (!found) return;
     setPrompt(found.system_prompt);
     setName(found.name);
+    setToolNames(found.tools ?? []);
     setOutputSchema(
       JSON.stringify(
         {
