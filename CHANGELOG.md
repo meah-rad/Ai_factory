@@ -5,6 +5,16 @@
 
 ## [Unreleased]
 
+### Added — Day 28
+
+- `scripts/bench_day28.py`：纯标准库小并发压测，api（默认 120 请求/6 并发）与 hosts（经 Traefik，24 请求/4 并发）两种模式。
+- `scripts/rotate-traefik-log.ps1`：copy-truncate 轮转 Traefik access.log，保留 3 份并校验活动文件为 0 字节。
+- `/metrics` 增 `aif_traefik_access_log_bytes/_present/_alert` 与 `aif_traefik_parsed_lines/_malformed_lines/_unmatched_lines`；`TRAEFIK_LOG_ALERT_BYTES` 默认 50MB。
+- `POST /analytics/retention {days}`（owner/admin）：删除 `m11_visit_events` 中早于保留期的数据，返回 removed/cutoff。
+- 迁移 0025：`ix_m02_projects_team_created`，支撑团队项目列表按创建时间分页。
+- `scripts/check-day28.ps1` 与 `tests/test_day28_perf.py`；复用已有应用镜像（唯一 tag + 构建记录），不新增镜像层。
+- `docs/architecture/ADR-043-performance-and-log-retention.md`、`docs/HANDOFF-Day28.md`。
+
 ### Added — Day 27
 
 - 启动恢复：graph/dev/production/deploy 的孤儿 running 记录统一标失败（`GRAPH_INTERRUPTED`、`DEV_RUN_INTERRUPTED`、`PRODUCTION_INTERRUPTED`、`DEPLOY_INTERRUPTED`），不自动续跑。

@@ -399,9 +399,16 @@ Agent 超时、任务重试、worker 重启恢复、容器异常重启、DB 备�
   `POST /analytics/backfill` 200；备份 2.82 MB 且 `pg_restore -l` 可读；容器被 `docker stop` 后自动恢复 running。
   `test.ps1` 176 passed；全量 `check.ps1` 30 步通过。
 
-### Day 28 — 性能与稳定性 ⬜
+### Day 28 — 性能与稳定性 ✅
 多用户并发、多项目并行、API 压测、容器资源限制、日志容量、索引优化；
 **M11 分区与清理**：`m11_visit_events` 按天分区、30 天前归档删除，Traefik 日志轮转 + 解析失败告警。
+
+实测（2026-12-08）：`scripts/bench_day28.py` 在 backend 容器内跑 API 120 请求 / 6 并发，
+0 错误、68.86 rps、p95 116.9 ms；经 Traefik 访问两个复用镜像的应用容器 24 请求 / 4 并发，
+0 错误、64.95 rps、p95 71.5 ms。`rotate-traefik-log.ps1` 实测 `24510 -> 0 bytes`；
+`POST /analytics/retention {days:30}` 删除 90 天前事件后 count=0；`ix_m02_projects_team_created` 已建。
+`test.ps1` 182 passed；`check-day28.ps1` 通过；全量 `check.ps1` 增加第 28 步。
+分区未在本轮引入：先用索引 + 显式保留清理，理由见 ADR-043。
 
 ### Day 29 — 完整部署与业务验收 ⬜
 干净 Docker 主机上按部署文档独立安装、初始化、建团队、配模型、建项目、生成并发布软件。

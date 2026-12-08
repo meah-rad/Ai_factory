@@ -110,6 +110,8 @@ class Settings(BaseSettings):
     # Day 21：Prometheus 抓取入口。默认开启，内网 Compose 由 Prometheus 拉取；
     # 关闭时返回 404，避免公网部署误暴露容器与模型消耗信息。
     metrics_enabled: bool = True
+    # access.log 超过该字节数时 /metrics 的 aif_traefik_access_log_alert 置 1，配合轮转脚本使用。
+    traefik_log_alert_bytes: int = Field(default=50_000_000, ge=1_000_000, le=1_000_000_000)
 
     # 文件接口上限：防止模型「读整个 node_modules」或「写入 100MB 文件」拖垮节点
     workspace_max_read_bytes: int = Field(default=1_000_000, ge=1_024)

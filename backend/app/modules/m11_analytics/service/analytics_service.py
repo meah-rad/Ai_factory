@@ -34,6 +34,7 @@ from app.modules.m11_analytics.schemas.analytics import (
     ModelCostOut,
     OverviewOut,
     ProjectCostViewOut,
+    RetentionOut,
     ScorecardOut,
     ScoreFactorOut,
     SuggestionOut,
@@ -51,6 +52,17 @@ logger = logging.getLogger(__name__)
 
 INGEST_SOURCE = "traefik"
 MAX_LINES_PER_TICK = 20_000
+# 进程内累计量，供 /metrics 暴露解析质量；重启归零，仅作趋势参考。
+INGEST_STATS: dict[str, int | str | None] = {
+    "parsed": 0,
+    "malformed": 0,
+    "unmatched": 0,
+    "last_ingest_at": None,
+}
+
+
+def ingest_stats() -> dict[str, int | str | None]:
+    return dict(INGEST_STATS)
 RANGE_DAYS = {"24h": 1, "7d": 7, "30d": 30}
 
 
@@ -70,16 +82,17 @@ def range_start(range: str) -> datetime:
 
 
 def _parse_lines(lines: list[bytes], *, salt: str) -> tuple[list, int]:
+    """返回 (解析成功的事件, 无法解析的行数)。路由未匹配的行在调用方另计。"""
     parsed = []
-    skipped = 0
+    malformed = 0
     for raw in lines:
         text = raw.decode("utf-8", errors="replace")
         item = parse_access_line(text, salt=salt)
         if item is None:
-            skipped += 1
+            malformed += 1
         else:
             parsed.append(item)
-    return parsed, skipped
+    return parsed, malformed
 
 
 async def ingest_traefik(session: AsyncSession, *, salt: str) -> IngestResult:
@@ -105,7 +118,16 @@ async def ingest_traefik(session: AsyncSession, *, salt: str) -> IngestResult:
             lines.append(line)
         new_offset = handle.tell()
 
-    parsed, skipped = _parse_lines(lines, salt=salt)
+    parsed, malformed = _parse_lines(lines, salt=salt)
+    INGEST_STATS["parsed"] = int(INGEST_STATS["parsed"] or 0) + len(parsed)
+    INGEST_STATS["malformed"] = int(INGEST_STATS["malformed"] or 0) + malformed
+    INGEST_STATS["last_ingest_at"] = datetime.now(UTC).isoformat()
+    if malformed:
+        logger.warning(
+            "traefik_access_parse_errors",
+            extra={"malformed": malformed, "parsed": len(parsed)},
+        )
+    skipped = malformed
     if not parsed:
         await analytics_repo.upsert_cursor(
             session, source=INGEST_SOURCE, inode=stat.st_ino, offset=new_offset
@@ -139,6 +161,9 @@ async def ingest_traefik(session: AsyncSession, *, salt: str) -> IngestResult:
             )
         )
 
+    unmatched = len(parsed) - len(events)
+    if unmatched > 0:
+        INGEST_STATS["unmatched"] = int(INGEST_STATS["unmatched"] or 0) + unmatched
     await analytics_repo.add_events(session, events)
     await analytics_repo.upsert_cursor(
         session, source=INGEST_SOURCE, inode=stat.st_ino, offset=new_offset
@@ -223,6 +248,21 @@ async def backfill_missed(days: int) -> int:
     if total:
         logger.info("analytics_startup_backfill", extra={"days": days, "rows": total})
     return total
+
+
+async def purge_retention(
+    principal: Principal, session: AsyncSession, *, days: int | None = None
+) -> RetentionOut:
+    """手动触发访问事件保留清理；配合每日 ingest_loop 的自动清理。"""
+    if principal.active_team_id is None:
+        raise TeamRequired()
+    require_permission(principal, "team:manage", team_id=principal.active_team_id)
+    effective = days or get_settings().analytics_event_retention_days
+    cutoff = datetime.now(UTC) - timedelta(days=effective)
+    removed = await analytics_repo.purge_before(session, cutoff=cutoff)
+    await session.commit()
+    logger.info("analytics_retention", extra={"days": effective, "removed": removed})
+    return RetentionOut(days=effective, removed=removed, cutoff=cutoff)
 
 
 async def _load_project(session: AsyncSession, principal: Principal, project_id: uuid.UUID):

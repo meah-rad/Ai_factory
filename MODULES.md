@@ -579,6 +579,8 @@ async def container_metrics(session) -> list[str]   # Prometheus 文本，Day 21
 5. **Day 27 自动重启**：采样器发现 `deployed` 容器状态不是
    `running/restarting/created/paused` 时调用 builder `/containers/restart`；
    同一部署 300 秒内最多一次；`stopped` 是用户意图，不自动拉起。
+6. **可观测性**（Day 28）：`/metrics` 暴露容器实时资源与 Traefik 日志容量/解析质量；
+   日志轮转由 `scripts/rotate-traefik-log.ps1` 以 copy-truncate 完成，M09 只读指标、不改日志文件。
 
 ---
 
@@ -687,6 +689,9 @@ async def ingest_loop() -> None                                          # lifes
    成本口径是调用时的价格快照，不是实时报价。M11 → M04 单向调用，M04 不感知 M11。
 7. **补算**（Day 27）：`rollup_daily`/`score_apps` 按天 upsert；`POST /analytics/backfill`
    （team:manage）可重跑 1–90 天，启动时自动补最近 `ANALYTICS_STARTUP_BACKFILL_DAYS` 天。
+8. **保留清理**（Day 28）：`POST /analytics/retention {days}`（owner/admin）删除
+   `m11_visit_events` 中 `ts < now - days` 的数据，默认 30 天；只清原始事件，不动 rollup；
+   分区未启用，靠 `(team_id,ts)`/`(project_id,ts)`/`(ts)` 索引 + 显式清理控制体积。
 
 **验收（Day 17 实测）**：`check-day17.ps1` 真实部署一个 Python 服务，经 Traefik
 访问 5 次（含 1 个 500），增量采集后 `pv=6, uv=1, errors_5xx=1, p95=2ms`；

@@ -540,6 +540,8 @@ Authorization: Bearer <access_token>
 | GET | `/api/v1/analytics/apps?range=` | 团队内应用对比（按 PV 降序） |
 | POST | `/api/v1/analytics/ingest` | 手动增量采集 access.log（需要 `team:manage`） |
 | POST | `/api/v1/analytics/backfill` | **200**；`{days(1..90)}`，按天重跑 rollup 与评分（需要 `team:manage`），返回 `{days,rows,from_day,to_day}`（Day 27） |
+| POST | `/api/v1/analytics/retention` | **200**；`{days(1..365)}` 默认 30，删除早于保留期的访问事件（需要 `team:manage`），返回 `{days,removed,cutoff}`（Day 28） |
+| GET | `/metrics` | Prometheus 文本（`METRICS_ENABLED` 可关）；容器实时 CPU/内存、模型 24h 用量/成本、Traefik 日志字节/解析质量（Day 28） |
 
 - 运行数据需要 `project:read`，重启需要 `project:write`；使用分析需要 `analytics:read`
   （owner/admin/member/viewer），手动采集需要 `team:manage`（owner/admin）；跨团队一律 404。

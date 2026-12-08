@@ -57,6 +57,7 @@ class Project(Base, TimestampMixin):
             postgresql_where=text("deleted_at IS NULL"),
         ),
         Index("ix_m02_projects_team_status", "team_id", "status"),
+        Index("ix_m02_projects_team_created", "team_id", "created_at"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(

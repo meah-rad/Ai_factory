@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.m04_models.service import provider_service
@@ -76,3 +78,26 @@ async def model_metrics() -> list[str]:
             _sample("aif_model_cost_usd_total_24h", labels, row["cost_usd"])
         )
     return lines
+
+
+def traefik_log_metrics(log_dir: Path, *, alert_bytes: int) -> list[str]:
+    """Traefik access.log 体积与告警位（只读挂载，轮转由宿主脚本负责）。"""
+    path = Path(log_dir) / "access.log"
+    try:
+        exists = path.exists()
+        size = path.stat().st_size if exists else 0
+        present = 1 if exists else 0
+    except OSError:
+        size = 0
+        present = 0
+    return [
+        "# HELP aif_traefik_access_log_bytes Traefik access.log 当前字节数",
+        "# TYPE aif_traefik_access_log_bytes gauge",
+        f"aif_traefik_access_log_bytes {size}",
+        "# HELP aif_traefik_access_log_present access.log 是否存在",
+        "# TYPE aif_traefik_access_log_present gauge",
+        f"aif_traefik_access_log_present {present}",
+        "# HELP aif_traefik_access_log_alert 日志是否超过告警阈值",
+        "# TYPE aif_traefik_access_log_alert gauge",
+        f"aif_traefik_access_log_alert {1 if size >= alert_bytes else 0}",
+    ]

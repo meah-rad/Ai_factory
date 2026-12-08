@@ -57,6 +57,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 28. **开发可视化与运营看板**（`check-day24.ps1`，overview/CSV、项目 Skill 绑定/固定/解绑、增量开发、跨团队 404）
 29. **安全加固**（`check-day26.ps1`，审计日志 / 路径逃逸 / 容器隔离）
 30. **异常恢复与备份**（`check-day27.ps1`，中断恢复 / 自动重启 / 汇总补算 / DB 备份）
+31. **性能、日志与留存**（`check-day28.ps1`，小并发压测 / 日志轮转与指标 / 索引 / 30 天保留清理）
 
 ## check-day23.ps1
 

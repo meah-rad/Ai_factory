@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 <#
-    一键自检：验证 Day 1–27 验收标准
+    一键自检：验证 Day 1–28 验收标准
       1) docker compose 配置语法
       2) 七个服务容器全部 running（且 healthy）
       3) 文档一致性（ADR 文件存在、MODULES 含 M11/M12、无陈旧 M01–M10 引用）
@@ -29,6 +29,7 @@
      25) 成本与可观测性（价格快照 / 成本估算 / Agent 归因 / 项目成本视图 / Prometheus）
      26) 模板中心（三内置模板 / 实例化 / 构建部署 / aif_sid beacon / 复制 / 套用）
      27) 应用市场（上架 / 搜索 / 详情计数 / 复制安装 / 下架与重新上架 / 私有可见性）
+     28) 性能、日志与留存（小并发压测 / 日志轮转与指标 / 索引 / 30 天保留清理）
 
     用法： powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
            （本机只有 Windows PowerShell 5.1，没有 pwsh 7）
@@ -91,7 +92,8 @@ try {
             'docs/architecture/ADR-039-app-market.md',
             'docs/architecture/ADR-040-develop-visibility-and-ops-dashboard.md',
             'docs/architecture/ADR-041-security-audit-and-containment.md',
-            'docs/architecture/ADR-042-recovery-and-backup.md'
+            'docs/architecture/ADR-042-recovery-and-backup.md',
+            'docs/architecture/ADR-043-performance-and-log-retention.md'
         )) {
             if (-not (Test-Path $f)) { throw "缺少文档 $f" }
         }
@@ -110,6 +112,8 @@ try {
         if ($arch -notmatch 'ADR-39') { throw 'ARCHITECTURE.md 未登记 ADR-39' }
         if ($arch -notmatch 'ADR-41') { throw 'ARCHITECTURE.md 未登记 ADR-41' }
         if ($arch -notmatch 'ADR-42') { throw 'ARCHITECTURE.md 未登记 ADR-42' }
+        if ($arch -notmatch 'ADR-43') { throw 'ARCHITECTURE.md 未登记 ADR-43' }
+        if ($modules -notmatch 'analytics/retention') { throw 'MODULES.md 未包含访问数据保留契约' }
         if ($modules -notmatch 'cost_usd') { throw 'MODULES.md 未包含用量成本契约' }
         # CHANGELOG 的历史条目允许保留旧口径，其余文档不得再有 M01–M10
         $stale = Select-String -Path 'ARCHITECTURE.md', 'MODULES.md', 'README.md', 'ROADMAP.md', 'API_CONVENTIONS.md' `
@@ -290,6 +294,11 @@ try {
     Test-Step '异常恢复与备份' {
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day27.ps1')
         if ($LASTEXITCODE -ne 0) { throw "check-day27.ps1 退出码 $LASTEXITCODE" }
+    }
+
+    Test-Step '性能、日志与留存' {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-day28.ps1')
+        if ($LASTEXITCODE -ne 0) { throw "check-day28.ps1 退出码 $LASTEXITCODE" }
     }
 }finally {
     Pop-Location

@@ -18,6 +18,8 @@ from app.modules.m11_analytics.schemas.analytics import (
     IngestResultOut,
     OverviewOut,
     ProjectCostViewOut,
+    RetentionIn,
+    RetentionOut,
     ScorecardOut,
     TeamUsageOut,
     UsageSummaryOut,
@@ -103,6 +105,17 @@ async def backfill(
     session: AsyncSession = Depends(get_session),
 ) -> BackfillOut:
     return await analytics_service.backfill(principal, session, days=payload.days)
+
+
+@router.post("/analytics/retention", response_model=RetentionOut)
+async def retention(
+    payload: RetentionIn,
+    principal: Principal = Depends(get_principal),
+    session: AsyncSession = Depends(get_session),
+) -> RetentionOut:
+    return await analytics_service.purge_retention(
+        principal, session, days=payload.days
+    )
 
 
 @router.get("/analytics/overview", response_model=OverviewOut)

@@ -158,3 +158,13 @@ class BackfillOut(BaseModel):
     rows: int
     from_day: date
     to_day: date
+
+
+class RetentionIn(BaseModel):
+    days: int | None = Field(default=None, ge=1, le=365)
+
+
+class RetentionOut(BaseModel):
+    days: int
+    removed: int
+    cutoff: datetime
