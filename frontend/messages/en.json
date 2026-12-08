@@ -19,7 +19,7 @@
     "market": "Market"
   },
   "home": {
-    "badge": "Day 3 done · accounts and teams are live",
+    "badge": "v1.0.0 · 30-day plan complete",
     "heroLine1": "Turn requirements into",
     "heroLine2": "deployable software",
     "heroSubtitle": "Developers no longer write the code by hand: describe what you need, and the platform drafts the PRD, breaks it into tasks, dispatches multiple agents, runs tests, fixes failures, builds an image and ships it as a standalone app. Your team only states needs, sets rules and reviews results.",
@@ -44,32 +44,51 @@
       "unreachableDetail": "Cannot reach the backend. Check that the backend container is healthy with docker compose ps."
     },
     "capabilities": {
-      "title": "Delivered so far",
-      "badge": "done",
-      "items": [
-        "Architecture and API contracts frozen: 11 modules (M01–M11), 46 error codes, cursor pagination and SSE rules",
-        "Locale registry plus field mapping: adding a language is one row of data and one dictionary file, no code change",
-        "Accounts and teams: JWT access plus rotating refresh tokens with reuse detection, four roles, cross-team access always 404",
-        "Four-service Docker stack: PostgreSQL 16 / Redis 7 / FastAPI / Next.js, every service health-checked",
-        "One error envelope with request_id on every response; the frontend resolves messages by error code, the backend never returns localized copy",
-        "Database migrations apply automatically on container start, versioned by Alembic and forward-only",
-        "App usage analytics (M11) designed: traffic, resource consumption and an explainable potential score"
+      "title": "One path from requirement to release",
+      "eyebrow": "Capabilities",
+      "subtitle": "No hand-written code: the platform turns a requirement into a plan, dispatches agents, runs tests and builds, then deploys the app as its own service.",
+      "cards": [
+        {
+          "title": "Requirements as input",
+          "body": "A requirement written in plain language becomes a PRD, a task breakdown and an executable plan, with every change versioned."
+        },
+        {
+          "title": "Multi-agent delivery",
+          "body": "Planning, development and test-fix agents each do their part; failures retry automatically and every command stays in the workspace trail."
+        },
+        {
+          "title": "One-click production",
+          "body": "Requirement → plan → code → tests → image → deploy runs as one pipeline you can replay, with cost accounted along the way."
+        },
+        {
+          "title": "Traceable workspace",
+          "body": "Each project keeps a Git workspace, file snapshots and run records in the UI, diffable by commit and by run."
+        },
+        {
+          "title": "Isolated deployments",
+          "body": "Every app gets its own container and subdomain; start, stop, rollback, logs and resource usage are all on the page."
+        },
+        {
+          "title": "Teams and metering",
+          "body": "Four-level roles, cross-team isolation, audit logs, plus usage and call cost aggregated per team."
+        }
       ]
     },
     "next": {
-      "title": "Day 4 plan: project center",
-      "badge": "not started",
+      "title": "Three steps to start",
+      "badge": "Get started",
       "items": [
-        "Create, list and inspect projects with their stack configuration",
-        "Requirement notes, Git remote and default branch per project",
-        "Project state machine: draft / developing / released, wired to M08 releases",
-        "Project permissions inherit the team role; cross-team access still returns 404"
+        "Register an account and create a team",
+        "Create a project and write the first requirement",
+        "Open the project, press Produce and wait for the app to go live"
       ]
     },
     "footer": {
-      "phase": "30-day plan · Phase 1 (3/5)",
-      "docs": "ARCHITECTURE / MODULES / API_CONVENTIONS"
-    }
+      "phase": "v1.0.0 · release accepted"
+    },
+    "heroPrimary": "Open projects",
+    "heroSecondary": "Sign in",
+    "pipelineTitle": "Pipeline"
   },
   "login": {
     "title": "Sign in",
@@ -945,6 +964,52 @@
     "status": "Status",
     "ip": "IP",
     "loginRequired": "Please sign in",
-    "login": "Sign in"
+    "login": "Sign in",
+    "last24h": "Last 24h",
+    "last7d": "Last 7 days",
+    "last30d": "Last 30 days",
+    "last365d": "Last year"
+  },
+  "nav": {
+    "groups": {
+      "projects": "Projects",
+      "ai": "AI resources",
+      "insight": "Insights & orchestration",
+      "team": "Team & security"
+    },
+    "items": {
+      "projects": "Projects",
+      "providers": "Model providers",
+      "agents": "Agents",
+      "skills": "Skills",
+      "templates": "Templates",
+      "market": "Marketplace",
+      "graphs": "Orchestration",
+      "analytics": "Usage analytics",
+      "team": "Members",
+      "audit": "Audit log"
+    },
+    "breadcrumb": {
+      "home": "Home",
+      "detail": "Project",
+      "new": "New project"
+    },
+    "menu": {
+      "open": "Open navigation",
+      "close": "Close navigation"
+    },
+    "skipToContent": "Skip to content"
+  },
+  "projectNav": {
+    "overview": "Overview",
+    "production": "One-click",
+    "develop": "Development",
+    "tests": "Tests",
+    "builds": "Builds",
+    "deploy": "Deploy",
+    "runtime": "Runtime",
+    "workspace": "Workspace",
+    "usage": "Usage",
+    "members": "Members"
   }
 }

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 
-import { PageHeader } from "@/components/PageHeader";
 import { ProjectStatusBadge } from "@/components/ProjectStatusBadge";
 import { ApiError, apiRequest } from "@/lib/api";
 import { Link, useRouter } from "@/lib/navigation";
@@ -192,21 +191,19 @@ export default function ProjectDetailPage() {
     }
   }
 
-  const cardClass = "rounded-xl border border-border bg-muted/10 p-5";
-  const fieldClass =
-    "w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary/60";
-  const labelClass = "mb-1 block text-xs text-muted-foreground";
+  const cardClass = "card";
+  const fieldClass = "input";
+  const labelClass = "label";
   const tabClass = (active: boolean) =>
-    `rounded-full border px-3 py-1 text-xs transition-colors ${
+    `rounded-md px-3 py-1.5 text-sm transition-colors ${
       active
-        ? "border-primary/50 bg-primary/15 text-primary"
-        : "border-border text-muted-foreground hover:border-primary/30 hover:text-foreground"
+        ? "bg-card font-medium text-foreground shadow-sm"
+        : "text-muted-foreground hover:text-foreground"
     }`;
 
   if (!project) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-5xl flex-col px-6 py-10">
-        <PageHeader />
+      <main className="mx-auto flex w-full max-w-5xl flex-col px-6 py-8 lg:px-8">
         <p className="mt-16 text-sm text-muted-foreground">
           {error || t("loadFailed")}
         </p>
@@ -220,103 +217,32 @@ export default function ProjectDetailPage() {
   const archived = project.status === "archived";
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-5xl flex-col px-6 py-10">
-      <PageHeader />
-
-      <div className="mt-8 flex items-center gap-2 text-xs text-muted-foreground">
-        <Link href="/projects" className="hover:text-foreground">
-          {t("back")}
-        </Link>
-      </div>
-
-      <section className="mt-2 flex flex-wrap items-start justify-between gap-3">
+    <main className="mx-auto flex w-full max-w-5xl flex-col px-6 py-8 lg:px-8">
+      <section className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-3">
-            <h2 className="text-2xl font-semibold tracking-tight">{project.name}</h2>
+            <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
             <ProjectStatusBadge status={project.status} />
           </div>
-          <p className="mt-1 font-mono text-[11px] text-border">{project.slug}</p>
+          <p className="mt-1 font-mono text-sm text-muted-foreground">{project.slug}</p>
         </div>
-        <span className="text-[11px] text-muted-foreground">
+        <span className="mt-1 text-sm text-muted-foreground">
           {t("updated")} {formatDateTime(project.updated_at, locale)}
         </span>
       </section>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Link
-          href={`/projects/${projectId}/workspace`}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-white/5"
-        >
-          {t("openWorkspace")} →
-        </Link>
-        {canWrite ? (
-        <Link
-          href={`/projects/${projectId}/develop`}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 text-xs text-emerald-300 hover:bg-emerald-400/15"
-        >
-          {t("openDevelop")} →
-        </Link>
-        ) : null}
-        <Link
-          href={`/projects/${projectId}/tests`}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/40 bg-sky-400/10 px-3 py-1.5 text-xs text-sky-300 hover:bg-sky-400/15"
-        >
-          {t("openTests")} →
-        </Link>
-        <Link
-          href={`/projects/${projectId}/builds`}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-xs text-amber-300 hover:bg-amber-400/15"
-        >
-          {t("openBuilds")} →
-        </Link>
-        {canWrite ? (
-        <Link
-          href={`/projects/${projectId}/production`}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-orange-400/40 bg-orange-400/10 px-3 py-1.5 text-xs text-orange-300 hover:bg-orange-400/15"
-        >
-          {t("openProduction")} →
-        </Link>
-        ) : null}
-        {canDeploy ? (
-        <Link
-          href={`/projects/${projectId}/deploy`}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-fuchsia-400/40 bg-fuchsia-400/10 px-3 py-1.5 text-xs text-fuchsia-300 hover:bg-fuchsia-400/15"
-        >
-          {t("openDeploy")} →
-        </Link>
-        ) : null}
-        <Link
-          href={`/projects/${projectId}/members`}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-white/5"
-        >
-          {t("openMembers")} →
-        </Link>
-        <Link
-          href={`/projects/${projectId}/runtime`}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-400/10 px-3 py-1.5 text-xs text-cyan-300 hover:bg-cyan-400/15"
-        >
-          {t("openRuntime")} →
-        </Link>
-        <Link
-          href={`/projects/${projectId}/usage`}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-violet-400/40 bg-violet-400/10 px-3 py-1.5 text-xs text-violet-300 hover:bg-violet-400/15"
-        >
-          {t("openUsage")} →
-        </Link>
-      </div>
-
       {notice && (
-        <p className="mt-3 rounded-lg bg-emerald-400/10 p-2.5 text-xs text-emerald-300">
+        <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
           {notice}
         </p>
       )}
       {error && (
-        <p className="mt-3 rounded-lg bg-rose-500/10 p-2.5 text-xs text-rose-300">
+        <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
           {error}
         </p>
       )}
 
-      <nav className="mt-5 flex flex-wrap gap-2">
+      <nav className="mt-5 inline-flex flex-wrap items-center gap-1 self-start rounded-lg border border-border bg-muted p-1">
         <button type="button" className={tabClass(tab === "overview")} onClick={() => setTab("overview")}>
           {t("overview")}
         </button>
@@ -326,7 +252,7 @@ export default function ProjectDetailPage() {
           onClick={() => setTab("requirements")}
         >
           {t("requirements")}
-          <span className="ml-1.5 text-[10px] opacity-70">{requirements.length}</span>
+          <span className="ml-1.5 text-xs opacity-70">{requirements.length}</span>
         </button>
         <button type="button" className={tabClass(tab === "configs")} onClick={() => setTab("configs")}>
           {t("configs")}
@@ -361,14 +287,14 @@ export default function ProjectDetailPage() {
                 type="button"
                 disabled={archived || busy || !nameDraft.trim() || nameDraft === project.name}
                 onClick={() => void patch({ name: nameDraft.trim() }, t("saved"))}
-                className="rounded-lg border border-border px-4 py-2 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground disabled:opacity-50"
+                className="btn btn-secondary"
               >
                 {busy ? t("saving") : t("save")}
               </button>
             </div>
 
             {project.description && (
-              <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
                 {project.description}
               </p>
             )}
@@ -427,11 +353,11 @@ export default function ProjectDetailPage() {
               className={`mt-2 ${fieldClass}`}
             />
             <div className="mt-2 flex items-center justify-between gap-3">
-              <span className="text-[11px] text-muted-foreground">{t("archiveHint")}</span>
+              <span className="text-xs text-muted-foreground">{t("archiveHint")}</span>
               <button
                 type="submit"
                 disabled={archived || busy || !newRequirement.trim()}
-                className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+                className="btn btn-primary"
               >
                 {busy ? t("appending") : t("append")}
               </button>
@@ -441,21 +367,21 @@ export default function ProjectDetailPage() {
           <div className={cardClass}>
             <h3 className="text-sm font-medium">{t("requirementHistory")}</h3>
             {requirements.length === 0 ? (
-              <p className="mt-2 text-xs text-muted-foreground">{t("requirementEmpty")}</p>
+              <p className="mt-2 text-sm text-muted-foreground">{t("requirementEmpty")}</p>
             ) : (
               <ol className="mt-3 space-y-3">
                 {requirements.map((item) => (
                   <li
                     key={item.id}
-                    className="rounded-lg border border-border/60 bg-background/40 p-3"
+                    className="rounded-lg border border-border/60 bg-card p-3"
                   >
-                    <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
                       <span className="font-mono">
                         v{item.version} · {item.source}
                       </span>
                       <span>{formatDateTime(item.created_at, locale)}</span>
                     </div>
-                    <p className="mt-1.5 whitespace-pre-wrap text-xs leading-relaxed text-foreground">
+                    <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-foreground">
                       {item.raw_text}
                     </p>
                   </li>
@@ -471,11 +397,11 @@ export default function ProjectDetailPage() {
           <div className={cardClass}>
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-medium">{t("configs")}</h3>
-              <span className="text-[11px] text-muted-foreground">{t("configsHint")}</span>
+              <span className="text-xs text-muted-foreground">{t("configsHint")}</span>
             </div>
 
             {rows.length === 0 ? (
-              <p className="mt-3 text-xs text-muted-foreground">{t("configsEmpty")}</p>
+              <p className="mt-3 text-sm text-muted-foreground">{t("configsEmpty")}</p>
             ) : (
               <div className="mt-3 space-y-2">
                 {rows.map((row, index) => (
@@ -491,7 +417,7 @@ export default function ProjectDetailPage() {
                           ),
                         )
                       }
-                      className="w-48 rounded-lg border border-border bg-background/60 px-2.5 py-1.5 font-mono text-xs outline-none focus:border-primary/60"
+                      className="w-48 rounded-lg border border-border bg-card px-2.5 py-1.5 font-mono text-xs outline-none focus:border-primary/60"
                     />
                     <input
                       value={row.value}
@@ -504,13 +430,13 @@ export default function ProjectDetailPage() {
                           ),
                         )
                       }
-                      className="min-w-[180px] flex-1 rounded-lg border border-border bg-background/60 px-2.5 py-1.5 font-mono text-xs outline-none focus:border-primary/60"
+                      className="min-w-[180px] flex-1 rounded-lg border border-border bg-card px-2.5 py-1.5 font-mono text-xs outline-none focus:border-primary/60"
                     />
                     <button
                       type="button"
                       disabled={archived || busy}
                       onClick={() => setRows((current) => current.filter((_, i) => i !== index))}
-                      className="rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted-foreground hover:border-rose-500/40 hover:text-rose-300 disabled:opacity-50"
+                      className="rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted-foreground hover:border-rose-200 hover:text-rose-700 disabled:opacity-50"
                     >
                       {t("removeConfig")}
                     </button>
@@ -532,7 +458,7 @@ export default function ProjectDetailPage() {
                 type="button"
                 disabled={archived || busy}
                 onClick={() => void handleSaveConfigs()}
-                className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50"
+                className="btn btn-primary btn-sm"
               >
                 {busy ? t("saving") : t("saveConfig")}
               </button>
@@ -547,7 +473,7 @@ export default function ProjectDetailPage() {
             <h3 className="text-sm font-medium">
               {archived ? t("restore") : t("archive")}
             </h3>
-            <p className="mt-1 text-xs text-muted-foreground">{t("archiveHint")}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t("archiveHint")}</p>
             <button
               type="button"
               disabled={busy}
@@ -563,21 +489,21 @@ export default function ProjectDetailPage() {
             </button>
           </div>
 
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-5">
-            <h3 className="text-sm font-medium text-rose-300">{t("delete")}</h3>
-            <p className="mt-1 text-xs text-muted-foreground">{t("dangerHint")}</p>
+          <div className="rounded-xl border border-rose-200 bg-rose-50 p-5">
+            <h3 className="text-sm font-medium text-rose-700">{t("delete")}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{t("dangerHint")}</p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <input
                 value={deleteConfirm}
                 onChange={(event) => setDeleteConfirm(event.target.value)}
                 placeholder={t("deleteConfirm")}
-                className="min-w-[220px] flex-1 rounded-lg border border-border bg-background/60 px-3 py-2 text-xs outline-none focus:border-rose-500/60"
+                className="min-w-[220px] flex-1 rounded-lg border border-border bg-card px-3 py-2 text-xs outline-none focus:border-rose-500/60"
               />
               <button
                 type="button"
                 disabled={busy || deleteConfirm !== project.name}
                 onClick={() => void handleDelete()}
-                className="rounded-lg bg-rose-500/90 px-3 py-2 text-xs font-medium text-white disabled:opacity-40"
+                className="btn btn-danger btn-sm"
               >
                 {t("delete")}
               </button>

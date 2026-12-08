@@ -16,7 +16,7 @@ export function LocaleSwitcher() {
   return (
     <nav
       aria-label="Language"
-      className="flex items-center gap-1 rounded-lg border border-border bg-muted/20 p-1"
+      className="flex shrink-0 items-center gap-0.5 rounded-lg border border-border bg-muted p-0.5"
     >
       {localeEntries.map((item) => {
         const active = item.code === activeLocale;
@@ -29,13 +29,14 @@ export function LocaleSwitcher() {
             aria-current={active ? "true" : undefined}
             title={item.english_name}
             className={[
-              "rounded-md px-2 py-1 text-xs transition-colors",
+              "whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-colors",
               active
-                ? "bg-primary/15 font-medium text-primary ring-1 ring-primary/30"
+                ? "bg-card text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground",
             ].join(" ")}
           >
-            {item.native_name}
+            <span className="sm:hidden">{item.code.split("-")[0].toUpperCase()}</span>
+            <span className="hidden sm:inline">{item.native_name}</span>
           </Link>
         );
       })}

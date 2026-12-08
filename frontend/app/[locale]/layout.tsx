@@ -4,6 +4,7 @@ import { getMessages, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
 import "@/app/globals.css";
+import { AppShell } from "@/components/AppShell";
 import { getDirection, isSupportedLocale } from "@/lib/locales";
 
 export async function generateMetadata({
@@ -38,7 +39,7 @@ export default async function LocaleLayout({
     <html lang={params.locale} dir={getDirection(params.locale)}>
       <body className="min-h-screen antialiased">
         <NextIntlClientProvider messages={messages}>
-          {children}
+          <AppShell>{children}</AppShell>
         </NextIntlClientProvider>
       </body>
     </html>

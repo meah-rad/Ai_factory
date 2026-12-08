@@ -11,30 +11,41 @@ export default async function LoginPage() {
   const tCommon = await getTranslations("common");
 
   return (
-    <main className="relative mx-auto flex min-h-screen max-w-md flex-col px-6 py-10">
-      <div className="bg-grid pointer-events-none absolute inset-x-0 top-0 h-56" />
-
-      <header className="relative flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 ring-1 ring-primary/40">
-            <span className="text-xs font-bold text-primary">AI</span>
+    <div className="flex min-h-screen flex-col">
+      <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-6">
+        <Link href="/" className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-[13px] font-bold text-primary-foreground">
+            AI
           </span>
-          <span className="text-sm font-medium">{tCommon("brand")}</span>
+          <span className="text-sm font-semibold">{tCommon("brand")}</span>
         </Link>
         <LocaleSwitcher />
       </header>
 
-      <section className="relative mt-16 rounded-xl border border-border bg-muted/10 p-6">
-        <h1 className="text-xl font-semibold tracking-tight">{t("title")}</h1>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          {t("subtitle")}
-        </p>
-        <LoginForm />
-      </section>
+      <main className="flex flex-1 items-center justify-center px-6 py-10">
+        <div className="w-full max-w-sm">
+          <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            {t("subtitle")}
+          </p>
 
-      <footer className="relative mt-auto pt-10 text-center text-xs text-muted-foreground">
-        <span className="font-mono">{t("errorTitle")}: errors.&lt;CODE&gt;</span>
-      </footer>
-    </main>
+          <div className="card mt-6">
+            <LoginForm />
+          </div>
+
+          <div className="mt-6 space-y-2 text-sm text-muted-foreground">
+            <p>
+              {t("noAccount")}{" "}
+              <Link href="/register" className="font-medium text-primary hover:underline">
+                {t("createAccount")}
+              </Link>
+            </p>
+            <Link href="/" className="hover:text-foreground">
+              {t("backHome")}
+            </Link>
+          </div>
+        </div>
+      </main>
+    </div>
   );
 }

@@ -3,7 +3,6 @@
 import { useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
-import { PageHeader } from "@/components/PageHeader";
 import { ApiError, apiRequest } from "@/lib/api";
 import { Link, useRouter } from "@/lib/navigation";
 import { localeEntries } from "@/lib/locales";
@@ -61,8 +60,7 @@ export default function NewProjectPage() {
     };
 
     try {
-      const project = await apiRequest<Project>(
-        "/projects",
+      const project = await apiRequest<Project>( "/projects",
         { method: "POST", body: JSON.stringify(body) },
         { auth: true },
       );
@@ -78,24 +76,14 @@ export default function NewProjectPage() {
     }
   }
 
-  const fieldClass =
-    "w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary/60";
-  const labelClass = "mb-1.5 block text-xs text-muted-foreground";
+  const fieldClass = "input";
+  const labelClass = "label";
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col px-6 py-10">
-      <PageHeader />
+    <main className="mx-auto flex w-full max-w-3xl flex-col px-6 py-8 lg:px-8">
 
-      <div className="mt-10 flex items-center gap-2 text-xs text-muted-foreground">
-        <Link href="/projects" className="hover:text-foreground">
-          {t("back")}
-        </Link>
-      </div>
-
-      <h2 className="mt-3 text-2xl font-semibold tracking-tight">
-        {t("createTitle")}
-      </h2>
-      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+      <h1 className="text-2xl font-semibold tracking-tight">{t("createTitle")}</h1>
+      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
         {t("createSubtitle")}
       </p>
 
@@ -170,7 +158,7 @@ export default function NewProjectPage() {
               {localeEntries.map((entry) => (
                 <label
                   key={entry.code}
-                  className={`cursor-pointer rounded-full border px-3 py-1 text-xs ${
+                  className={`cursor-pointer rounded-full border px-3 py-1 text-sm ${
                     locales.includes(entry.code)
                       ? "border-primary/50 bg-primary/15 text-primary"
                       : "border-border text-muted-foreground"
@@ -189,7 +177,7 @@ export default function NewProjectPage() {
           </div>
         </div>
 
-        <fieldset className="rounded-xl border border-border p-4">
+        <fieldset className="card">
           <legend className="px-1 text-xs text-muted-foreground">
             {t("techStack")}
           </legend>
@@ -238,12 +226,12 @@ export default function NewProjectPage() {
           />
         </div>
 
-        <p className="text-xs leading-relaxed text-muted-foreground">
+        <p className="text-sm leading-relaxed text-muted-foreground">
           {t("createHint")}
         </p>
 
         {error && (
-          <p className="rounded-lg bg-rose-500/10 p-3 text-xs text-rose-300">
+          <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">
             {error}
           </p>
         )}
@@ -252,13 +240,13 @@ export default function NewProjectPage() {
           <button
             type="submit"
             disabled={busy || !name.trim()}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="btn btn-primary"
           >
             {busy ? t("creating") : t("create")}
           </button>
           <Link
             href="/projects"
-            className="rounded-lg border border-border px-4 py-2 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+            className="btn btn-secondary"
           >
             {t("cancel")}
           </Link>

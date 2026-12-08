@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 
-import { PageHeader } from "@/components/PageHeader";
 import { ApiError, apiRequest } from "@/lib/api";
 import { Link } from "@/lib/navigation";
 import { formatDateTime, type Project } from "@/lib/projects";
@@ -22,16 +21,15 @@ import {
 
 type Phase = "loading" | "anonymous" | "ready" | "error";
 
-const cardClass = "rounded-xl border border-border bg-white/[0.02] p-4";
-const inputClass =
-  "w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-foreground/40";
-const labelClass = "text-xs font-medium text-muted-foreground";
+const cardClass = "card";
+const inputClass = "w-full rounded-lg border border-border bg-card px-3 py-2 text-sm outline-none focus:border-border";
+const labelClass = "label";
 
 function statusTone(status: DeployStatus): string {
-  if (status === "deployed") return "text-emerald-300 border-emerald-400/40 bg-emerald-400/10";
-  if (status === "failed") return "text-rose-300 border-rose-400/40 bg-rose-400/10";
+  if (status === "deployed") return "text-emerald-700 border-emerald-200 bg-emerald-50";
+  if (status === "failed") return "text-rose-700 border-rose-200 bg-rose-50";
   if (status === "stopped") return "text-muted-foreground border-border";
-  return "text-sky-300 border-sky-400/40 bg-sky-400/10";
+  return "text-blue-700 border-blue-200 bg-blue-50";
 }
 
 export default function ProjectDeployPage() {
@@ -76,9 +74,9 @@ export default function ProjectDeployPage() {
       if (!quiet) setPhase("loading");
       try {
         const [projectData, planData, listData] = await Promise.all([
-          apiRequest<Project>(`/projects/${projectId}`),
-          apiRequest<DeployPlan>(`/projects/${projectId}/deployment-plan`),
-          apiRequest<DeploymentList>(`/projects/${projectId}/deployments?limit=30`),
+          apiRequest<Project>(`/projects/${projectId}`, {}, { auth: true }),
+          apiRequest<DeployPlan>(`/projects/${projectId}/deployment-plan`, {}, { auth: true }),
+          apiRequest<DeploymentList>(`/projects/${projectId}/deployments?limit=30`, {}, { auth: true }),
         ]);
         setProject(projectData);
         setPlan(planData);
@@ -147,7 +145,7 @@ export default function ProjectDeployPage() {
           image_ref: imageRef || null,
           enabled: true,
         }),
-      });
+      }, { auth: true });
       setNotice(t("saved"));
       await load(true);
     } catch (err) {
@@ -169,7 +167,7 @@ export default function ProjectDeployPage() {
       const created = await apiRequest<Deployment>(`/projects/${projectId}/deployments`, {
         method: "POST",
         body: JSON.stringify({ image_ref: imageRef || plan?.images[0] || null }),
-      });
+      }, { auth: true });
       setSelectedId(created.id);
       setNotice(t("queued"));
       await load(true);
@@ -187,7 +185,7 @@ export default function ProjectDeployPage() {
       const action = item.status === "deployed" ? "stop" : "start";
       const updated = await apiRequest<Deployment>(`/deployments/${item.id}/${action}`, {
         method: "POST",
-      });
+      }, { auth: true });
       setDeployments((current) =>
         current.map((row) => (row.id === updated.id ? updated : row)),
       );
@@ -207,7 +205,7 @@ export default function ProjectDeployPage() {
       // 回滚不是「切换状态」，而是用旧镜像新建一次部署，因此会得到新的 revision。
       const created = await apiRequest<Deployment>(`/deployments/${item.id}/rollback`, {
         method: "POST",
-      });
+      }, { auth: true });
       setSelectedId(created.id);
       setNotice(t("rollbackQueued"));
       await load(true);
@@ -220,8 +218,7 @@ export default function ProjectDeployPage() {
 
   if (phase === "anonymous") {
     return (
-      <main className="mx-auto flex min-h-screen max-w-4xl flex-col gap-6 px-6 py-10">
-        <PageHeader />
+      <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-6 py-8 lg:px-8">
         <p className="text-sm text-muted-foreground">{t("loginRequired")}</p>
         <Link className="text-sm underline" href="/login">
           {tProjects("loginNow")}
@@ -231,32 +228,23 @@ export default function ProjectDeployPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-6xl flex-col gap-6 px-6 py-10">
-      <PageHeader />
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-8 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-semibold">{t("title")}</h1>
-            <span className="rounded-full border border-border px-2 py-0.5 text-[11px] uppercase tracking-wide text-muted-foreground">
-              {t("badge")}
-            </span>
-          </div>
+          <h1 className="text-2xl font-semibold">{t("title")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {project ? `${project.name} · ${project.slug}` : t("subtitle")}
           </p>
         </div>
-        <Link className="text-sm text-muted-foreground underline" href={`/projects/${projectId}`}>
-          {tProjects("backToDetail")}
-        </Link>
       </div>
 
       {error ? (
-        <div className="rounded-lg border border-rose-400/40 bg-rose-400/10 px-3 py-2 text-sm text-rose-200">
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
           {error}
         </div>
       ) : null}
       {notice ? (
-        <div className="rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-3 py-2 text-sm text-emerald-200">
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
           {notice}
         </div>
       ) : null}
@@ -266,8 +254,8 @@ export default function ProjectDeployPage() {
       {phase !== "loading" ? (
         <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
           <section className={cardClass}>
-            <h2 className="text-sm font-semibold">{t("targetTitle")}</h2>
-            <p className="mt-1 text-xs text-muted-foreground">{t("targetHint")}</p>
+            <h2 className="text-base font-semibold">{t("targetTitle")}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{t("targetHint")}</p>
             <div className="mt-4 space-y-3">
               <label className="block space-y-1">
                 <span className={labelClass}>{t("hostLabel")}</span>
@@ -287,14 +275,14 @@ export default function ProjectDeployPage() {
                   placeholder={"DATABASE_URL=postgres://…\nFEATURE_FLAG=on"}
                   spellCheck={false}
                 />
-                <span className="text-[11px] text-muted-foreground">{t("envHint")}</span>
+                <span className="text-xs text-muted-foreground">{t("envHint")}</span>
               </label>
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>
                   {t("portLabel")}: {targetPort ?? "—"}
                 </span>
                 <button
-                  className="rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-white/5 disabled:opacity-50"
+                  className="btn btn-secondary btn-sm"
                   onClick={() => void saveTarget()}
                   disabled={busy}
                   type="button"
@@ -306,8 +294,8 @@ export default function ProjectDeployPage() {
           </section>
 
           <section className={cardClass}>
-            <h2 className="text-sm font-semibold">{t("deployTitle")}</h2>
-            <p className="mt-1 text-xs text-muted-foreground">{t("deployHint")}</p>
+            <h2 className="text-base font-semibold">{t("deployTitle")}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{t("deployHint")}</p>
             <div className="mt-4 space-y-3">
               <label className="block space-y-1">
                 <span className={labelClass}>{t("imageLabel")}</span>
@@ -325,34 +313,32 @@ export default function ProjectDeployPage() {
                 </select>
               </label>
               <button
-                className="w-full rounded-lg bg-foreground px-3 py-2 text-sm font-medium text-background disabled:opacity-50"
+                className="btn btn-primary w-full"
                 onClick={() => void deploy()}
                 disabled={busy || !target}
                 type="button"
               >
                 {busy ? t("deploying") : t("deploy")}
               </button>
-              <p className="text-[11px] text-muted-foreground">
-                {t("targetHint")} · {t("single")}
-              </p>
+              <p className="text-sm text-muted-foreground">{t("single")}</p>
             </div>
           </section>
         </div>
       ) : null}
 
       <section className={cardClass}>
-        <h2 className="text-sm font-semibold">{t("historyTitle")}</h2>
+        <h2 className="text-base font-semibold">{t("historyTitle")}</h2>
         {deployments.length === 0 ? (
-          <p className="mt-2 text-xs text-muted-foreground">{t("historyEmpty")}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{t("historyEmpty")}</p>
         ) : (
           <ul className="mt-3 space-y-2">
             {deployments.map((item) => (
               <li key={item.id}>
                 <div
-                  className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs transition ${
+                  className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-sm transition ${
                     selected?.id === item.id
-                      ? "border-foreground/40 bg-white/5"
-                      : "border-border hover:bg-white/5"
+                      ? "border-border bg-muted"
+                      : "border-border hover:bg-muted"
                   }`}
                 >
                   <button
@@ -383,7 +369,7 @@ export default function ProjectDeployPage() {
                   </button>
                   {canRollback(item) ? (
                     <button
-                      className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-white/5 disabled:opacity-50"
+                      className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50"
                       onClick={() => void rollback(item)}
                       disabled={rollingBack !== null || busy}
                       type="button"
@@ -401,13 +387,13 @@ export default function ProjectDeployPage() {
       {selected ? (
         <section className={cardClass}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">
+            <h2 className="text-base font-semibold">
               {t("logTitle")} · v{selected.revision}
             </h2>
             <div className="flex items-center gap-2">
               {selected.status === "deployed" ? (
                 <a
-                  className="rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-white/5"
+                  className="btn btn-secondary btn-sm"
                   href={selected.url || `http://localhost:${selected.port}`}
                   target="_blank"
                   rel="noreferrer"
@@ -417,7 +403,7 @@ export default function ProjectDeployPage() {
               ) : null}
               {selected.status === "deployed" || selected.status === "stopped" ? (
                 <button
-                  className="rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-white/5 disabled:opacity-50"
+                  className="btn btn-secondary btn-sm"
                   onClick={() => void toggle(selected)}
                   disabled={stopping === selected.id}
                   type="button"
@@ -433,9 +419,9 @@ export default function ProjectDeployPage() {
             {rolledBackSource ? (
               <span>{t("rolledBackFrom", { revision: rolledBackSource.revision })}</span>
             ) : null}
-            {selected.error_code ? <span className="text-rose-300">{selected.error_code}</span> : null}
+            {selected.error_code ? <span className="text-rose-700">{selected.error_code}</span> : null}
           </div>
-          <pre className="mt-3 max-h-72 overflow-auto rounded-lg border border-border bg-black/40 p-3 text-[11px] leading-relaxed text-muted-foreground">
+          <pre className="mt-3 max-h-72 overflow-auto rounded-lg border border-border bg-muted p-3 text-sm leading-relaxed text-muted-foreground">
             {selected.log || t("logEmpty")}
           </pre>
         </section>

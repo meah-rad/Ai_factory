@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 
-import { PageHeader } from "@/components/PageHeader";
 import { Link, useRouter } from "@/lib/navigation";
 import { apiRequest, ApiError } from "@/lib/api";
 import { formatDateTime } from "@/lib/projects";
@@ -23,19 +22,19 @@ type Phase = "loading" | "anonymous" | "ready" | "error";
 const POLL_MS = 4000;
 
 const STATUS_STYLES: Record<GraphStatus, string> = {
-  pending: "bg-muted/30 text-muted-foreground",
-  running: "bg-sky-500/15 text-sky-300",
-  paused: "bg-amber-500/15 text-amber-300",
-  succeeded: "bg-emerald-500/15 text-emerald-300",
-  failed: "bg-rose-500/15 text-rose-300",
-  cancelled: "bg-muted/30 text-muted-foreground",
+  pending: "bg-muted text-muted-foreground",
+  running: "bg-blue-500/15 text-blue-700",
+  paused: "bg-amber-500/15 text-amber-700",
+  succeeded: "bg-emerald-500/15 text-emerald-700",
+  failed: "bg-rose-500/15 text-rose-700",
+  cancelled: "bg-muted text-muted-foreground",
 };
 
 function StatusBadge({ status }: { status: GraphStatus }) {
   const t = useTranslations("graphs");
   return (
     <span
-      className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${STATUS_STYLES[status]}`}
+      className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[status]}`}
     >
       {t(`status.${status}` as never) || status}
     </span>
@@ -139,8 +138,7 @@ export default function GraphsPage() {
     setNotice(null);
     setError(null);
     try {
-      const graph = await apiRequest<Graph>(
-        "/graphs/from-template",
+      const graph = await apiRequest<Graph>( "/graphs/from-template",
         {
           method: "POST",
           body: JSON.stringify({
@@ -186,14 +184,13 @@ export default function GraphsPage() {
 
   if (phase === "anonymous") {
     return (
-      <main className="mx-auto flex min-h-screen max-w-6xl flex-col gap-6 px-6 py-10">
-        <PageHeader />
-        <section className="rounded-xl border border-border bg-background/50 p-6">
-          <h1 className="text-lg font-semibold">{t("title")}</h1>
+      <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-8 lg:px-8">
+        <section className="card">
+          <h1 className="text-2xl font-semibold">{t("title")}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{t("loginRequired")}</p>
           <Link
             href="/login"
-            className="mt-4 inline-block rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+            className="btn btn-primary mt-4"
           >
             {tCommon("signIn")}
           </Link>
@@ -206,59 +203,60 @@ export default function GraphsPage() {
   const progress = selected && selected.nodes.length ? Math.round((doneCount / selected.nodes.length) * 100) : 0;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-6xl flex-col gap-6 px-6 py-10">
-      <PageHeader />
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-8 lg:px-8">
 
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        <span className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">
-          {t("badge")}
-        </span>
+        <button type="button" onClick={() => router.refresh()} className="btn btn-secondary btn-sm">
+          {t("refresh")}
+        </button>
       </header>
 
       {error && (
-        <div className="rounded-lg bg-rose-500/10 p-3 text-xs text-rose-300">{error}</div>
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>
       )}
       {notice && (
-        <div className="rounded-lg bg-emerald-500/10 p-3 text-xs text-emerald-300">{notice}</div>
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+          {notice}
+        </div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-5">
         <section className="flex flex-col gap-4 lg:col-span-2">
-          <div className="rounded-xl border border-border bg-background/50 p-5">
-            <h2 className="text-sm font-semibold">{t("newTitle")}</h2>
-            <p className="mt-1 text-xs text-muted-foreground">{t("newHint")}</p>
+          <div className="card">
+            <h2 className="text-base font-semibold">{t("newTitle")}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{t("newHint")}</p>
             <textarea
               value={input}
               onChange={(event) => setInput(event.target.value)}
               rows={6}
               placeholder={t("inputPlaceholder")}
-              className="mt-3 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary/60"
+              className="input mt-3 h-auto py-2"
             />
             <div className="mt-3 grid grid-cols-2 gap-3">
-              <label className="text-xs text-muted-foreground">
-                {t("parallelism")}
+              <label className="block">
+                <span className="label">{t("parallelism")}</span>
                 <input
                   type="number"
                   min={1}
                   max={8}
                   value={parallelism}
                   onChange={(event) => setParallelism(Number(event.target.value) || 1)}
-                  className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-sm text-foreground"
+                  className="input"
                 />
               </label>
-              <label className="text-xs text-muted-foreground">
-                {t("stepTimeout")}
+              <label className="block">
+                <span className="label">{t("stepTimeout")}</span>
                 <input
                   type="number"
                   min={30}
                   max={3600}
                   value={timeoutSeconds}
                   onChange={(event) => setTimeoutSeconds(Number(event.target.value) || 300)}
-                  className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-sm text-foreground"
+                  className="input"
                 />
               </label>
             </div>
@@ -266,24 +264,24 @@ export default function GraphsPage() {
               type="button"
               onClick={() => void start()}
               disabled={starting || !input.trim()}
-              className="mt-4 w-full rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+              className="btn btn-primary mt-4 w-full"
             >
               {starting ? t("starting") : t("start")}
             </button>
-            <p className="mt-2 text-[11px] text-muted-foreground">{t("runtimeHint")}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{t("runtimeHint")}</p>
           </div>
 
-          <div className="rounded-xl border border-border bg-background/50 p-5">
-            <h2 className="text-sm font-semibold">{t("listTitle")}</h2>
+          <div className="card">
+            <h2 className="text-base font-semibold">{t("listTitle")}</h2>
             {phase === "loading" && (
               <div className="mt-3 space-y-2">
                 {[0, 1, 2].map((key) => (
-                  <div key={key} className="h-10 animate-pulse rounded-lg bg-muted/20" />
+                  <div key={key} className="h-10 animate-pulse rounded-lg bg-muted" />
                 ))}
               </div>
             )}
             {phase === "ready" && items.length === 0 && (
-              <p className="mt-3 text-xs text-muted-foreground">{t("empty")}</p>
+              <p className="mt-3 text-sm text-muted-foreground">{t("empty")}</p>
             )}
             <ul className="mt-3 space-y-2">
               {items.map((graph) => (
@@ -293,15 +291,15 @@ export default function GraphsPage() {
                     onClick={() => setSelectedId(graph.id)}
                     className={`w-full rounded-lg border px-3 py-2 text-left transition ${
                       graph.id === selectedId
-                        ? "border-primary/50 bg-primary/10"
-                        : "border-border hover:border-primary/30"
+                        ? "border-primary/40 bg-primary/5"
+                        : "border-border bg-card hover:border-primary/30"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-sm">{graph.name}</span>
                       <StatusBadge status={graph.status} />
                     </div>
-                    <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
+                    <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
                       <span>{formatDateTime(graph.created_at, "zh-CN")}</span>
                       <span>
                         {t("listMeta", { nodes: graph.nodes.length, tokens: graph.total_tokens })}
@@ -323,7 +321,7 @@ export default function GraphsPage() {
 
           {selected && (
             <>
-              <div className="rounded-xl border border-border bg-background/50 p-5">
+              <div className="card">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <h2 className="text-base font-semibold">{selected.name}</h2>
@@ -335,7 +333,7 @@ export default function GraphsPage() {
                         type="button"
                         onClick={() => void act("pause")}
                         disabled={busy !== null}
-                        className="rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground disabled:opacity-50"
+                        className="btn btn-secondary btn-sm"
                       >
                         {t("pause")}
                       </button>
@@ -345,7 +343,7 @@ export default function GraphsPage() {
                         type="button"
                         onClick={() => void act("resume")}
                         disabled={busy !== null}
-                        className="rounded-lg border border-emerald-500/40 px-3 py-1.5 text-xs text-emerald-300 disabled:opacity-50"
+                        className="rounded-lg border border-emerald-200 px-3 py-1.5 text-xs text-emerald-700 disabled:opacity-50"
                       >
                         {t("resume")}
                       </button>
@@ -355,7 +353,7 @@ export default function GraphsPage() {
                         type="button"
                         onClick={() => void act("cancel")}
                         disabled={busy !== null}
-                        className="rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs text-rose-300 disabled:opacity-50"
+                        className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs text-rose-700 disabled:opacity-50"
                       >
                         {t("cancel")}
                       </button>
@@ -363,13 +361,13 @@ export default function GraphsPage() {
                   </div>
                 </div>
 
-                <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted/20">
+                <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
                   <div
                     className="h-full rounded-full bg-emerald-500/70 transition-all"
                     style={{ width: `${progress}%` }}
                   />
                 </div>
-                <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+                <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                   <span>
                     {doneCount}/{selected.nodes.length} {t("nodeCount")}
                   </span>
@@ -385,36 +383,36 @@ export default function GraphsPage() {
                 </div>
 
                 {selected.error_message && (
-                  <div className="mt-3 rounded-lg bg-rose-500/10 p-3 text-xs text-rose-300">
+                  <div className="mt-3 rounded-lg bg-rose-50 p-3 text-xs text-rose-700">
                     {selected.error_code ? `${selected.error_code}: ` : ""}
                     {selected.error_message}
                   </div>
                 )}
               </div>
 
-              <div className="rounded-xl border border-border bg-background/50 p-5">
+              <div className="card">
                 <h3 className="text-sm font-semibold">{t("timeline")}</h3>
                 <ol className="mt-3 space-y-2">
                   {selected.nodes.map((node) => (
                     <li key={node.id} className="rounded-lg border border-border px-3 py-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <span className="rounded bg-muted/30 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                          <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                             {node.node_key}
                           </span>
                           <span className="text-sm">{node.agent_name}</span>
-                          <span className="text-[11px] text-muted-foreground">{node.role}</span>
+                          <span className="text-xs text-muted-foreground">{node.role}</span>
                         </div>
                         <div className="flex items-center gap-2">
                           {node.attempts > 1 && (
-                            <span className="text-[11px] text-amber-300">
+                            <span className="text-xs text-amber-700">
                               {t("attempts")} {node.attempts}
                             </span>
                           )}
                           <StatusBadge status={node.status as GraphStatus} />
                         </div>
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+                      <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                         <span>v{node.agent_version}</span>
                         <span>{node.model}</span>
                         <span>{node.total_tokens} tokens</span>
@@ -427,14 +425,14 @@ export default function GraphsPage() {
                       </div>
                       {node.status === "failed" && (
                         <div className="mt-2 flex flex-wrap items-center gap-2">
-                          <span className="text-[11px] text-rose-300">
+                          <span className="text-xs text-rose-700">
                             {node.error_code}: {node.error_message}
                           </span>
                           <button
                             type="button"
                             onClick={() => void act("cancel", node.id)}
                             disabled={busy !== null}
-                            className="rounded border border-border px-2 py-0.5 text-[11px] text-muted-foreground disabled:opacity-50"
+                            className="rounded border border-border px-2 py-0.5 text-xs text-muted-foreground disabled:opacity-50"
                           >
                             {busy === `retry:${node.id}` ? t("retrying") : t("retryNode")}
                           </button>
@@ -442,10 +440,10 @@ export default function GraphsPage() {
                       )}
                       {node.output !== null && node.output !== undefined && (
                         <details className="mt-2">
-                          <summary className="cursor-pointer text-[11px] text-muted-foreground">
+                          <summary className="cursor-pointer text-xs text-muted-foreground">
                             {t("showOutput")}
                           </summary>
-                          <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/20 p-2 text-[11px] leading-relaxed text-foreground/80">
+                          <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-2 text-sm leading-relaxed text-foreground/80">
                             {outputText(node.output)}
                           </pre>
                         </details>
@@ -456,9 +454,9 @@ export default function GraphsPage() {
               </div>
 
               {selected.output !== null && selected.output !== undefined && (
-                <div className="rounded-xl border border-border bg-background/50 p-5">
+                <div className="card">
                   <h3 className="text-sm font-semibold">{t("finalOutput")}</h3>
-                  <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/20 p-3 text-xs leading-relaxed text-foreground/80">
+                  <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-3 text-sm leading-relaxed text-foreground/80">
                     {outputText(selected.output)}
                   </pre>
                 </div>
@@ -468,11 +466,6 @@ export default function GraphsPage() {
         </section>
       </div>
 
-      <footer className="mt-auto text-xs text-muted-foreground">
-        <button type="button" onClick={() => router.refresh()} className="hover:text-foreground">
-          {t("refresh")}
-        </button>
-      </footer>
     </main>
   );
 }

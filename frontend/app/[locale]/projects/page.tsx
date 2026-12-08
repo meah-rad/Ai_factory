@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
-import { PageHeader } from "@/components/PageHeader";
 import { ProjectStatusBadge } from "@/components/ProjectStatusBadge";
 import { ApiError, apiRequest } from "@/lib/api";
 import { Link } from "@/lib/navigation";
@@ -76,13 +75,12 @@ export default function ProjectsPage() {
 
   if (phase === "anonymous") {
     return (
-      <main className="mx-auto flex min-h-screen max-w-6xl flex-col px-6 py-10">
-        <PageHeader />
+      <main className="mx-auto flex w-full max-w-6xl flex-col px-6 py-8 lg:px-8">
         <section className="mt-24 text-center">
           <p className="text-sm text-muted-foreground">{t("loginRequired")}</p>
           <Link
             href="/login"
-            className="mt-4 inline-block rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+            className="btn btn-primary mt-4"
           >
             {t("goLogin")}
           </Link>
@@ -92,19 +90,18 @@ export default function ProjectsPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-6xl flex-col px-6 py-10">
-      <PageHeader />
+    <main className="mx-auto flex w-full max-w-6xl flex-col px-6 py-8 lg:px-8">
 
-      <section className="mt-10 flex flex-wrap items-end justify-between gap-4">
+      <section className="mt-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">{t("title")}</h2>
-          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
             {t("subtitle")}
           </p>
         </div>
         <Link
           href="/projects/new"
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+          className="btn btn-primary"
         >
           {t("new")}
         </Link>
@@ -116,7 +113,7 @@ export default function ProjectsPage() {
             key={item}
             type="button"
             onClick={() => setFilter(item)}
-            className={`rounded-full border px-3 py-1 text-xs transition-colors ${
+            className={`rounded-full border px-3 py-1 text-sm transition-colors ${
               filter === item
                 ? "border-primary/50 bg-primary/15 text-primary"
                 : "border-border text-muted-foreground hover:border-primary/30 hover:text-foreground"
@@ -143,11 +140,11 @@ export default function ProjectsPage() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t("searchPlaceholder")}
-            className="w-56 rounded-lg border border-border bg-background/60 px-3 py-1.5 text-xs outline-none focus:border-primary/60"
+            className="w-56 rounded-lg border border-border bg-card px-3 py-1.5 text-xs outline-none focus:border-primary/60"
           />
           <button
             type="submit"
-            className="rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+            className="btn btn-secondary btn-sm"
           >
             {t("refresh")}
           </button>
@@ -155,7 +152,7 @@ export default function ProjectsPage() {
       </section>
 
       {error && (
-        <p className="mt-4 rounded-lg bg-rose-500/10 p-3 text-xs text-rose-300">
+        <p className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">
           {error}
         </p>
       )}
@@ -165,7 +162,7 @@ export default function ProjectsPage() {
           {[0, 1, 2].map((key) => (
             <div
               key={key}
-              className="h-36 animate-pulse rounded-xl border border-border bg-muted/20"
+              className="h-36 animate-pulse rounded-xl border border-border bg-muted"
             />
           ))}
         </div>
@@ -177,7 +174,7 @@ export default function ProjectsPage() {
             {search ? t("noMatch") : t("empty")}
           </p>
           {!search && (
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               {t("emptyHint")}
             </p>
           )}
@@ -189,7 +186,7 @@ export default function ProjectsPage() {
           <Link
             key={project.id}
             href={`/projects/${project.id}`}
-            className="group rounded-xl border border-border bg-muted/10 p-4 transition-colors hover:border-primary/40"
+            className="group rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40"
           >
             <div className="flex items-start justify-between gap-3">
               <h3 className="text-sm font-medium leading-snug group-hover:text-primary">
@@ -197,15 +194,15 @@ export default function ProjectsPage() {
               </h3>
               <ProjectStatusBadge status={project.status} />
             </div>
-            <p className="mt-1 font-mono text-[11px] text-border">
+            <p className="mt-1 font-mono text-sm text-muted-foreground">
               {project.slug}
             </p>
             {project.description && (
-              <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
                 {project.description}
               </p>
             )}
-            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <span>
                 {t("language")}: <span className="text-foreground">{project.locale}</span>
               </span>
@@ -218,7 +215,7 @@ export default function ProjectsPage() {
                 </span>
               )}
             </div>
-            <p className="mt-2 text-[11px] text-border">
+            <p className="mt-2 text-sm text-muted-foreground">
               {t("updated")} {formatDateTime(project.updated_at, locale)}
             </p>
           </Link>

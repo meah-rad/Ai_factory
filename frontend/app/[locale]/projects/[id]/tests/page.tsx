@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 
-import { PageHeader } from "@/components/PageHeader";
 import { ApiError, apiRequest } from "@/lib/api";
 import { Link } from "@/lib/navigation";
 import { formatDateTime, type Project } from "@/lib/projects";
@@ -21,26 +20,25 @@ import {
 
 type Phase = "loading" | "anonymous" | "ready" | "error";
 
-const cardClass = "rounded-xl border border-border bg-white/[0.02] p-4";
-const chipClass =
-  "rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground";
+const cardClass = "card";
+const chipClass = "rounded-full border border-border px-2 py-0.5 text-sm text-muted-foreground";
 
 function statusTone(status: TestRunStatus): string {
-  if (status === "passed") return "text-emerald-300 border-emerald-400/40 bg-emerald-400/10";
-  if (status === "failed") return "text-rose-300 border-rose-400/40 bg-rose-400/10";
-  if (status === "error") return "text-amber-300 border-amber-400/40 bg-amber-400/10";
+  if (status === "passed") return "text-emerald-700 border-emerald-200 bg-emerald-50";
+  if (status === "failed") return "text-rose-700 border-rose-200 bg-rose-50";
+  if (status === "error") return "text-amber-700 border-amber-200 bg-amber-50";
   if (status === "running" || status === "pending") {
-    return "text-sky-300 border-sky-400/40 bg-sky-400/10";
+    return "text-blue-700 border-blue-200 bg-blue-50";
   }
   return "text-muted-foreground border-border";
 }
 
 function kindTone(kind: string): string {
-  if (kind === "assertion") return "text-rose-300 border-rose-400/40";
-  if (kind === "syntax") return "text-fuchsia-300 border-fuchsia-400/40";
-  if (kind === "import") return "text-violet-300 border-violet-400/40";
-  if (kind === "timeout") return "text-amber-300 border-amber-400/40";
-  if (kind === "environment") return "text-orange-300 border-orange-400/40";
+  if (kind === "assertion") return "text-rose-700 border-rose-200";
+  if (kind === "syntax") return "text-blue-300 border-blue-400/40";
+  if (kind === "import") return "text-blue-700 border-blue-200";
+  if (kind === "timeout") return "text-amber-700 border-amber-200";
+  if (kind === "environment") return "text-orange-700 border-orange-200";
   return "text-muted-foreground border-border";
 }
 
@@ -164,14 +162,8 @@ export default function ProjectTestsPage() {
 
   return (
     <>
-      <PageHeader />
-      <main className="mx-auto max-w-6xl px-6 py-10">
-        <div className="mb-2 text-xs text-muted-foreground">
-          <Link href={`/projects/${projectId}`} className="hover:text-foreground">
-            ← {tProjects("backToDetail")}
-          </Link>
-        </div>
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      <main className="mx-auto flex w-full max-w-6xl flex-col px-6 py-8 lg:px-8">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold">{t("title")}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -182,23 +174,23 @@ export default function ProjectTestsPage() {
             type="button"
             onClick={() => void runNow()}
             disabled={busy || hasActiveRun || phase !== "ready"}
-            className="rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-sm text-emerald-300 hover:bg-emerald-400/15 disabled:opacity-40"
+            className="btn btn-secondary"
           >
             {busy || hasActiveRun ? t("running") : t("run")}
           </button>
         </div>
 
         {phase === "anonymous" && (
-          <p className="mt-8 text-sm text-muted-foreground">
+          <p className="mt-6 text-sm text-muted-foreground">
             {t("loginRequired")}{" "}
             <Link href="/login" className="text-primary underline">
               {t("login")}
             </Link>
           </p>
         )}
-        {phase === "loading" && <p className="mt-8 text-sm text-muted-foreground">{t("loading")}</p>}
-        {error && <p className="mt-4 text-sm text-rose-300">{error}</p>}
-        {notice && <p className="mt-4 text-sm text-emerald-300">{notice}</p>}
+        {phase === "loading" && <p className="mt-6 text-sm text-muted-foreground">{t("loading")}</p>}
+        {error && <p className="mt-4 text-sm text-rose-700">{error}</p>}
+        {notice && <p className="mt-4 text-sm text-emerald-700">{notice}</p>}
 
         {phase === "ready" && (
           <>
@@ -240,26 +232,26 @@ export default function ProjectTestsPage() {
 
             <section className={`${cardClass} mt-3`}>
               <div className="flex items-center justify-between">
-                <div className="text-xs text-muted-foreground">{t("trend")}</div>
-                <div className="text-[11px] text-muted-foreground">{t("trendHint")}</div>
+                <div className="text-sm font-medium">{t("trend")}</div>
+                <div className="text-xs text-muted-foreground">{t("trendHint")}</div>
               </div>
               {summary && summary.trend.length > 0 ? (
-                <div className="mt-3 flex h-16 items-end gap-1.5">
+                <div className="mt-4 flex h-28 items-end gap-2 border-b border-border pb-1">
                   {summary.trend.map((point) => {
-                    const height = Math.max(6, Math.round((point.total / trendMax) * 56));
+                    const height = Math.max(8, Math.round((point.total / trendMax) * 108));
                     const ratio = point.total > 0 ? point.passed / point.total : 0;
                     const color =
                       point.status === "passed"
-                        ? "bg-emerald-400/70"
+                        ? "bg-emerald-500/70"
                         : point.status === "failed"
-                          ? "bg-rose-400/70"
+                          ? "bg-rose-500/70"
                           : point.status === "error"
-                            ? "bg-amber-400/70"
+                            ? "bg-amber-500/70"
                             : "bg-muted-foreground/40";
                     return (
                       <div
                         key={`${point.created_at}-${point.status}`}
-                        className={`flex-1 rounded-t ${color}`}
+                        className={`w-5 shrink-0 rounded-t ${color}`}
                         style={{ height }}
                         title={`${formatDateTime(point.created_at, locale)} · ${point.passed}/${point.total} (${(ratio * 100).toFixed(0)}%)`}
                       />
@@ -273,11 +265,11 @@ export default function ProjectTestsPage() {
 
             <div className="mt-6 grid gap-4 lg:grid-cols-[320px_1fr]">
               <section className="space-y-2">
-                <h2 className="text-sm font-medium">{t("historyTitle")}</h2>
+                <h2 className="text-base font-semibold">{t("historyTitle")}</h2>
                 {runs.length === 0 && (
                   <div className={cardClass}>
                     <p className="text-sm text-muted-foreground">{t("historyEmpty")}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">{t("workspaceHint")}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{t("workspaceHint")}</p>
                   </div>
                 )}
                 {runs.map((run) => (
@@ -288,14 +280,14 @@ export default function ProjectTestsPage() {
                     className={`w-full rounded-xl border p-3 text-left transition-colors ${
                       selected?.id === run.id
                         ? "border-primary/50 bg-primary/5"
-                        : "border-border bg-white/[0.02] hover:bg-white/[0.05]"
+                        : "border-border bg-card hover:bg-muted"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className={`rounded-full border px-2 py-0.5 text-[11px] ${statusTone(run.status)}`}>
+                      <span className={`rounded-full border px-2 py-0.5 text-xs ${statusTone(run.status)}`}>
                         {t(`status.${run.status}`)}
                       </span>
-                      <span className="text-[11px] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         {formatDateTime(run.created_at, locale)}
                       </span>
                     </div>
@@ -356,40 +348,40 @@ export default function ProjectTestsPage() {
 
                     {failures.length > 0 && (
                       <div className={cardClass}>
-                        <h3 className="text-sm font-medium text-rose-300">
+                        <h3 className="text-sm font-medium text-rose-700">
                           {t("failureTitle", { count: failures.length })}
                         </h3>
                         <div className="mt-3 space-y-3">
                           {failures.map((item) => (
                             <div key={item.id} className="rounded-lg border border-rose-400/20 bg-rose-400/[0.03] p-3">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-mono text-sm text-rose-200">{item.name}</span>
-                                <span className={`rounded-full border px-2 py-0.5 text-[11px] ${kindTone(item.kind)}`}>
+                                <span className="font-mono text-sm text-rose-700">{item.name}</span>
+                                <span className={`rounded-full border px-2 py-0.5 text-xs ${kindTone(item.kind)}`}>
                                   {t(`kind.${item.kind}`)}
                                 </span>
                                 {item.file_path && (
-                                  <span className="font-mono text-[11px] text-muted-foreground">
+                                  <span className="font-mono text-xs text-muted-foreground">
                                     {item.file_path}
                                     {item.line_no ? `:${item.line_no}` : ""}
                                   </span>
                                 )}
                                 {item.duration_ms !== null && (
-                                  <span className="text-[11px] text-muted-foreground">
+                                  <span className="text-xs text-muted-foreground">
                                     {formatDuration(item.duration_ms)}
                                   </span>
                                 )}
                               </div>
                               {item.message && (
-                                <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words text-xs text-rose-200/90">
+                                <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words text-xs text-rose-700/90">
                                   {item.message}
                                 </pre>
                               )}
                               {item.traceback && (
                                 <details className="mt-2">
-                                  <summary className="cursor-pointer text-[11px] text-muted-foreground hover:text-foreground">
+                                  <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
                                     {t("traceback")}
                                   </summary>
-                                  <pre className="mt-2 max-h-72 overflow-auto rounded bg-black/40 p-2 text-[11px] leading-relaxed text-muted-foreground">
+                                  <pre className="mt-2 max-h-72 overflow-auto rounded bg-muted p-2 text-sm leading-relaxed text-muted-foreground">
                                     {item.traceback}
                                   </pre>
                                 </details>
@@ -405,10 +397,10 @@ export default function ProjectTestsPage() {
                         <p className="text-sm text-muted-foreground">{t("noCases")}</p>
                         {selected.output && (
                           <details className="mt-2">
-                            <summary className="cursor-pointer text-[11px] text-muted-foreground hover:text-foreground">
+                            <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
                               {t("rawOutput")}
                             </summary>
-                            <pre className="mt-2 max-h-72 overflow-auto rounded bg-black/40 p-2 text-[11px] text-muted-foreground">
+                            <pre className="mt-2 max-h-72 overflow-auto rounded bg-muted p-2 text-xs text-muted-foreground">
                               {selected.output}
                             </pre>
                           </details>
@@ -422,7 +414,7 @@ export default function ProjectTestsPage() {
                             <li key={item.id} className="flex items-center gap-2 text-xs">
                               <span
                                 className={
-                                  item.status === "passed" ? "text-emerald-300" : "text-muted-foreground"
+                                  item.status === "passed" ? "text-emerald-700" : "text-muted-foreground"
                                 }
                               >
                                 {item.status === "passed" ? "✓" : "–"}

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 
-import { PageHeader } from "@/components/PageHeader";
 import { ApiError, apiRequest } from "@/lib/api";
 import type { Agent, AgentList } from "@/lib/agents";
 import { DEV_ROLES, type DevRun, type DevRunList, type DevRole } from "@/lib/dev";
@@ -14,20 +13,18 @@ import type { Project } from "@/lib/projects";
 
 type Phase = "loading" | "anonymous" | "ready" | "error";
 
-const inputClass =
-  "w-full rounded-lg border border-border bg-black/20 px-3 py-2 text-sm outline-none focus:border-emerald-400/60";
-const cardClass = "rounded-xl border border-border bg-white/[0.02] p-4";
+const inputClass = "w-full rounded-lg border border-border bg-card px-3 py-2 text-sm outline-none focus:border-emerald-400/60";
+const cardClass = "card";
 
 function stageTone(status: string): string {
-  if (status === "succeeded") return "text-emerald-300";
-  if (status === "running") return "text-sky-300";
-  if (status === "failed") return "text-rose-300";
+  if (status === "succeeded") return "text-emerald-700";
+  if (status === "running") return "text-blue-700";
+  if (status === "failed") return "text-rose-700";
   return "text-muted-foreground";
 }
 
 export default function ProjectDevelopPage() {
   const t = useTranslations("dev");
-  const tProjects = useTranslations("projects");
   const tErrors = useTranslations("errors");
   const params = useParams<{ id: string }>();
   const projectId = params.id;
@@ -139,8 +136,7 @@ export default function ProjectDevelopPage() {
         const chosen = picked[role] || candidates[role][0]?.id;
         if (chosen) agentIds[role] = chosen;
       }
-      const created = await apiRequest<DevRun>(
-        "/dev-runs",
+      const created = await apiRequest<DevRun>( "/dev-runs",
         {
           method: "POST",
           body: JSON.stringify({
@@ -179,7 +175,7 @@ export default function ProjectDevelopPage() {
 
   if (phase === "loading") {
     return (
-      <main className="mx-auto max-w-6xl px-4 py-10">
+      <main className="mx-auto flex w-full max-w-6xl flex-col px-6 py-8 lg:px-8">
         <p className="text-sm text-muted-foreground">{t("loading")}</p>
       </main>
     );
@@ -187,10 +183,10 @@ export default function ProjectDevelopPage() {
 
   if (phase === "anonymous") {
     return (
-      <main className="mx-auto max-w-6xl px-4 py-10">
+      <main className="mx-auto flex w-full max-w-6xl flex-col px-6 py-8 lg:px-8">
         <p className="text-sm text-muted-foreground">
           {t("loginRequired")}{" "}
-          <Link href="/login" className="text-emerald-300 underline">
+          <Link href="/login" className="text-emerald-700 underline">
             {t("login")}
           </Link>
         </p>
@@ -199,29 +195,22 @@ export default function ProjectDevelopPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10">
-      <PageHeader />
+    <main className="mx-auto flex w-full max-w-6xl flex-col px-6 py-8 lg:px-8">
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight">{t("title")}</h1>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             {project?.name ?? "—"} · {t("subtitle")}
           </p>
         </div>
-        <Link
-          href={`/projects/${projectId}`}
-          className="rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-white/5"
-        >
-          {tProjects("backToDetail")}
-        </Link>
       </div>
 
       {notice && (
-        <p className="mt-3 rounded-lg bg-emerald-400/10 p-2.5 text-xs text-emerald-300">{notice}</p>
+        <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{notice}</p>
       )}
       {error && (
-        <p className="mt-3 rounded-lg bg-rose-500/10 p-2.5 text-xs text-rose-300">{error}</p>
+        <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>
       )}
 
       <section className={`mt-5 ${cardClass}`}>
@@ -230,7 +219,7 @@ export default function ProjectDevelopPage() {
         </label>
         <textarea
           id="requirement"
-          className={`${inputClass} mt-1.5 min-h-[110px] font-mono text-xs`}
+          className={`${inputClass} mt-1.5 min-h-[110px] font-mono text-sm`}
           placeholder={t("requirementHint")}
           value={requirement}
           onChange={(event) => setRequirement(event.target.value)}
@@ -256,7 +245,7 @@ export default function ProjectDevelopPage() {
             </label>
           ))}
         </div>
-        <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+        <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
           <label className="text-xs text-muted-foreground">
             {t("rounds")}
             <select
@@ -278,7 +267,7 @@ export default function ProjectDevelopPage() {
                 type="button"
                 onClick={() => void handleCancel()}
                 disabled={busy}
-                className="rounded-lg border border-border px-3 py-2 text-xs hover:bg-white/5 disabled:opacity-50"
+                className="rounded-lg border border-border px-3 py-2 text-xs hover:bg-muted disabled:opacity-50"
               >
                 {t("cancel")}
               </button>
@@ -287,27 +276,27 @@ export default function ProjectDevelopPage() {
               type="button"
               onClick={() => void handleStart()}
               disabled={busy || missingRoles.length > 0}
-              className="rounded-lg bg-emerald-400/90 px-4 py-2 text-xs font-medium text-black hover:bg-emerald-300 disabled:opacity-50"
+              className="btn btn-primary"
             >
               {busy ? t("starting") : t("start")}
             </button>
           </div>
         </div>
         {missingRoles.length > 0 && (
-          <p className="mt-2 text-[11px] text-amber-300">
+          <p className="mt-2 text-sm text-amber-700">
             {t("missingRoles")}: {missingRoles.join(" / ")}
           </p>
         )}
-        <p className="mt-2 text-[11px] text-muted-foreground">{t("hint")}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{t("hint")}</p>
       </section>
 
       <section className={`mt-5 ${cardClass}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-sm font-medium">{t("historyTitle")}</h2>
-          <span className="text-[11px] text-muted-foreground">{t("historyHint")}</span>
+          <h2 className="text-base font-semibold">{t("historyTitle")}</h2>
+          <span className="text-xs text-muted-foreground">{t("historyHint")}</span>
         </div>
         {runs.length === 0 ? (
-          <p className="mt-2 text-xs text-muted-foreground">{t("historyEmpty")}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{t("historyEmpty")}</p>
         ) : (
           <ul className="mt-2 divide-y divide-border">
             {runs.map((item) => (
@@ -315,16 +304,16 @@ export default function ProjectDevelopPage() {
                 <button
                   type="button"
                   onClick={() => setRun(item)}
-                  className={`flex w-full flex-wrap items-center gap-x-3 gap-y-1 py-2 text-left text-[11px] hover:bg-white/[0.03] ${
-                    run?.id === item.id ? "text-emerald-300" : "text-muted-foreground"
+                  className={`flex w-full flex-wrap items-center gap-x-3 gap-y-1 py-2 text-left text-xs hover:bg-white/[0.03] ${
+                    run?.id === item.id ? "text-emerald-700" : "text-muted-foreground"
                   }`}
                 >
                   <span className="font-mono">{t(`status.${item.status}`)}</span>
                   <span>{t(`stages.${item.stage}`)}</span>
                   <span>{new Date(item.created_at).toLocaleString()}</span>
                   <span>{item.total_tokens} tok</span>
-                  {item.incremental && <span className="text-sky-300">{t("incremental")}</span>}
-                  {item.error_code && <span className="text-rose-300">{item.error_code}</span>}
+                  {item.incremental && <span className="text-blue-700">{t("incremental")}</span>}
+                  {item.error_code && <span className="text-rose-700">{item.error_code}</span>}
                 </button>
               </li>
             ))}
@@ -336,14 +325,14 @@ export default function ProjectDevelopPage() {
         <section className="mt-5 grid gap-4 lg:grid-cols-3">
           <div className={`${cardClass} lg:col-span-2`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-medium">{t("timeline")}</h2>
+              <h2 className="text-base font-semibold">{t("timeline")}</h2>
               <span className="text-xs text-muted-foreground">
                 {t("totalElapsed", { seconds: progress?.elapsed ?? 0 })} ·{" "}
                 {t("totalTokens", { tokens: progress?.tokens ?? 0 })}
               </span>
             </div>
             {progress?.current && (
-              <p className="mt-2 text-[11px] text-muted-foreground">
+              <p className="mt-2 text-sm text-muted-foreground">
                 {t("currentStage", { stage: t(`stages.${progress.current.stage}`) })} ·{" "}
                 {progress.current.agent_name ?? "platform"}
               </p>
@@ -363,7 +352,7 @@ export default function ProjectDevelopPage() {
                 return (
                   <li key={step.id} className="border-l border-border pl-3">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-mono text-emerald-300">{t(`stages.${step.stage}`)}</span>
+                      <span className="font-mono text-emerald-700">{t(`stages.${step.stage}`)}</span>
                       {step.round > 0 && <span className="text-muted-foreground">#{step.round}</span>}
                       <span className="text-muted-foreground">
                         {step.agent_name ?? "platform"}
@@ -380,20 +369,20 @@ export default function ProjectDevelopPage() {
                       )}
                     </div>
                     {step.error_message && (
-                      <p className="mt-1 text-[11px] text-rose-300">{step.error_message}</p>
+                      <p className="mt-1 text-sm text-rose-700">{step.error_message}</p>
                     )}
                     {text && (
                       <details className="mt-1">
-                        <summary className="cursor-pointer text-[11px] text-muted-foreground">
+                        <summary className="cursor-pointer text-xs text-muted-foreground">
                           {t("showOutput")}
                         </summary>
-                        <pre className="mt-1 max-h-72 overflow-auto rounded-lg bg-black/30 p-2 text-[11px] whitespace-pre-wrap">
+                        <pre className="mt-1 max-h-72 overflow-auto rounded-lg bg-muted p-2 text-xs whitespace-pre-wrap">
                           {text}
                         </pre>
                       </details>
                     )}
                     {step.stage === "test" && (
-                      <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                      <p className="mt-1 font-mono text-sm text-muted-foreground">
                         {t("testExit")}: {run.test_exit_code ?? "—"}
                       </p>
                     )}
@@ -407,11 +396,11 @@ export default function ProjectDevelopPage() {
           </div>
 
           <div className={cardClass}>
-            <h2 className="text-sm font-medium">{t("result")}</h2>
+            <h2 className="text-base font-semibold">{t("result")}</h2>
             <dl className="mt-2 space-y-1.5 text-xs">
               <div className="flex justify-between gap-2">
                 <dt className="text-muted-foreground">{t("testExit")}</dt>
-                <dd className={run.test_exit_code === 0 ? "text-emerald-300" : "text-rose-300"}>
+                <dd className={run.test_exit_code === 0 ? "text-emerald-700" : "text-rose-700"}>
                   {run.test_exit_code ?? "—"}
                 </dd>
               </div>
@@ -425,12 +414,12 @@ export default function ProjectDevelopPage() {
               </div>
             </dl>
             {run.error_code && (
-              <p className="mt-2 text-[11px] text-rose-300">
+              <p className="mt-2 text-sm text-rose-700">
                 {run.error_code}: {run.error_message}
               </p>
             )}
             {typeof run.output?.summary === "string" && (
-              <pre className="mt-3 max-h-72 overflow-auto rounded-lg bg-black/30 p-2 text-[11px] whitespace-pre-wrap">
+              <pre className="mt-3 max-h-72 overflow-auto rounded-lg bg-muted p-2 text-xs whitespace-pre-wrap">
                 {String(run.output.summary)}
               </pre>
             )}

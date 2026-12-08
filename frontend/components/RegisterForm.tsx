@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { ApiError, apiRequest } from "@/lib/api";
 import { localeEntries } from "@/lib/locales";
 import { writeSession, type TokenPairLike } from "@/lib/session";
-import { Link, useRouter } from "@/lib/navigation";
+import { useRouter } from "@/lib/navigation";
 
 type Phase = "idle" | "submitting" | "error";
 
@@ -56,7 +56,7 @@ export function RegisterForm() {
   return (
     <form onSubmit={handleSubmit} className="mt-8 space-y-4" noValidate>
       <div className="space-y-1.5">
-        <label htmlFor="displayName" className="block text-xs font-medium text-muted-foreground">
+        <label htmlFor="displayName" className="label">
           {t("displayName")}
         </label>
         <input
@@ -67,12 +67,12 @@ export function RegisterForm() {
           required
           maxLength={64}
           placeholder={t("displayNamePlaceholder")}
-          className="w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none transition-colors focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
+          className="input"
         />
       </div>
 
       <div className="space-y-1.5">
-        <label htmlFor="email" className="block text-xs font-medium text-muted-foreground">
+        <label htmlFor="email" className="label">
           {t("email")}
         </label>
         <input
@@ -82,12 +82,12 @@ export function RegisterForm() {
           autoComplete="email"
           required
           placeholder={t("emailPlaceholder")}
-          className="w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none transition-colors focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
+          className="input"
         />
       </div>
 
       <div className="space-y-1.5">
-        <label htmlFor="password" className="block text-xs font-medium text-muted-foreground">
+        <label htmlFor="password" className="label">
           {t("password")}
         </label>
         <input
@@ -98,19 +98,19 @@ export function RegisterForm() {
           required
           minLength={8}
           placeholder={t("passwordPlaceholder")}
-          className="w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none transition-colors focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
+          className="input"
         />
       </div>
 
       <div className="space-y-1.5">
-        <label htmlFor="locale" className="block text-xs font-medium text-muted-foreground">
+        <label htmlFor="locale" className="label">
           {t("accountLanguage")}
         </label>
         <select
           id="locale"
           name="locale"
           defaultValue={locale}
-          className="w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none transition-colors focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
+          className="input"
         >
           {localeEntries.map((entry) => (
             <option key={entry.code} value={entry.code}>
@@ -123,27 +123,20 @@ export function RegisterForm() {
       {phase === "error" && errorCode && (
         <p
           role="alert"
-          className="rounded-md bg-rose-500/10 px-3 py-2 text-xs leading-relaxed text-rose-300"
+          className="rounded-md bg-rose-50 px-3 py-2 text-sm leading-relaxed text-rose-700"
         >
           {tErrors.has(errorCode) ? tErrors(errorCode) : tErrors("UNKNOWN")}
-          <span className="ml-2 font-mono text-[10px] text-rose-400/70">{errorCode}</span>
+          <span className="ml-2 font-mono text-xs text-rose-600">{errorCode}</span>
         </p>
       )}
 
       <button
         type="submit"
         disabled={busy}
-        className="w-full rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+        className="btn btn-primary w-full"
       >
         {busy ? t("registerSubmitting") : t("registerSubmit")}
       </button>
-
-      <p className="text-center text-xs text-muted-foreground">
-        {t("haveAccount")}{" "}
-        <Link href="/login" className="text-primary transition-opacity hover:opacity-80">
-          {t("goSignIn")}
-        </Link>
-      </p>
     </form>
   );
 }

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 
-import { PageHeader } from "@/components/PageHeader";
 import { ApiError, apiRequest } from "@/lib/api";
 import { Link } from "@/lib/navigation";
 import { formatDateTime, type Project } from "@/lib/projects";
@@ -20,23 +19,22 @@ import {
 
 type Phase = "loading" | "anonymous" | "ready" | "error";
 
-const cardClass = "rounded-xl border border-border bg-white/[0.02] p-4";
-const inputClass =
-  "w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-foreground/40";
-const labelClass = "text-xs font-medium text-muted-foreground";
+const cardClass = "card";
+const inputClass = "w-full rounded-lg border border-border bg-card px-3 py-2 text-sm outline-none focus:border-border";
+const labelClass = "label";
 
 function statusTone(status: ProductionStatus): string {
-  if (status === "succeeded") return "text-emerald-300 border-emerald-400/40 bg-emerald-400/10";
-  if (status === "failed") return "text-rose-300 border-rose-400/40 bg-rose-400/10";
+  if (status === "succeeded") return "text-emerald-700 border-emerald-200 bg-emerald-50";
+  if (status === "failed") return "text-rose-700 border-rose-200 bg-rose-50";
   if (status === "cancelled") return "text-muted-foreground border-border";
-  return "text-sky-300 border-sky-400/40 bg-sky-400/10";
+  return "text-blue-700 border-blue-200 bg-blue-50";
 }
 
 function stepTone(status: string): string {
-  if (status === "succeeded") return "border-emerald-400/60 bg-emerald-400/20 text-emerald-200";
-  if (status === "running") return "border-sky-400/60 bg-sky-400/20 text-sky-200";
-  if (status === "failed") return "border-rose-400/60 bg-rose-400/20 text-rose-200";
-  if (status === "skipped") return "border-border bg-white/5 text-muted-foreground";
+  if (status === "succeeded") return "border-emerald-400/60 bg-emerald-400/20 text-emerald-700";
+  if (status === "running") return "border-blue-400/60 bg-blue-400/20 text-blue-200";
+  if (status === "failed") return "border-rose-400/60 bg-rose-400/20 text-rose-700";
+  if (status === "skipped") return "border-border bg-muted text-muted-foreground";
   return "border-border text-muted-foreground";
 }
 
@@ -79,8 +77,8 @@ export default function ProjectProductionPage() {
       if (!quiet) setPhase("loading");
       try {
         const [projectData, listData] = await Promise.all([
-          apiRequest<Project>(`/projects/${projectId}`),
-          apiRequest<ProductionRunList>(`/projects/${projectId}/production-runs`),
+          apiRequest<Project>(`/projects/${projectId}`, {}, { auth: true }),
+          apiRequest<ProductionRunList>(`/projects/${projectId}/production-runs`, {}, { auth: true }),
         ]);
         setProject(projectData);
         setRuns(listData.items);
@@ -126,6 +124,7 @@ export default function ProjectProductionPage() {
             max_fix_rounds: maxFixRounds,
           }),
         },
+        { auth: true },
       );
       setNotice(t("noticeStarted"));
       setRequirement("");
@@ -146,6 +145,7 @@ export default function ProjectProductionPage() {
       const next = await apiRequest<ProductionRun>(
         `/production-runs/${run.id}/${action}`,
         { method: "POST" },
+        { auth: true },
       );
       setNotice(action === "cancel" ? t("noticeCancelled") : t("noticeRetried"));
       setSelectedId(next.id);
@@ -159,8 +159,7 @@ export default function ProjectProductionPage() {
 
   if (phase === "loading") {
     return (
-      <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-6 px-5 py-8">
-        <PageHeader />
+      <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-5 py-8 lg:px-8">
         <p className="text-sm text-muted-foreground">{t("loading")}</p>
       </main>
     );
@@ -168,8 +167,7 @@ export default function ProjectProductionPage() {
 
   if (phase === "anonymous") {
     return (
-      <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-6 px-5 py-8">
-        <PageHeader />
+      <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-5 py-8 lg:px-8">
         <p className="text-sm text-muted-foreground">{t("loginRequired")}</p>
         <Link className="text-sm underline" href="/login">
           {tProjects("loginNow")}
@@ -181,38 +179,26 @@ export default function ProjectProductionPage() {
   const activeStage = selected ? stageIndex(selected.stage) : -1;
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-5 px-5 py-8">
-      <PageHeader />
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-5 py-8 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-semibold">{t("title")}</h1>
-            <span className="rounded-full border border-border px-2 py-0.5 text-[11px] uppercase tracking-wide text-muted-foreground">
-              {t("badge")}
-            </span>
-          </div>
+          <h1 className="text-2xl font-semibold">{t("title")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {project ? project.name : projectId} · {t("subtitle")}
           </p>
         </div>
-        <Link
-          className="rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-white/5"
-          href={`/projects/${projectId}`}
-        >
-          ← {tProjects("title")}
-        </Link>
       </div>
 
       {notice && (
-        <p className="rounded-lg bg-emerald-400/10 p-2.5 text-xs text-emerald-300">{notice}</p>
+        <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>
       )}
       {error && (
-        <p className="rounded-lg bg-rose-500/10 p-2.5 text-xs text-rose-300">{error}</p>
+        <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>
       )}
 
       <section className={cardClass}>
-        <h2 className="text-sm font-semibold">{t("startTitle")}</h2>
-        <p className="mt-1 text-xs text-muted-foreground">{t("startHint")}</p>
+        <h2 className="text-base font-semibold">{t("startTitle")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t("startHint")}</p>
         <textarea
           className={`${inputClass} mt-3 min-h-28`}
           value={requirement}
@@ -236,7 +222,7 @@ export default function ProjectProductionPage() {
           </div>
           <button
             type="button"
-            className="rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-3 py-2 text-xs text-emerald-300 hover:bg-emerald-400/15 disabled:opacity-50"
+            className="btn btn-secondary btn-sm"
             disabled={busy || requirement.trim().length < 10}
             onClick={() => void startRun()}
           >
@@ -245,11 +231,11 @@ export default function ProjectProductionPage() {
         </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
+      <div className={`grid gap-4 ${selected ? "lg:grid-cols-[320px_1fr]" : ""}`}>
         <section className={cardClass}>
-          <h2 className="text-sm font-semibold">{t("historyTitle")}</h2>
+          <h2 className="text-base font-semibold">{t("historyTitle")}</h2>
           {runs.length === 0 ? (
-            <p className="mt-2 text-xs text-muted-foreground">{t("historyEmpty")}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{t("historyEmpty")}</p>
           ) : (
             <ul className="mt-3 space-y-2">
               {runs.map((run) => (
@@ -257,20 +243,20 @@ export default function ProjectProductionPage() {
                   <button
                     type="button"
                     className={`w-full rounded-lg border px-2.5 py-2 text-left text-xs ${
-                      selected?.id === run.id ? "border-foreground/40 bg-white/5" : "border-border"
+                      selected?.id === run.id ? "border-border bg-muted" : "border-border"
                     }`}
                     onClick={() => setSelectedId(run.id)}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px]">{run.id.slice(0, 8)}</span>
-                      <span className={`rounded-full border px-1.5 py-0.5 text-[10px] ${statusTone(run.status)}`}>
+                      <span className="font-mono text-xs">{run.id.slice(0, 8)}</span>
+                      <span className={`rounded-full border px-1.5 py-0.5 text-xs ${statusTone(run.status)}`}>
                         {t(`status_${run.status}`)}
                       </span>
                     </div>
                     <div className="mt-1 line-clamp-2 text-muted-foreground">
                       {run.requirement_text}
                     </div>
-                    <div className="mt-1 text-[10px] text-muted-foreground">
+                    <div className="mt-1 text-sm text-muted-foreground">
                       {formatDateTime(run.created_at, locale)}
                     </div>
                   </button>
@@ -280,21 +266,19 @@ export default function ProjectProductionPage() {
           )}
         </section>
 
-        <section className={cardClass}>
-          {!selected ? (
-            <p className="text-xs text-muted-foreground">{t("runEmpty")}</p>
-          ) : (
+        {selected ? (
+          <section className={cardClass}>
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-semibold">{t("runTitle")}</h2>
-                  <p className="mt-1 font-mono text-[11px] text-muted-foreground">{selected.id}</p>
+                  <h2 className="text-base font-semibold">{t("runTitle")}</h2>
+                  <p className="mt-1 font-mono text-sm text-muted-foreground">{selected.id}</p>
                 </div>
                 <div className="flex gap-2">
                   {isActiveProduction(selected.status) && (
                     <button
                       type="button"
-                      className="rounded-lg border border-rose-400/40 bg-rose-400/10 px-2.5 py-1.5 text-xs text-rose-300 disabled:opacity-50"
+                      className="btn btn-secondary btn-sm text-rose-700"
                       disabled={acting}
                       onClick={() => void act(selected, "cancel")}
                     >
@@ -304,7 +288,7 @@ export default function ProjectProductionPage() {
                   {(selected.status === "failed" || selected.status === "cancelled") && (
                     <button
                       type="button"
-                      className="rounded-lg border border-sky-400/40 bg-sky-400/10 px-2.5 py-1.5 text-xs text-sky-300 disabled:opacity-50"
+                      className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs text-blue-700 disabled:opacity-50"
                       disabled={acting}
                       onClick={() => void act(selected, "retry")}
                     >
@@ -321,7 +305,7 @@ export default function ProjectProductionPage() {
                   return (
                     <li
                       key={stage}
-                      className={`rounded-lg border px-2 py-1.5 text-[11px] ${stepTone(status)}`}
+                      className={`rounded-lg border px-2 py-1.5 text-xs ${stepTone(status)}`}
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span>{t(`stage_${stage}`)}</span>
@@ -341,18 +325,17 @@ export default function ProjectProductionPage() {
                   <dt className={labelClass}>{t("appUrl")}</dt>
                   <dd className="mt-0.5 break-all">
                     {selected.app_url ? (
-                      <a className="text-emerald-300 underline" href={selected.app_url}>
+                      <a className="text-emerald-700 underline" href={selected.app_url}>
                         {selected.app_url}
                       </a>
-                    ) : (
-                      "—"
+                    ) : ( "—"
                     )}
                   </dd>
                 </div>
               </dl>
 
               {selected.error_message && (
-                <div className="mt-3 rounded-lg bg-rose-500/10 p-2.5 text-xs text-rose-300">
+                <div className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">
                   <div className="font-medium">{selected.error_code}</div>
                   <div className="mt-1 whitespace-pre-wrap break-words">{selected.error_message}</div>
                 </div>
@@ -360,17 +343,17 @@ export default function ProjectProductionPage() {
 
               <div className="mt-4 flex flex-wrap gap-2 text-xs">
                 {selected.dev_run_id && (
-                  <Link className="rounded-lg border border-border px-2.5 py-1.5 hover:bg-white/5" href={`/projects/${projectId}/develop`}>
+                  <Link className="rounded-lg border border-border px-2.5 py-1.5 hover:bg-muted" href={`/projects/${projectId}/develop`}>
                     {t("openDev")} →
                   </Link>
                 )}
                 {selected.build_id && (
-                  <Link className="rounded-lg border border-border px-2.5 py-1.5 hover:bg-white/5" href={`/projects/${projectId}/builds`}>
+                  <Link className="rounded-lg border border-border px-2.5 py-1.5 hover:bg-muted" href={`/projects/${projectId}/builds`}>
                     {t("openBuild")} →
                   </Link>
                 )}
                 {selected.deployment_id && (
-                  <Link className="rounded-lg border border-border px-2.5 py-1.5 hover:bg-white/5" href={`/projects/${projectId}/deploy`}>
+                  <Link className="rounded-lg border border-border px-2.5 py-1.5 hover:bg-muted" href={`/projects/${projectId}/deploy`}>
                     {t("openDeploy")} →
                   </Link>
                 )}
@@ -378,13 +361,13 @@ export default function ProjectProductionPage() {
 
               <div className="mt-4">
                 <h3 className={labelClass}>{t("requirementLabel")}</h3>
-                <p className="mt-1 whitespace-pre-wrap break-words text-xs text-muted-foreground">
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">
                   {selected.requirement_text}
                 </p>
               </div>
             </>
-          )}
-        </section>
+          </section>
+        ) : null}
       </div>
     </main>
   );

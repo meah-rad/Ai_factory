@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
-import { PageHeader } from "@/components/PageHeader";
 import { ApiError, apiRequest } from "@/lib/api";
 import { Link } from "@/lib/navigation";
 import {
@@ -43,8 +42,7 @@ export default function TemplatesPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await apiRequest<TemplateOut[]>(
-        "/templates",
+      const data = await apiRequest<TemplateOut[]>( "/templates",
         {},
         { auth: true },
       );
@@ -140,10 +138,9 @@ export default function TemplatesPage() {
   };
 
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-6 p-6">
-      <PageHeader />
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
 
-      <section className="flex flex-wrap items-end justify-between gap-3">
+      <section className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">
             {t("title")}
@@ -168,7 +165,7 @@ export default function TemplatesPage() {
         </p>
       ) : null}
       {notice ? (
-        <p className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-400">
+        <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
           {notice}
         </p>
       ) : null}
@@ -198,14 +195,14 @@ export default function TemplatesPage() {
                 <span className="font-medium">
                   {templateName(item, locale)}
                 </span>
-                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                   {item.is_builtin ? t("builtin") : t("team")}
                 </span>
               </div>
-              <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+              <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
                 {templateDescription(item, locale)}
               </p>
-              <p className="mt-2 font-mono text-[11px] text-muted-foreground">
+              <p className="mt-2 font-mono text-sm text-muted-foreground">
                 {item.key} · {item.file_count} {t("files")}
               </p>
             </button>
@@ -220,7 +217,7 @@ export default function TemplatesPage() {
                   <h2 className="text-lg font-semibold">
                     {templateName(current, locale)}
                   </h2>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">
                     {current.category} · {current.skills.join(", ") || t("noSkills")}
                   </p>
                 </div>
@@ -235,11 +232,11 @@ export default function TemplatesPage() {
               </header>
 
               {detail ? (
-                <div className="rounded-lg bg-muted/40 p-3">
-                  <p className="mb-2 text-xs font-medium text-muted-foreground">
+                <div className="rounded-lg bg-muted p-3">
+                  <p className="mb-2 text-sm font-medium text-muted-foreground">
                     {t("fileList")}
                   </p>
-                  <ul className="grid gap-1 font-mono text-[11px] text-muted-foreground sm:grid-cols-2">
+                  <ul className="grid gap-1 font-mono text-xs text-muted-foreground sm:grid-cols-2">
                     {detail.files.map((file) => (
                       <li key={file.path}>
                         {file.path}{" "}
@@ -312,18 +309,18 @@ export default function TemplatesPage() {
                   type="button"
                   onClick={() => void instantiate()}
                   disabled={busy}
-                  className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                  className="btn btn-primary"
                 >
                   {busy ? t("creating") : t("createProject")}
                 </button>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   {t("createHint")}
                 </p>
               </div>
 
               {result ? (
-                <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-4 text-sm">
-                  <p className="font-medium text-emerald-400">
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm">
+                  <p className="font-medium text-emerald-700">
                     {t("resultTitle")}
                   </p>
                   <p className="mt-1 text-muted-foreground">
@@ -333,7 +330,7 @@ export default function TemplatesPage() {
                     })}
                   </p>
                   {result.skills_missing.length > 0 ? (
-                    <p className="mt-1 text-xs text-amber-400">
+                    <p className="mt-1 text-sm text-amber-700">
                       {t("missingSkills", {
                         skills: result.skills_missing.join(", "),
                       })}
@@ -342,13 +339,13 @@ export default function TemplatesPage() {
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Link
                       href={`/projects/${result.project_id}/workspace`}
-                      className="rounded-md border border-border px-3 py-1.5 text-xs hover:border-primary"
+                      className="btn btn-secondary btn-sm"
                     >
                       {t("openWorkspace")}
                     </Link>
                     <Link
                       href={`/projects/${result.project_id}/production`}
-                      className="rounded-md border border-border px-3 py-1.5 text-xs hover:border-primary"
+                      className="btn btn-secondary btn-sm"
                     >
                       {t("openProduction")}
                     </Link>

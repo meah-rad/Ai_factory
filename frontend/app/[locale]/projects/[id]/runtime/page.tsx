@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 
-import { PageHeader } from "@/components/PageHeader";
 import { ApiError, apiRequest } from "@/lib/api";
 import { readSession } from "@/lib/session";
 import {
@@ -14,7 +13,7 @@ import {
   formatSampleTime,
 } from "@/lib/runtime";
 
-const cardClass = "rounded-2xl border border-border bg-card/60 p-4";
+const cardClass = "card";
 
 function anomalyLabel(key: string): string {
   return `anomaly_${key}`;
@@ -27,8 +26,7 @@ export default function RuntimePage() {
   const params = useParams<{ id: string }>();
   const projectId = params.id;
 
-  const [phase, setPhase] = useState<"loading" | "anonymous" | "ready" | "error">(
-    "loading",
+  const [phase, setPhase] = useState<"loading" | "anonymous" | "ready" | "error">( "loading",
   );
   const [overview, setOverview] = useState<RuntimeOverview | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -144,146 +142,150 @@ export default function RuntimePage() {
 
   if (phase === "anonymous") {
     return (
-      <main className="mx-auto max-w-5xl px-6 py-10">
-        <PageHeader />
-        <p className="mt-10 text-sm text-slate-400">{t("loginRequired")}</p>
+      <main className="mx-auto flex w-full max-w-5xl flex-col px-6 py-8 lg:px-8">
+        <p className="mt-10 text-sm text-muted-foreground">{t("loginRequired")}</p>
       </main>
     );
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10">
-      <PageHeader />
-
-      <header className="mt-8 flex flex-wrap items-center justify-between gap-3">
+    <main className="mx-auto flex w-full max-w-6xl flex-col px-6 py-8 lg:px-8">
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="mb-1 inline-flex items-center gap-2 rounded-full border border-cyan-400/40 bg-cyan-400/10 px-2.5 py-0.5 text-xs text-cyan-300">
-            {t("badge")}
-          </div>
-          <h1 className="text-xl font-semibold">{t("title")}</h1>
-          <p className="text-sm text-slate-400">{t("subtitle")}</p>
+          <h1 className="text-2xl font-semibold">{t("title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => void load()}
-            className="rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-white/5"
+            className="btn btn-secondary btn-sm"
+            type="button"
           >
             {t("refresh")}
           </button>
           <button
             onClick={() => void handleSample()}
             disabled={busy !== null}
-            className="rounded-lg border border-cyan-400/40 bg-cyan-400/10 px-3 py-1.5 text-xs text-cyan-300 hover:bg-cyan-400/15 disabled:opacity-50"
+            className="btn btn-primary btn-sm"
+            type="button"
           >
             {busy === "sample" ? t("sampling") : t("sample")}
           </button>
         </div>
       </header>
 
-      {notice && (
-        <p className="mt-3 rounded-lg bg-emerald-400/10 p-2.5 text-xs text-emerald-300">{notice}</p>
-      )}
-      {error && (
-        <p className="mt-3 rounded-lg bg-rose-400/10 p-2.5 text-xs text-rose-300">{error}</p>
-      )}
+      {notice ? (
+        <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+          {notice}
+        </p>
+      ) : null}
+      {error ? (
+        <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+          {error}
+        </p>
+      ) : null}
 
-      {phase === "loading" && <p className="mt-8 text-sm text-slate-400">{t("loading")}</p>}
+      {phase === "loading" ? (
+        <p className="mt-6 text-sm text-muted-foreground">{t("loading")}</p>
+      ) : null}
 
-      {phase === "ready" && items.length === 0 && (
-        <div className="mt-8 rounded-2xl border border-dashed border-border p-8 text-center">
-          <p className="text-sm text-slate-300">{t("empty")}</p>
-          <p className="mt-1 text-xs text-slate-500">{t("emptyHint")}</p>
+      {phase === "ready" && items.length === 0 ? (
+        <div className="mt-6 rounded-xl border border-dashed border-border bg-card px-6 py-10 text-center">
+          <p className="text-sm font-medium">{t("empty")}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("emptyHint")}</p>
         </div>
-      )}
+      ) : null}
 
-      <div className="mt-6 grid gap-3 md:grid-cols-2">
-        {items.map((item) => {
-          const running = item.container_status === "running";
-          return (
-            <div
-              key={item.deployment_id}
-              className={`${cardClass} ${selected === item.deployment_id ? "border-cyan-400/50" : ""}`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <button
-                  onClick={() => setSelected(item.deployment_id)}
-                  className="text-left font-mono text-sm hover:text-cyan-300"
-                >
-                  {item.container_name}
-                </button>
-                <span
-                  className={`rounded-full border px-2 py-0.5 text-[11px] ${
-                    running
-                      ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300"
-                      : "border-rose-400/40 bg-rose-400/10 text-rose-300"
-                  }`}
-                >
-                  {item.container_status}
-                </span>
-              </div>
-              <dl className="mt-3 grid grid-cols-2 gap-y-1.5 text-xs text-slate-400">
-                <div>rev v{item.revision}</div>
-                <div>: {item.port}</div>
-                <div>CPU {item.cpu_pct.toFixed(1)}%</div>
-                <div>MEM {item.mem_mb.toFixed(1)} MB</div>
-                <div className="col-span-2 truncate">
-                  <a href={item.url} target="_blank" rel="noreferrer" className="text-cyan-300 hover:underline">
-                    {item.url}
-                  </a>
+      {items.length > 0 ? (
+        <div className="mt-6 grid gap-4 md:grid-cols-2">
+          {items.map((item) => {
+            const running = item.container_status === "running";
+            const active = selected === item.deployment_id;
+            return (
+              <article
+                key={item.deployment_id}
+                className={`card flex flex-col gap-3 ${active ? "ring-1 ring-primary/30" : ""}`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <button
+                    onClick={() => setSelected(item.deployment_id)}
+                    type="button"
+                    className="truncate text-left font-mono text-sm font-medium hover:text-primary"
+                  >
+                    {item.container_name}
+                  </button>
+                  <span className={`badge ${running ? "badge-success" : "badge-danger"}`}>
+                    {item.container_status}
+                  </span>
                 </div>
-                {item.started_at && (
-                  <div className="col-span-2 truncate">start {item.started_at}</div>
-                )}
-              </dl>
-              {item.anomalies.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {item.anomalies.map((code) => (
-                    <span
-                      key={code}
-                      className="rounded border border-amber-400/40 bg-amber-400/10 px-1.5 py-0.5 text-[11px] text-amber-300"
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
+                  <div>rev v{item.revision}</div>
+                  <div>:{item.port}</div>
+                  <div>CPU {item.cpu_pct.toFixed(1)}%</div>
+                  <div>MEM {item.mem_mb.toFixed(1)} MB</div>
+                  <div className="col-span-2 truncate">
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-primary hover:underline"
                     >
-                      {t(anomalyLabel(code) as never)}
-                    </span>
-                  ))}
+                      {item.url}
+                    </a>
+                  </div>
+                  {item.started_at ? (
+                    <div className="col-span-2 truncate">start {item.started_at}</div>
+                  ) : null}
+                </dl>
+                {item.anomalies.length > 0 ? (
+                  <div className="flex flex-wrap gap-1">
+                    {item.anomalies.map((code) => (
+                      <span key={code} className="badge badge-warning">
+                        {t(anomalyLabel(code) as never)}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+                <div className="mt-auto flex gap-2">
+                  <button
+                    onClick={() => void handleRestart(item.deployment_id)}
+                    disabled={busy !== null || !running}
+                    className="btn btn-secondary btn-sm"
+                    type="button"
+                  >
+                    {busy === item.deployment_id ? t("restarting") : t("restart")}
+                  </button>
+                  <button
+                    onClick={() => setSelected(item.deployment_id)}
+                    className="btn btn-secondary btn-sm"
+                    type="button"
+                  >
+                    {t("logs")}
+                  </button>
                 </div>
-              )}
-              <div className="mt-3 flex gap-2">
-                <button
-                  onClick={() => void handleRestart(item.deployment_id)}
-                  disabled={busy !== null || !running}
-                  className="rounded-lg border border-border px-2.5 py-1 text-xs hover:bg-white/5 disabled:opacity-50"
-                >
-                  {busy === item.deployment_id ? t("restarting") : t("restart")}
-                </button>
-                <button
-                  onClick={() => setSelected(item.deployment_id)}
-                  className="rounded-lg border border-border px-2.5 py-1 text-xs hover:bg-white/5"
-                >
-                  {t("logs")}
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : null}
 
-      {selectedItem && (
-        <div className="mt-8 grid gap-4 lg:grid-cols-2">
-          <section className={cardClass}>
-            <h2 className="text-sm font-medium">{t("logsTitle")}</h2>
-            <div className="mt-3 max-h-[420px] overflow-auto rounded-lg bg-black/40 p-3 font-mono text-[11px] leading-5 text-slate-300">
+      {selectedItem ? (
+        <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          <section className="card">
+            <h2 className="text-base font-semibold">{t("logsTitle")}</h2>
+            <div className="mt-3 max-h-[420px] overflow-auto rounded-lg border border-border bg-muted p-3 font-mono text-[13px] leading-6 text-slate-700">
               {logs === null ? (
-                <p className="text-slate-500">{t("loading")}</p>
+                <p className="text-muted-foreground">{t("loading")}</p>
               ) : logs.items.length === 0 ? (
-                <p className="text-slate-500">{t("logsEmpty")}</p>
+                <p className="text-muted-foreground">{t("logsEmpty")}</p>
               ) : (
                 logs.items.map((entry) => (
                   <div key={entry.id} className="whitespace-pre-wrap break-words">
-                    {entry.ts && (
-                      <span className="mr-2 text-slate-600">
+                    {entry.ts ? (
+                      <span className="mr-2 text-muted-foreground">
                         {formatSampleTime(entry.ts, locale)}
                       </span>
-                    )}
+                    ) : null}
                     {entry.message}
                   </div>
                 ))
@@ -291,37 +293,41 @@ export default function RuntimePage() {
             </div>
           </section>
 
-          <section className={cardClass}>
-            <h2 className="text-sm font-medium">{t("statsTitle")}</h2>
+          <section className="card">
+            <h2 className="text-base font-semibold">{t("statsTitle")}</h2>
             {stats.length === 0 ? (
-              <p className="mt-3 text-xs text-slate-500">{t("statsEmpty")}</p>
+              <p className="mt-3 text-sm text-muted-foreground">{t("statsEmpty")}</p>
             ) : (
-              <table className="mt-3 w-full text-left text-xs">
-                <thead className="text-slate-500">
-                  <tr>
-                    <th className="py-1">{t("time")}</th>
-                    <th>CPU%</th>
-                    <th>MEM MB</th>
-                    <th>{t("net")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {stats.map((row) => (
-                    <tr key={row.id} className="border-t border-white/5 text-slate-300">
-                      <td className="py-1">{formatSampleTime(row.sampled_at, locale)}</td>
-                      <td>{row.cpu_pct.toFixed(1)}</td>
-                      <td>{row.mem_mb.toFixed(1)}</td>
-                      <td>
-                        ↓{row.net_rx_mb.toFixed(1)} / ↑{row.net_tx_mb.toFixed(1)}
-                      </td>
+              <div className="mt-3 overflow-hidden rounded-lg border border-border">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>{t("time")}</th>
+                      <th>CPU%</th>
+                      <th>MEM MB</th>
+                      <th>{t("net")}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {stats.map((row) => (
+                      <tr key={row.id}>
+                        <td className="whitespace-nowrap">
+                          {formatSampleTime(row.sampled_at, locale)}
+                        </td>
+                        <td>{row.cpu_pct.toFixed(1)}</td>
+                        <td>{row.mem_mb.toFixed(1)}</td>
+                        <td className="whitespace-nowrap">
+                          ↓{row.net_rx_mb.toFixed(1)} / ↑{row.net_tx_mb.toFixed(1)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
         </div>
-      )}
+      ) : null}
     </main>
   );
 }

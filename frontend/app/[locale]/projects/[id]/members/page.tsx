@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 
-import { PageHeader } from "@/components/PageHeader";
 import { ApiError, apiRequest } from "@/lib/api";
 import { canRole, useTeamRole } from "@/lib/permissions";
 
@@ -116,50 +115,49 @@ export default function ProjectMembersPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <PageHeader />
-      <section className="mt-10">
+    <main className="mx-auto w-full max-w-5xl space-y-6 px-6 py-8 lg:px-8">
+      <section>
         <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
       </section>
 
       {error ? (
-        <p className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+        <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
           {error}
         </p>
       ) : null}
       {notice ? (
-        <p className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
           {notice}
         </p>
       ) : null}
 
-      <section className="rounded-2xl border border-border bg-surface/60 p-5">
-        <h2 className="text-sm font-semibold">{t("hintTitle")}</h2>
+      <section className="card">
+        <h2 className="text-base font-semibold">{t("hintTitle")}</h2>
         <p className="mt-2 text-sm text-muted-foreground">{t("hint")}</p>
       </section>
 
       {canManage ? (
         <form
           onSubmit={addMember}
-          className="flex flex-col gap-3 rounded-2xl border border-border bg-surface/60 p-5 sm:flex-row sm:items-end"
+          className="card flex flex-col gap-4 sm:flex-row sm:items-end"
         >
-          <label className="flex-1 text-sm">
-            <span className="mb-1 block text-muted-foreground">{t("email")}</span>
+          <label className="flex-1">
+            <span className="label">{t("email")}</span>
             <input
               name="email"
               type="email"
               required
               placeholder="member@example.com"
-              className="w-full rounded-lg border border-border bg-background px-3 py-2"
+              className="input"
             />
           </label>
-          <label className="text-sm">
-            <span className="mb-1 block text-muted-foreground">{t("role")}</span>
+          <label>
+            <span className="label">{t("role")}</span>
             <select
               name="role"
               defaultValue="viewer"
-              className="rounded-lg border border-border bg-background px-3 py-2"
+              className="input w-auto"
             >
               <option value="viewer">{t("roles.viewer")}</option>
               <option value="editor">{t("roles.editor")}</option>
@@ -168,20 +166,20 @@ export default function ProjectMembersPage() {
           <button
             type="submit"
             disabled={busy}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+            className="btn btn-primary"
           >
             {t("add")}
           </button>
         </form>
       ) : (
-        <p className="rounded-xl border border-border bg-surface/60 px-4 py-3 text-sm text-muted-foreground">
+        <p className="card text-sm text-muted-foreground">
           {t("readOnly")}
         </p>
       )}
 
-      <section className="overflow-hidden rounded-2xl border border-border">
-        <table className="w-full text-sm">
-          <thead className="bg-surface/80 text-left text-xs text-muted-foreground">
+      <section className="overflow-hidden rounded-xl border border-border bg-card">
+        <table className="table min-w-[560px]">
+          <thead>
             <tr>
               <th className="px-4 py-3">{t("name")}</th>
               <th className="px-4 py-3">{t("email")}</th>
@@ -213,7 +211,7 @@ export default function ProjectMembersPage() {
                         value={member.role}
                         disabled={busy}
                         onChange={(event) => void changeRole(member, event.target.value)}
-                        className="rounded-lg border border-border bg-background px-2 py-1"
+                        className="input w-auto py-1"
                       >
                         <option value="viewer">{t("roles.viewer")}</option>
                         <option value="editor">{t("roles.editor")}</option>
@@ -228,7 +226,7 @@ export default function ProjectMembersPage() {
                         type="button"
                         disabled={busy}
                         onClick={() => void removeMember(member)}
-                        className="rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs text-rose-300 hover:bg-rose-500/10"
+                        className="btn btn-secondary btn-sm text-rose-700"
                       >
                         {t("remove")}
                       </button>
@@ -240,6 +238,6 @@ export default function ProjectMembersPage() {
           </tbody>
         </table>
       </section>
-    </div>
+    </main>
   );
 }

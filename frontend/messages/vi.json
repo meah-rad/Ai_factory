@@ -19,7 +19,7 @@
     "market": "Chợ ứng dụng"
   },
   "home": {
-    "badge": "Hoàn thành Ngày 3 · tài khoản và đội nhóm đã hoạt động",
+    "badge": "v1.0.0 · Kế hoạch 30 ngày đã hoàn tất",
     "heroLine1": "Biến yêu cầu thành",
     "heroLine2": "phần mềm có thể triển khai",
     "heroSubtitle": "Lập trình viên không còn phải viết mã bằng tay: bạn mô tả nhu cầu, nền tảng soạn PRD, chia nhỏ công việc, điều phối nhiều agent, chạy kiểm thử, tự sửa lỗi, đóng gói image và phát hành thành ứng dụng độc lập. Đội ngũ chỉ cần nêu yêu cầu, đặt quy tắc và nghiệm thu kết quả.",
@@ -44,32 +44,51 @@
       "unreachableDetail": "Không kết nối được máy chủ. Dùng docker compose ps để kiểm tra container backend có trạng thái healthy."
     },
     "capabilities": {
-      "title": "Những gì đã hoàn thành",
-      "badge": "xong",
-      "items": [
-        "Kiến trúc và quy ước API đã chốt: 11 mô-đun (M01–M11), 46 mã lỗi, quy tắc phân trang con trỏ và SSE",
-        "Sổ đăng ký ngôn ngữ kèm ánh xạ trường: thêm một ngôn ngữ chỉ là thêm một dòng dữ liệu và một tệp từ điển, không sửa mã",
-        "Tài khoản và đội nhóm: JWT access kèm refresh token luân chuyển có phát hiện tái sử dụng, bốn vai trò, truy cập chéo đội luôn 404",
-        "Bộ bốn dịch vụ Docker: PostgreSQL 16 / Redis 7 / FastAPI / Next.js, tất cả đều có health check",
-        "Một khuôn lỗi thống nhất kèm request_id trên mọi phản hồi; giao diện lấy bản dịch theo mã lỗi, máy chủ không trả về văn bản đã bản địa hóa",
-        "Migration cơ sở dữ liệu tự động áp dụng khi container khởi động, được quản lý phiên bản bằng Alembic và chỉ tiến về phía trước",
-        "Đã thiết kế phân tích sử dụng ứng dụng (M11): lượng truy cập, mức tiêu thụ tài nguyên và điểm tiềm năng có thể giải thích"
+      "title": "Một đường từ yêu cầu đến phát hành",
+      "eyebrow": "Năng lực",
+      "subtitle": "Không cần viết mã thủ công: nền tảng biến yêu cầu thành kế hoạch, điều phối agent, chạy kiểm thử và build, rồi triển khai ứng dụng thành dịch vụ riêng.",
+      "cards": [
+        {
+          "title": "Yêu cầu là đầu vào",
+          "body": "Yêu cầu viết bằng ngôn ngữ tự nhiên được chuyển thành PRD, phân rã công việc và kế hoạch thực thi, mọi thay đổi đều có phiên bản."
+        },
+        {
+          "title": "Nhiều agent phối hợp",
+          "body": "Agent lập kế hoạch, phát triển và sửa lỗi kiểm thử làm việc riêng; thất bại tự động thử lại, mọi lệnh đều lưu trong nhật ký workspace."
+        },
+        {
+          "title": "Sản xuất một chạm",
+          "body": "Yêu cầu → kế hoạch → mã → kiểm thử → image → triển khai chạy trong một dây chuyền, xem lại được và tính được chi phí."
+        },
+        {
+          "title": "Workspace truy vết được",
+          "body": "Mỗi dự án có workspace Git, ảnh chụp tệp và bản ghi chạy trên giao diện, so sánh được theo commit và theo lần chạy."
+        },
+        {
+          "title": "Triển khai độc lập",
+          "body": "Mỗi ứng dụng có container và tên miền riêng; khởi động, dừng, quay lui, log và tài nguyên đều thao tác trên trang."
+        },
+        {
+          "title": "Đội nhóm và đo lường",
+          "body": "Bốn cấp vai trò, cách ly giữa các đội, nhật ký kiểm toán, cùng mức sử dụng và chi phí gọi theo từng đội."
+        }
       ]
     },
     "next": {
-      "title": "Kế hoạch Ngày 4: trung tâm dự án",
-      "badge": "chưa bắt đầu",
+      "title": "Ba bước để bắt đầu",
+      "badge": "Bắt đầu",
       "items": [
-        "Tạo, liệt kê và xem chi tiết dự án cùng cấu hình công nghệ",
-        "Mô tả yêu cầu, địa chỉ Git và nhánh mặc định cho từng dự án",
-        "Máy trạng thái dự án: nháp / đang phát triển / đã phát hành, nối với M08",
-        "Quyền dự án kế thừa vai trò đội nhóm; truy cập chéo đội vẫn trả 404"
+        "Đăng ký tài khoản và tạo đội",
+        "Tạo dự án và viết yêu cầu đầu tiên",
+        "Mở dự án, bấm Sản xuất và chờ ứng dụng lên sóng"
       ]
     },
     "footer": {
-      "phase": "Kế hoạch 30 ngày · Giai đoạn 1 (3/5)",
-      "docs": "ARCHITECTURE / MODULES / API_CONVENTIONS"
-    }
+      "phase": "v1.0.0 · nghiệm thu phát hành"
+    },
+    "heroPrimary": "Mở dự án",
+    "heroSecondary": "Đăng nhập",
+    "pipelineTitle": "Dây chuyền"
   },
   "login": {
     "title": "Đăng nhập",
@@ -945,6 +964,52 @@
     "status": "Mã trạng thái",
     "ip": "IP",
     "loginRequired": "Vui lòng đăng nhập",
-    "login": "Đăng nhập"
+    "login": "Đăng nhập",
+    "last24h": "24 giờ",
+    "last7d": "7 ngày",
+    "last30d": "30 ngày",
+    "last365d": "1 năm"
+  },
+  "nav": {
+    "groups": {
+      "projects": "Dự án",
+      "ai": "Tài nguyên AI",
+      "insight": "Phân tích & điều phối",
+      "team": "Nhóm & bảo mật"
+    },
+    "items": {
+      "projects": "Danh sách dự án",
+      "providers": "Dịch vụ mô hình",
+      "agents": "Cấu hình Agent",
+      "skills": "Thư viện Skill",
+      "templates": "Mẫu quy trình",
+      "market": "Chợ ứng dụng",
+      "graphs": "Sơ đồ điều phối",
+      "analytics": "Phân tích sử dụng",
+      "team": "Thành viên nhóm",
+      "audit": "Nhật ký kiểm toán"
+    },
+    "breadcrumb": {
+      "home": "Trang chủ",
+      "detail": "Chi tiết dự án",
+      "new": "Dự án mới"
+    },
+    "menu": {
+      "open": "Mở điều hướng",
+      "close": "Đóng điều hướng"
+    },
+    "skipToContent": "Bỏ qua đến nội dung"
+  },
+  "projectNav": {
+    "overview": "Tổng quan",
+    "production": "Sản xuất",
+    "develop": "Phát triển",
+    "tests": "Kiểm thử",
+    "builds": "Bản dựng",
+    "deploy": "Triển khai",
+    "runtime": "Vận hành",
+    "workspace": "Không gian làm việc",
+    "usage": "Mức sử dụng",
+    "members": "Thành viên"
   }
 }

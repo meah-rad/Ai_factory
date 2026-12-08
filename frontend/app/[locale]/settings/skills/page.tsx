@@ -3,7 +3,6 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
-import { PageHeader } from "@/components/PageHeader";
 import { apiRequest } from "@/lib/api";
 import {
   type Skill,
@@ -18,10 +17,9 @@ import { readSession } from "@/lib/session";
 
 type Phase = "loading" | "anonymous" | "ready" | "error";
 
-const inputClass =
-  "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary/60";
-const labelClass = "mb-1 block text-xs text-muted-foreground";
-const cardClass = "rounded-xl border border-border bg-background/50 p-5";
+const inputClass = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary/60";
+const labelClass = "label";
+const cardClass = "card";
 
 const SAMPLE = `---
 key: prd-writer
@@ -114,8 +112,7 @@ export default function SkillsPage() {
       } else {
         setVersionDetail(null);
       }
-      const rendered = await apiRequest<SkillPreview>(
-        "/skills/preview",
+      const rendered = await apiRequest<SkillPreview>( "/skills/preview",
         { method: "POST", body: JSON.stringify({ slugs: [skill.slug] }) },
         { auth: true },
       );
@@ -136,8 +133,7 @@ export default function SkillsPage() {
     setBusy(true);
     setError(null);
     try {
-      const result = await apiRequest<SkillValidateResult>(
-        "/skills/validate",
+      const result = await apiRequest<SkillValidateResult>( "/skills/validate",
         { method: "POST", body: JSON.stringify({ content: importText }) },
         { auth: true },
       );
@@ -157,8 +153,7 @@ export default function SkillsPage() {
     setError(null);
     setNotice(null);
     try {
-      const created = await apiRequest<Skill>(
-        "/skills",
+      const created = await apiRequest<Skill>( "/skills",
         { method: "POST", body: JSON.stringify({ content: importText, enabled: true }) },
         { auth: true },
       );
@@ -216,11 +211,10 @@ export default function SkillsPage() {
 
   if (phase === "loading") {
     return (
-      <main className="mx-auto flex min-h-screen max-w-6xl flex-col px-6 py-10">
-        <PageHeader />
+      <main className="mx-auto flex w-full max-w-6xl flex-col px-6 py-8 lg:px-8">
         <div className="space-y-3">
-          <div className="h-24 animate-pulse rounded-xl bg-muted/20" />
-          <div className="h-24 animate-pulse rounded-xl bg-muted/20" />
+          <div className="h-24 animate-pulse rounded-xl bg-muted" />
+          <div className="h-24 animate-pulse rounded-xl bg-muted" />
         </div>
       </main>
     );
@@ -228,8 +222,7 @@ export default function SkillsPage() {
 
   if (phase === "anonymous") {
     return (
-      <main className="mx-auto flex min-h-screen max-w-6xl flex-col px-6 py-10">
-        <PageHeader />
+      <main className="mx-auto flex w-full max-w-6xl flex-col px-6 py-8 lg:px-8">
         <div className={cardClass}>
           <p className="text-sm text-muted-foreground">{t("loginRequired")}</p>
         </div>
@@ -238,33 +231,29 @@ export default function SkillsPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-6xl flex-col gap-6 px-6 py-10">
-      <PageHeader />
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-8 lg:px-8">
 
       <header className="space-y-2">
-        <span className="inline-flex rounded-full border border-border px-2.5 py-0.5 text-[11px] text-muted-foreground">
-          {t("badge")}
-        </span>
         <h1 className="text-2xl font-semibold">{t("title")}</h1>
         <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
       </header>
 
       {error ? (
-        <div className="rounded-lg bg-rose-500/10 p-3 text-xs text-rose-300">{error}</div>
+        <div className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700">{error}</div>
       ) : null}
       {notice ? (
-        <div className="rounded-lg bg-emerald-500/10 p-3 text-xs text-emerald-300">
+        <div className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-700">
           {t(notice === "imported" ? "importedNotice" : "publishedNotice")}
         </div>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="space-y-4">
-          <h2 className="text-sm font-medium text-muted-foreground">{t("listTitle")}</h2>
+          <h2 className="text-base font-semibold text-muted-foreground">{t("listTitle")}</h2>
           {skills.length === 0 ? (
             <div className={cardClass}>
               <p className="text-sm text-muted-foreground">{t("empty")}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{t("emptyHint")}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t("emptyHint")}</p>
             </div>
           ) : (
             skills.map((skill) => (
@@ -275,28 +264,28 @@ export default function SkillsPage() {
                 className={`w-full rounded-xl border p-4 text-left transition ${
                   selected?.id === skill.id
                     ? "border-primary/60 bg-primary/10"
-                    : "border-border bg-background/50 hover:border-primary/40"
+                    : "border-border bg-card hover:border-primary/40"
                 }`}
               >
                 <div className="flex items-center justify-between gap-3">
                   <span className="font-medium">{skill.name}</span>
-                  <span className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
+                  <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
                     {skill.category}
                   </span>
                 </div>
-                <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                <p className="mt-1 font-mono text-sm text-muted-foreground">
                   {t("skillMeta", {
                     slug: skill.slug,
                     version: skill.current_version,
                     semver: skill.version?.manifest.version ?? "-",
                   })}{" "}
                   ·{" "}
-                  <span className={skill.enabled ? "text-emerald-300" : "text-rose-300"}>
+                  <span className={skill.enabled ? "text-emerald-700" : "text-rose-700"}>
                     {skill.enabled ? t("enabled") : t("disabled")}
                   </span>
                 </p>
                 {skill.description ? (
-                  <p className="mt-1 text-xs text-muted-foreground">{skill.description}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{skill.description}</p>
                 ) : null}
                 <div className="mt-3">
                   <span
@@ -315,10 +304,10 @@ export default function SkillsPage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-sm font-medium text-muted-foreground">{t("importTitle")}</h2>
+          <h2 className="text-base font-semibold text-muted-foreground">{t("importTitle")}</h2>
           <div className={`${cardClass} space-y-3`}>
             <textarea
-              className={`${inputClass} h-72 font-mono text-xs leading-relaxed`}
+              className={`${inputClass} h-72 font-mono text-sm leading-relaxed`}
               placeholder={SAMPLE}
               value={importText}
               onChange={(event) => {
@@ -339,7 +328,7 @@ export default function SkillsPage() {
                 type="button"
                 disabled={busy || !importText.trim()}
                 onClick={() => void handleImport()}
-                className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+                className="btn btn-primary"
               >
                 {busy ? t("processing") : t("import")}
               </button>
@@ -355,7 +344,7 @@ export default function SkillsPage() {
               </button>
             </div>
             {parsed ? (
-              <div className="space-y-1 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-[11px] text-emerald-200">
+              <div className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700">
                 <p>
                   {t("validated", {
                     name: parsed.manifest.name,
@@ -377,19 +366,19 @@ export default function SkillsPage() {
                 ) : null}
               </div>
             ) : null}
-            <p className="text-[11px] leading-relaxed text-muted-foreground">{t("formatHint")}</p>
+            <p className="text-sm leading-relaxed text-muted-foreground">{t("formatHint")}</p>
           </div>
         </section>
       </div>
 
       {selected ? (
         <section className="space-y-4">
-          <h2 className="text-sm font-medium text-muted-foreground">
+          <h2 className="text-base font-semibold text-muted-foreground">
             {t("versionsTitle", { name: selected.name })}
           </h2>
           <div className="grid gap-4 lg:grid-cols-2">
             <div className={`${cardClass} space-y-3`}>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {t("versionsCount", { count: versions.length })}
               </p>
               <div className="space-y-1">
@@ -406,7 +395,7 @@ export default function SkillsPage() {
                         .then(setVersionDetail)
                         .catch(() => setVersionDetail(null));
                     }}
-                    className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-[11px] ${
+                    className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs ${
                       versionDetail?.version === item.version
                         ? "border-primary/60 bg-primary/10"
                         : "border-border"
@@ -431,7 +420,7 @@ export default function SkillsPage() {
                 </label>
                 <textarea
                   id="publish"
-                  className={`${inputClass} h-48 font-mono text-xs leading-relaxed`}
+                  className={`${inputClass} h-48 font-mono text-sm leading-relaxed`}
                   value={publishText}
                   onChange={(event) => setPublishText(event.target.value)}
                 />
@@ -447,28 +436,28 @@ export default function SkillsPage() {
             </div>
 
             <div className={`${cardClass} space-y-3`}>
-              <p className="text-xs text-muted-foreground">{t("previewTitle")}</p>
+              <p className="text-sm text-muted-foreground">{t("previewTitle")}</p>
               {preview ? (
                 <>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">
                     {preview.items[0]?.enabled ? t("previewEnabled") : t("previewDisabled")} ·{" "}
                     {t("previewMeta", {
                       chars: preview.prompt_chars,
                       limit: preview.limit,
                     })}
                   </p>
-                  <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-muted/10 p-3 text-[11px] leading-relaxed">
+                  <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-card p-3 text-sm leading-relaxed">
                     {preview.prompt || t("previewEmpty")}
                   </pre>
                 </>
               ) : (
-                <p className="text-xs text-muted-foreground">{t("loading")}</p>
+                <p className="text-sm text-muted-foreground">{t("loading")}</p>
               )}
               <div className="space-y-1">
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   {t("contentTitle", { version: versionDetail?.version ?? "-" })}
                 </p>
-                <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-muted/10 p-3 text-[11px] leading-relaxed">
+                <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-card p-3 text-sm leading-relaxed">
                   {versionDetail?.content ?? t("contentEmpty")}
                 </pre>
               </div>

@@ -3,7 +3,6 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { PageHeader } from "@/components/PageHeader";
 import { apiRequest } from "@/lib/api";
 import {
   AGENT_ROLES,
@@ -21,10 +20,9 @@ import { readSession } from "@/lib/session";
 
 type Phase = "loading" | "anonymous" | "ready" | "error";
 
-const inputClass =
-  "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary/60";
-const labelClass = "mb-1 block text-xs text-muted-foreground";
-const cardClass = "rounded-xl border border-border bg-background/50 p-5";
+const inputClass = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary/60";
+const labelClass = "label";
+const cardClass = "card";
 
 export default function AgentsPage() {
   const t = useTranslations("agents");
@@ -177,8 +175,7 @@ export default function AgentsPage() {
       if (outputSchema.trim()) {
         schema = JSON.parse(outputSchema) as Record<string, unknown>;
       }
-      const created = await apiRequest<Agent>(
-        "/agents",
+      const created = await apiRequest<Agent>( "/agents",
         {
           method: "POST",
           body: JSON.stringify({
@@ -286,11 +283,10 @@ export default function AgentsPage() {
 
   if (phase === "loading") {
     return (
-      <main className="mx-auto flex min-h-screen max-w-6xl flex-col px-6 py-10">
-        <PageHeader />
+      <main className="mx-auto flex w-full max-w-6xl flex-col px-6 py-8 lg:px-8">
         <div className="space-y-3">
-          <div className="h-24 animate-pulse rounded-xl bg-muted/20" />
-          <div className="h-24 animate-pulse rounded-xl bg-muted/20" />
+          <div className="h-24 animate-pulse rounded-xl bg-muted" />
+          <div className="h-24 animate-pulse rounded-xl bg-muted" />
         </div>
       </main>
     );
@@ -298,8 +294,7 @@ export default function AgentsPage() {
 
   if (phase === "anonymous") {
     return (
-      <main className="mx-auto flex min-h-screen max-w-6xl flex-col px-6 py-10">
-        <PageHeader />
+      <main className="mx-auto flex w-full max-w-6xl flex-col px-6 py-8 lg:px-8">
         <div className={cardClass}>
           <p className="text-sm text-muted-foreground">{t("loginRequired")}</p>
         </div>
@@ -308,8 +303,7 @@ export default function AgentsPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-6xl flex-col gap-6 px-6 py-10">
-      <PageHeader />
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-8 lg:px-8">
 
       <header className="space-y-2">
         <h1 className="text-2xl font-semibold">{t("title")}</h1>
@@ -317,16 +311,16 @@ export default function AgentsPage() {
       </header>
 
       {error ? (
-        <div className="rounded-lg bg-rose-500/10 p-3 text-xs text-rose-300">{error}</div>
+        <div className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700">{error}</div>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="space-y-4">
-          <h2 className="text-sm font-medium text-muted-foreground">{t("listTitle")}</h2>
+          <h2 className="text-base font-semibold text-muted-foreground">{t("listTitle")}</h2>
           {agents.length === 0 ? (
             <div className={cardClass}>
               <p className="text-sm text-muted-foreground">{t("empty")}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{t("emptyHint")}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t("emptyHint")}</p>
             </div>
           ) : (
             agents.map((agent) => (
@@ -337,21 +331,21 @@ export default function AgentsPage() {
                 className={`w-full rounded-xl border p-4 text-left transition ${
                   selected?.id === agent.id
                     ? "border-primary/60 bg-primary/10"
-                    : "border-border bg-background/50 hover:border-primary/40"
+                    : "border-border bg-card hover:border-primary/40"
                 }`}
               >
                 <div className="flex items-center justify-between gap-3">
                   <span className="font-medium">{agent.name}</span>
-                  <span className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
+                  <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
                     {t(`role.${agent.role}` as never) || agent.role}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-sm text-muted-foreground">
                   {agent.model} · v{agent.current_version} ·{" "}
                   {agent.enabled ? t("enabled") : t("disabled")}
                 </p>
                 {agent.description ? (
-                  <p className="mt-1 text-xs text-muted-foreground">{agent.description}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{agent.description}</p>
                 ) : null}
                 <div className="mt-3 flex gap-2">
                   <span
@@ -368,7 +362,7 @@ export default function AgentsPage() {
                       event.stopPropagation();
                       void handleDelete(agent);
                     }}
-                    className="cursor-pointer rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs text-rose-300 hover:bg-rose-500/10"
+                    className="btn btn-secondary btn-sm text-rose-700"
                   >
                     {tCommon("delete")}
                   </span>
@@ -379,7 +373,7 @@ export default function AgentsPage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-sm font-medium text-muted-foreground">{t("createTitle")}</h2>
+          <h2 className="text-base font-semibold text-muted-foreground">{t("createTitle")}</h2>
           <div className={`${cardClass} space-y-3`}>
             <div>
               <label className={labelClass} htmlFor="template">
@@ -397,7 +391,7 @@ export default function AgentsPage() {
                   </option>
                 ))}
               </select>
-              <p className="mt-1 text-[11px] text-muted-foreground">{t("templateHint")}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t("templateHint")}</p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
@@ -476,7 +470,7 @@ export default function AgentsPage() {
               </label>
               <textarea
                 id="prompt"
-                className={`${inputClass} h-40 font-mono text-xs leading-relaxed`}
+                className={`${inputClass} h-40 font-mono text-sm leading-relaxed`}
                 value={prompt}
                 onChange={(event) => setPrompt(event.target.value)}
               />
@@ -487,16 +481,16 @@ export default function AgentsPage() {
               </label>
               <textarea
                 id="schema"
-                className={`${inputClass} h-32 font-mono text-xs leading-relaxed`}
+                className={`${inputClass} h-32 font-mono text-sm leading-relaxed`}
                 value={outputSchema}
                 onChange={(event) => setOutputSchema(event.target.value)}
               />
-              <p className="mt-1 text-[11px] text-muted-foreground">{t("outputSchemaHint")}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t("outputSchemaHint")}</p>
             </div>
             <div>
               <label className={labelClass}>{t("bindTitle")}</label>
               {skills.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-border p-3 text-[11px] text-muted-foreground">
+                <div className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
                   {t("skillsEmpty")}
                 </div>
               ) : (
@@ -508,7 +502,7 @@ export default function AgentsPage() {
                         key={skill.id}
                         type="button"
                         onClick={() => setSkillSlugs((current) => toggleSkill(current, skill.slug))}
-                        className={`rounded-lg border px-2.5 py-1 text-[11px] ${
+                        className={`rounded-lg border px-2.5 py-1 text-xs ${
                           active
                             ? "border-primary/60 bg-primary/10 text-foreground"
                             : "border-border text-muted-foreground"
@@ -523,7 +517,7 @@ export default function AgentsPage() {
                   })}
                 </div>
               )}
-              <p className="mt-1 text-[11px] text-muted-foreground">{t("bindHint")}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t("bindHint")}</p>
             </div>
             <div>
               <label className={labelClass}>{t("toolsLabel")}</label>
@@ -536,7 +530,7 @@ export default function AgentsPage() {
                       type="button"
                       title={tool.description}
                       onClick={() => setToolNames((current) => toggleSkill(current, tool.name))}
-                      className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] ${
+                      className={`rounded-lg border px-2.5 py-1 font-mono text-xs ${
                         active
                           ? "border-primary/60 bg-primary/10 text-foreground"
                           : "border-border text-muted-foreground"
@@ -547,13 +541,13 @@ export default function AgentsPage() {
                   );
                 })}
               </div>
-              <p className="mt-1 text-[11px] text-muted-foreground">{t("toolsHint")}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t("toolsHint")}</p>
             </div>
             <button
               type="button"
               disabled={busy || !providerId || !model || !prompt.trim()}
               onClick={() => void handleCreate()}
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+              className="btn btn-primary"
             >
               {busy ? t("creating") : t("create")}
             </button>
@@ -562,24 +556,24 @@ export default function AgentsPage() {
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-sm font-medium text-muted-foreground">
+        <h2 className="text-base font-semibold text-muted-foreground">
           {selected ? t("runTitleWith", { name: selected.name }) : t("runTitle")}
         </h2>
         <div className={`${cardClass} space-y-3`}>
           {selected ? (
             <>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {t("runningVersion", { version: selected.current_version, model: selected.model })}
               </p>
-              <div className="space-y-2 rounded-lg border border-border bg-background/60 p-3">
+              <div className="space-y-2 rounded-lg border border-border bg-card p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs text-muted-foreground">{t("bindTitle")}</p>
+                  <p className="text-sm text-muted-foreground">{t("bindTitle")}</p>
                   {bindingSaved ? (
-                    <span className="text-[11px] text-emerald-300">{t("bindingSaved")}</span>
+                    <span className="text-xs text-emerald-700">{t("bindingSaved")}</span>
                   ) : null}
                 </div>
                 {skills.length === 0 ? (
-                  <p className="text-[11px] text-muted-foreground">{t("skillsEmpty")}</p>
+                  <p className="text-sm text-muted-foreground">{t("skillsEmpty")}</p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {skills.map((skill) => {
@@ -592,7 +586,7 @@ export default function AgentsPage() {
                             setBindingSaved(false);
                             setBindSlugs((current) => toggleSkill(current, skill.slug));
                           }}
-                          className={`rounded-lg border px-2.5 py-1 text-[11px] ${
+                          className={`rounded-lg border px-2.5 py-1 text-xs ${
                             active
                               ? "border-primary/60 bg-primary/10 text-foreground"
                               : "border-border text-muted-foreground"
@@ -608,7 +602,7 @@ export default function AgentsPage() {
                   </div>
                 )}
                 <div className="space-y-1.5">
-                  <p className="text-[11px] text-muted-foreground">{t("toolsLabel")}</p>
+                  <p className="text-sm text-muted-foreground">{t("toolsLabel")}</p>
                   <div className="flex flex-wrap gap-2">
                     {toolSpecs.map((tool) => {
                       const active = bindTools.includes(tool.name);
@@ -621,7 +615,7 @@ export default function AgentsPage() {
                             setBindingSaved(false);
                             setBindTools((current) => toggleSkill(current, tool.name));
                           }}
-                          className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] ${
+                          className={`rounded-lg border px-2.5 py-1 font-mono text-xs ${
                             active
                               ? "border-primary/60 bg-primary/10 text-foreground"
                               : "border-border text-muted-foreground"
@@ -632,7 +626,7 @@ export default function AgentsPage() {
                       );
                     })}
                   </div>
-                  <p className="text-[11px] text-muted-foreground">{t("toolsHint")}</p>
+                  <p className="text-sm text-muted-foreground">{t("toolsHint")}</p>
                 </div>
                 <div className="flex items-center gap-3">
                   <button
@@ -643,7 +637,7 @@ export default function AgentsPage() {
                   >
                     {busy ? t("bindSaving") : t("bindSave")}
                   </button>
-                  <p className="text-[11px] text-muted-foreground">{t("bindHint")}</p>
+                  <p className="text-sm text-muted-foreground">{t("bindHint")}</p>
                 </div>
               </div>
               <div className="space-y-1">
@@ -660,7 +654,7 @@ export default function AgentsPage() {
                     </option>
                   ))}
                 </select>
-                <p className="text-[11px] text-muted-foreground">{t("runProjectHint")}</p>
+                <p className="text-sm text-muted-foreground">{t("runProjectHint")}</p>
               </div>
               <textarea
                 className={`${inputClass} h-28 text-sm`}
@@ -672,14 +666,14 @@ export default function AgentsPage() {
                 type="button"
                 disabled={busy || !runInput.trim() || !selected.enabled}
                 onClick={() => void handleRun()}
-                className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+                className="btn btn-primary"
               >
                 {busy ? t("running") : t("run")}
               </button>
 
               {runResult ? (
-                <div className="space-y-2 rounded-lg border border-border bg-background/60 p-3">
-                  <p className="text-xs text-muted-foreground">
+                <div className="space-y-2 rounded-lg border border-border bg-card p-3">
+                  <p className="text-sm text-muted-foreground">
                     {t("runMeta", {
                       version: runResult.agent_version,
                       tokens: runResult.total_tokens,
@@ -687,14 +681,14 @@ export default function AgentsPage() {
                     })}
                   </p>
                   {runResult.skills.length > 0 ? (
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
                       <span className="text-muted-foreground">{t("runSkills")}</span>
                       {runResult.skills.map((skill) => (
                         <span
                           key={skill.slug}
                           className={`rounded-full border px-2 py-0.5 ${
                             skill.injected
-                              ? "border-emerald-500/40 text-emerald-300"
+                              ? "border-emerald-200 text-emerald-700"
                               : "border-border text-muted-foreground"
                           }`}
                         >
@@ -706,18 +700,18 @@ export default function AgentsPage() {
                   ) : null}
                   {runResult.tool_calls.length > 0 ? (
                     <div className="space-y-1 rounded-lg border border-border p-2">
-                      <p className="text-[11px] text-muted-foreground">{t("runTools")}</p>
+                      <p className="text-sm text-muted-foreground">{t("runTools")}</p>
                       {runResult.tool_calls.map((call) => (
                         <div
                           key={`${call.step}-${call.tool}`}
-                          className="flex items-center justify-between gap-2 font-mono text-[11px]"
+                          className="flex items-center justify-between gap-2 font-mono text-xs"
                         >
                           <span>
                             {call.step}. {call.tool}({Object.keys(call.arguments).join(", ")})
                           </span>
                           <span
                             className={
-                              call.status === "ok" ? "text-emerald-300" : "text-red-300"
+                              call.status === "ok" ? "text-emerald-700" : "text-red-700"
                             }
                           >
                             {call.status}
@@ -729,11 +723,11 @@ export default function AgentsPage() {
                     </div>
                   ) : null}
                   {runResult.data ? (
-                    <pre className="max-h-72 overflow-auto rounded-lg bg-muted/10 p-3 text-xs">
+                    <pre className="max-h-72 overflow-auto rounded-lg bg-card p-3 text-xs">
                       {JSON.stringify(runResult.data, null, 2)}
                     </pre>
                   ) : (
-                    <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-muted/10 p-3 text-xs">
+                    <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-card p-3 text-xs">
                       {runResult.text}
                     </pre>
                   )}
@@ -742,11 +736,11 @@ export default function AgentsPage() {
 
               {runs.length > 0 ? (
                 <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">{t("history")}</p>
+                  <p className="text-sm text-muted-foreground">{t("history")}</p>
                   {runs.map((run) => (
                     <div
                       key={run.id}
-                      className="flex items-center justify-between rounded-lg border border-border px-3 py-1.5 text-[11px] text-muted-foreground"
+                      className="flex items-center justify-between rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground"
                     >
                       <span>
                         v{run.agent_version} · {run.status} · {run.total_tokens} tokens

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
-import { PageHeader } from "@/components/PageHeader";
 import { ApiError, apiRequest } from "@/lib/api";
 import {
   PROVIDER_KINDS,
@@ -75,8 +74,7 @@ export default function ProvidersPage() {
       const [list, summary, recent] = await Promise.all([
         apiRequest<ProviderList>("/providers", {}, { auth: true }),
         apiRequest<UsageSummary>("/providers/usage?since_hours=24", {}, { auth: true }),
-        apiRequest<UsageEventList>(
-          "/providers/usage/events?since_hours=24&limit=8",
+        apiRequest<UsageEventList>( "/providers/usage/events?since_hours=24&limit=8",
           {},
           { auth: true },
         ),
@@ -100,8 +98,7 @@ export default function ProvidersPage() {
     setError("");
     setNotice("");
     try {
-      await apiRequest<Provider>(
-        "/providers",
+      await apiRequest<Provider>( "/providers",
         {
           method: "POST",
           body: JSON.stringify({
@@ -173,13 +170,12 @@ export default function ProvidersPage() {
 
   if (phase === "anonymous") {
     return (
-      <main className="mx-auto flex min-h-screen max-w-6xl flex-col px-6 py-10">
-        <PageHeader />
+      <main className="mx-auto flex w-full max-w-6xl flex-col px-6 py-8 lg:px-8">
         <section className="mt-24 text-center">
           <p className="text-sm text-muted-foreground">{t("loginRequired")}</p>
           <Link
             href="/login"
-            className="mt-4 inline-block rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+            className="btn btn-primary mt-4"
           >
             {t("goLogin")}
           </Link>
@@ -189,31 +185,29 @@ export default function ProvidersPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-6xl flex-col px-6 py-10">
-      <PageHeader />
+    <main className="mx-auto flex w-full max-w-6xl flex-col px-6 py-8 lg:px-8">
 
-      <section className="mt-10 flex flex-wrap items-end justify-between gap-4">
+      <section className="mt-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-[11px] uppercase tracking-widest text-primary">{t("badge")}</p>
-          <h2 className="mt-1 text-2xl font-semibold tracking-tight">{t("title")}</h2>
-          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
+          <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
+          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
             {t("subtitle")}
           </p>
         </div>
         <button
           type="button"
           onClick={() => void load()}
-          className="rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+          className="btn btn-secondary btn-sm"
         >
           {t("refresh")}
         </button>
       </section>
 
       {error && (
-        <p className="mt-4 rounded-lg bg-rose-500/10 p-3 text-xs text-rose-300">{error}</p>
+        <p className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>
       )}
       {notice && (
-        <p className="mt-4 rounded-lg bg-emerald-500/10 p-3 text-xs text-emerald-300">
+        <p className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">
           {notice}
         </p>
       )}
@@ -229,13 +223,13 @@ export default function ProvidersPage() {
       )}
 
       {events && events.items.length > 0 && (
-        <section className="mt-6 rounded-xl border border-border bg-background/50 p-5">
+        <section className="mt-6 rounded-xl border border-border bg-card p-5">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-medium">{t("eventsTitle")}</h3>
-            <span className="text-[11px] text-muted-foreground">{t("eventsHint")}</span>
+            <span className="text-xs text-muted-foreground">{t("eventsHint")}</span>
           </div>
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-left text-[11px]">
+            <table className="w-full text-left text-xs">
               <thead className="text-muted-foreground">
                 <tr>
                   <th className="px-2 py-1 font-normal">{t("eventTime")}</th>
@@ -263,8 +257,8 @@ export default function ProvidersPage() {
                     <td
                       className={
                         event.status === "ok"
-                          ? "px-2 py-1.5 text-emerald-300"
-                          : "px-2 py-1.5 text-rose-300"
+                          ? "px-2 py-1.5 text-emerald-700"
+                          : "px-2 py-1.5 text-rose-700"
                       }
                     >
                       {event.status === "ok" ? "ok" : (event.error_code ?? "error")}
@@ -282,19 +276,19 @@ export default function ProvidersPage() {
           {[0, 1].map((key) => (
             <div
               key={key}
-              className="h-40 animate-pulse rounded-xl border border-border bg-muted/20"
+              className="h-40 animate-pulse rounded-xl border border-border bg-muted"
             />
           ))}
         </div>
       )}
 
       {phase !== "loading" && (
-        <section className="mt-10">
+        <section className="mt-6">
           <h3 className="text-sm font-medium">{t("listTitle")}</h3>
           {providers.length === 0 ? (
             <div className="mt-4 rounded-xl border border-dashed border-border p-10 text-center">
               <p className="text-sm font-medium">{t("empty")}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{t("emptyHint")}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t("emptyHint")}</p>
             </div>
           ) : (
             <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -303,16 +297,16 @@ export default function ProvidersPage() {
                 return (
                   <article
                     key={provider.id}
-                    className="rounded-xl border border-border bg-background/50 p-5"
+                    className="card"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <h4 className="font-medium">{provider.name}</h4>
-                        <p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">
+                        <p className="mt-1 break-all font-mono text-sm text-muted-foreground">
                           {provider.base_url}
                         </p>
                         {provider.resolve_ips ? (
-                          <p className="mt-1 font-mono text-[11px] text-amber-300/80">
+                          <p className="mt-1 font-mono text-sm text-amber-700/80">
                             {t("pinnedIps", { ips: provider.resolve_ips })}
                           </p>
                         ) : null}
@@ -320,22 +314,22 @@ export default function ProvidersPage() {
                       <span
                         className={
                           provider.enabled
-                            ? "shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-300"
-                            : "shrink-0 rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground"
+                            ? "shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700"
+                            : "shrink-0 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground"
                         }
                       >
                         {provider.enabled ? t("enabled") : t("disabled")}
                       </span>
                     </div>
 
-                    <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                      <code className="rounded bg-muted/30 px-2 py-0.5 font-mono">
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      <code className="rounded bg-muted px-2 py-0.5 font-mono">
                         {t("keyMasked", { last4: provider.api_key_last4 })}
                       </code>
                       {provider.models.map((model) => (
                         <code
                           key={model.id}
-                          className="rounded bg-muted/30 px-2 py-0.5 font-mono text-foreground"
+                          className="rounded bg-muted px-2 py-0.5 font-mono text-foreground"
                         >
                           {model.id}
                           {model.input_usd_per_1m || model.output_usd_per_1m
@@ -351,7 +345,7 @@ export default function ProvidersPage() {
                     <div className="mt-4 flex items-center gap-2">
                       <button
                         type="button"
-                        className="rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground disabled:opacity-50"
+                        className="btn btn-secondary btn-sm"
                         disabled={test === "running"}
                         onClick={() => void runTest(provider)}
                       >
@@ -359,7 +353,7 @@ export default function ProvidersPage() {
                       </button>
                       <button
                         type="button"
-                        className="rounded-lg border border-transparent px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-rose-300"
+                        className="rounded-lg border border-transparent px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-rose-700"
                         onClick={() => void remove(provider)}
                       >
                         {t("delete")}
@@ -370,8 +364,8 @@ export default function ProvidersPage() {
                       <p
                         className={
                           test.ok
-                            ? "mt-3 rounded-lg bg-emerald-500/10 p-2 text-[11px] text-emerald-300"
-                            : "mt-3 rounded-lg bg-rose-500/10 p-2 text-[11px] text-rose-300"
+                            ? "mt-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-700"
+                            : "mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-700"
                         }
                       >
                         {test.ok
@@ -387,10 +381,10 @@ export default function ProvidersPage() {
         </section>
       )}
 
-      <section className="mt-10 rounded-xl border border-border bg-background/50 p-5">
+      <section className="mt-10 rounded-xl border border-border bg-card p-5">
         <div>
           <h3 className="text-sm font-medium">{t("addTitle")}</h3>
-          <p className="mt-1 text-xs text-muted-foreground">{t("addHint")}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("addHint")}</p>
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field
@@ -437,18 +431,18 @@ export default function ProvidersPage() {
             onChange={(value) => setForm({ ...form, output_price: value })}
           />
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">{t("fieldResolveIpsHint")}</p>
-        <p className="mt-1 text-xs text-muted-foreground">{t("fieldPriceHint")}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{t("fieldResolveIpsHint")}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{t("fieldPriceHint")}</p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button
             type="button"
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+            className="btn btn-primary"
             disabled={saving || !form.name || !form.base_url || !form.api_key}
             onClick={() => void submit()}
           >
             {saving ? t("saving") : t("save")}
           </button>
-          <p className="text-[11px] text-muted-foreground">{t("keyNotice")}</p>
+          <p className="text-sm text-muted-foreground">{t("keyNotice")}</p>
         </div>
       </section>
     </main>
@@ -457,8 +451,8 @@ export default function ProvidersPage() {
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-border bg-background/50 p-4">
-      <p className="text-[11px] text-muted-foreground">{label}</p>
+    <div className="card">
+      <p className="text-sm text-muted-foreground">{label}</p>
       <p className="mt-1 text-xl font-semibold tracking-tight">{value}</p>
     </div>
   );
@@ -475,7 +469,7 @@ function Field(props: {
     <label className="block text-xs">
       <span className="text-muted-foreground">{props.label}</span>
       <input
-        className="mt-1 w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none transition-colors focus:border-primary/60"
+        className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm outline-none transition-colors focus:border-primary/60"
         type={props.type ?? "text"}
         value={props.value}
         placeholder={props.placeholder}

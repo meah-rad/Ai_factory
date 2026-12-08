@@ -5,6 +5,15 @@
 
 ## [1.0.0] — 2026-12-08
 
+### Changed — 管理界面改版
+
+- 布局改为「侧边导航 + 面包屑 + 项目页签」三段式：新增 `frontend/components/AppShell.tsx`、`frontend/components/Icon.tsx`、`frontend/lib/appNav.ts`，删除平铺顶栏 `frontend/components/PageHeader.tsx`；公开页（`/`、`/login`、`/register`）不套外壳。
+- 导航结构集中在一处：四个分组（项目 / 研发资源 / 分析与洞察 / 团队与安全）+ 项目内十个页签，移动端收纳为抽屉。
+- 视觉改为浅色主题，主色 `#2563eb`，卡片/按钮/输入框/徽标/表格统一为 `frontend/app/globals.css` 里的组件类；字号下限提到 13px（正文 15–16px），页头统一 24px 标题 + 15px 说明。
+- 去掉了页面里的「Day N」眉标与「返回项目」类重复链接，状态色收敛为 emerald / rose / amber 三种语义色，其余强调色统一用蓝色。
+- 修复 `/projects/{id}/builds`、`/deploy`、`/production` 三个页面共 15 处请求漏传 `auth: true` 导致的 401。
+- 语言资源新增 `nav`、`projectNav` 命名空间与审计日志时间范围文案，三语共 905 个 key。
+
 ### Added — Day 29–30（V1.0.0 发布）
 
 - `docs/DEPLOYMENT.md`：干净主机安装、启动、备份/恢复、日志轮转、升级、安全默认值与排障。

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 
-import { PageHeader } from "@/components/PageHeader";
 import { ApiError, apiRequest } from "@/lib/api";
 import { Link } from "@/lib/navigation";
 import { readSession } from "@/lib/session";
@@ -263,19 +262,17 @@ export default function WorkspacePage() {
 
   if (phase === "loading") {
     return (
-      <div className="min-h-screen">
-        <PageHeader />
-        <main className="mx-auto max-w-6xl px-6 py-16 text-sm text-muted">{t("loading")}</main>
+      <div className="min-h-full">
+        <main className="mx-auto max-w-6xl px-6 py-16 text-sm text-muted-foreground">{t("loading")}</main>
       </div>
     );
   }
 
   if (phase === "anonymous") {
     return (
-      <div className="min-h-screen">
-        <PageHeader />
-        <main className="mx-auto max-w-6xl px-6 py-16">
-          <p className="text-sm text-muted">{t("loginRequired")}</p>
+      <div className="min-h-full">
+        <main className="mx-auto max-w-6xl px-6 pb-16 pt-10 lg:px-8">
+          <p className="text-sm text-muted-foreground">{t("loginRequired")}</p>
           <Link href="/login" className="mt-4 inline-block text-sm underline underline-offset-4">
             {t("goSignIn")}
           </Link>
@@ -285,25 +282,15 @@ export default function WorkspacePage() {
   }
 
   return (
-    <div className="min-h-screen">
-      <PageHeader />
-      <main className="mx-auto max-w-6xl px-6 py-10">
+    <div className="min-h-full">
+      <main className="mx-auto flex w-full max-w-6xl flex-col px-6 py-8 lg:px-8">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs text-muted">
-              <Link href="/projects" className="hover:underline">
-                {t("backToProjects")}
-              </Link>
-              {" / "}
-              <Link href={`/projects/${projectId}`} className="hover:underline">
-                {t("backToProject")}
-              </Link>
-            </p>
-            <h1 className="mt-1 text-2xl font-semibold">{t("title")}</h1>
-            <p className="mt-1 text-sm text-muted">{t("subtitle")}</p>
+            <h1 className="text-2xl font-semibold">{t("title")}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
           </div>
           {info?.initialized ? (
-            <div className="text-right text-xs text-muted">
+            <div className="text-right text-xs text-muted-foreground">
               <div>
                 {t("branch")}: <span className="text-fg">{info.branch ?? "main"}</span>
               </div>
@@ -313,12 +300,12 @@ export default function WorkspacePage() {
         </div>
 
         {error ? (
-          <p className="mt-6 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+          <p className="mt-6 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700">
             {error}
           </p>
         ) : null}
         {notice ? (
-          <p className="mt-6 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">
+          <p className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
             {notice}
           </p>
         ) : null}
@@ -326,12 +313,12 @@ export default function WorkspacePage() {
         {!info?.initialized ? (
           <section className="mt-8 rounded-xl border border-line bg-panel p-6">
             <h2 className="text-base font-medium">{t("notInitialized")}</h2>
-            <p className="mt-2 max-w-2xl text-sm text-muted">{t("notInitializedHint")}</p>
+            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{t("notInitializedHint")}</p>
             <button
               type="button"
               onClick={() => void initialize()}
               disabled={busy}
-              className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+              className="btn btn-primary mt-4"
             >
               {busy ? t("initializing") : t("init")}
             </button>
@@ -342,7 +329,7 @@ export default function WorkspacePage() {
               <header className="border-b border-line px-4 py-3 text-sm font-medium">
                 {t("files")}
               </header>
-              <div className="flex flex-wrap items-center gap-1 border-b border-line px-3 py-2 text-xs text-muted">
+              <div className="flex flex-wrap items-center gap-1 border-b border-line px-3 py-2 text-xs text-muted-foreground">
                 <span className="rounded px-1.5 py-0.5">/</span>
                 <span className="ml-auto">{count}</span>
               </div>
@@ -357,7 +344,7 @@ export default function WorkspacePage() {
                 <button
                   type="submit"
                   disabled={busy || !newPath.trim()}
-                  className="rounded border border-line px-2 py-1 text-xs text-muted hover:border-primary/50 hover:text-fg disabled:opacity-40"
+                  className="rounded border border-line px-2 py-1 text-xs text-muted-foreground hover:border-primary/50 hover:text-fg disabled:opacity-40"
                 >
                   {t("create")}
                 </button>
@@ -377,21 +364,21 @@ export default function WorkspacePage() {
                           isDir ? toggleDir(entry.path) : void openFile(entry.path)
                         }
                         style={{ paddingLeft: 12 + depth * 14 }}
-                        className={`flex w-full items-center gap-2 py-1.5 pr-4 text-left hover:bg-white/5 ${
-                          file?.path === entry.path ? "bg-white/5 text-fg" : ""
+                        className={`flex w-full items-center gap-2 py-1.5 pr-4 text-left hover:bg-muted ${
+                          file?.path === entry.path ? "bg-muted text-fg" : ""
                         }`}
                       >
-                        <span className="w-3 shrink-0 text-muted">
+                        <span className="w-3 shrink-0 text-muted-foreground">
                           {isDir ? (collapsed.has(entry.path) ? "▸" : "▾") : "·"}
                         </span>
                         {depth > 0 ? (
-                          <span className="shrink-0 text-[10px] text-muted">
+                          <span className="shrink-0 text-xs text-muted-foreground">
                             {entry.path.slice(0, entry.path.length - entry.name.length)}
                           </span>
                         ) : null}
                         <span className="truncate">{entry.name}</span>
                         {isDir ? null : (
-                          <span className="ml-auto shrink-0 text-[10px] text-muted">
+                          <span className="ml-auto shrink-0 text-xs text-muted-foreground">
                             {formatBytes(entry.size)}
                           </span>
                         )}
@@ -400,11 +387,11 @@ export default function WorkspacePage() {
                   );
                 })}
                 {tree && tree.entries.length === 0 ? (
-                  <li className="px-4 py-3 text-xs text-muted">{t("emptyDir")}</li>
+                  <li className="px-4 py-3 text-xs text-muted-foreground">{t("emptyDir")}</li>
                 ) : null}
               </ul>
               {tree?.truncated ? (
-                <p className="border-t border-line px-4 py-2 text-[11px] text-muted">
+                <p className="border-t border-line px-4 py-2 text-sm text-muted-foreground">
                   {t("truncated")}
                 </p>
               ) : null}
@@ -415,7 +402,7 @@ export default function WorkspacePage() {
                 <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 text-sm font-medium">
                   <span className="truncate">{file ? file.path : t("preview")}</span>
                   {file ? (
-                    <span className="flex items-center gap-2 text-[11px] font-normal text-muted">
+                    <span className="flex items-center gap-2 text-xs font-normal text-muted-foreground">
                       <span>{formatBytes(file.size)}</span>
                       {editing ? (
                         <>
@@ -466,15 +453,15 @@ export default function WorkspacePage() {
                       value={draft}
                       onChange={(event) => setDraft(event.target.value)}
                       spellCheck={false}
-                      className="h-[420px] w-full resize-y bg-transparent px-4 py-3 font-mono text-xs leading-relaxed outline-none"
+                      className="h-[420px] w-full resize-y bg-transparent px-4 py-3 font-mono text-sm leading-relaxed outline-none"
                     />
                   ) : (
-                    <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-words px-4 py-3 text-xs leading-relaxed text-fg/90">
+                    <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-words px-4 py-3 text-sm leading-relaxed text-fg/90">
                       {file.content}
                     </pre>
                   )
                 ) : (
-                  <p className="px-4 py-8 text-center text-xs text-muted">{t("noFileSelected")}</p>
+                  <p className="px-4 py-8 text-center text-sm text-muted-foreground">{t("noFileSelected")}</p>
                 )}
               </section>
 
@@ -484,21 +471,21 @@ export default function WorkspacePage() {
                     <span className="truncate">
                       {t("diff")} · {diff.path || "/"}
                     </span>
-                    <span className="text-[11px] font-normal text-muted">
+                    <span className="text-xs font-normal text-muted-foreground">
                       {diff.diff.trim() ? null : t("diffEmpty")}
                     </span>
                   </header>
-                  <pre className="max-h-[360px] overflow-auto px-4 py-3 font-mono text-xs leading-relaxed">
+                  <pre className="max-h-[360px] overflow-auto px-4 py-3 font-mono text-sm leading-relaxed">
                     {diff.diff.split("\n").map((line, index) => (
                       <div
                         key={index}
                         className={
                           line.startsWith("+") && !line.startsWith("+++")
-                            ? "text-emerald-300"
+                            ? "text-emerald-700"
                             : line.startsWith("-") && !line.startsWith("---")
-                              ? "text-rose-300"
+                              ? "text-rose-700"
                               : line.startsWith("@@")
-                                ? "text-cyan-300"
+                                ? "text-blue-700"
                                 : "text-fg/80"
                         }
                       >
@@ -507,7 +494,7 @@ export default function WorkspacePage() {
                     ))}
                   </pre>
                   {diff.truncated ? (
-                    <p className="border-t border-line px-4 py-2 text-[11px] text-muted">
+                    <p className="border-t border-line px-4 py-2 text-sm text-muted-foreground">
                       {t("diffTruncated")}
                     </p>
                   ) : null}
@@ -517,16 +504,16 @@ export default function WorkspacePage() {
               <section className="rounded-xl border border-line bg-panel">
                 <header className="flex items-center justify-between border-b border-line px-4 py-3 text-sm font-medium">
                   <span>{t("gitStatus")}</span>
-                  <span className="flex items-center gap-2 text-[11px] font-normal">
+                  <span className="flex items-center gap-2 text-xs font-normal">
                     <button
                       type="button"
                       onClick={() => void viewWorkspaceDiff()}
-                      className="rounded border border-line px-2 py-0.5 text-muted hover:text-fg"
+                      className="rounded border border-line px-2 py-0.5 text-muted-foreground hover:text-fg"
                     >
                       {t("viewDiff")}
                     </button>
                     <span
-                      className={gitStatus?.dirty ? "text-amber-300" : "text-emerald-300"}
+                      className={gitStatus?.dirty ? "text-amber-700" : "text-emerald-700"}
                     >
                       {gitStatus?.dirty ? t("dirty") : t("clean")}
                     </span>
@@ -535,12 +522,12 @@ export default function WorkspacePage() {
                 <ul className="max-h-40 overflow-auto px-4 py-2 text-xs">
                   {(gitStatus?.entries ?? []).map((entry) => (
                     <li key={entry.path} className="flex gap-3 py-0.5 font-mono">
-                      <span className="w-6 shrink-0 text-muted">{entry.status}</span>
+                      <span className="w-6 shrink-0 text-muted-foreground">{entry.status}</span>
                       <span className="truncate">{entry.path}</span>
                     </li>
                   ))}
                   {gitStatus && gitStatus.entries.length === 0 ? (
-                    <li className="py-1 text-muted">{t("nothingToCommit")}</li>
+                    <li className="py-1 text-muted-foreground">{t("nothingToCommit")}</li>
                   ) : null}
                 </ul>
                 <form onSubmit={commit} className="flex gap-2 border-t border-line px-4 py-3">
@@ -554,7 +541,7 @@ export default function WorkspacePage() {
                   <button
                     type="submit"
                     disabled={busy || !message.trim()}
-                    className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+                    className="btn btn-primary btn-sm"
                   >
                     {busy ? t("committing") : t("commit")}
                   </button>
@@ -569,16 +556,16 @@ export default function WorkspacePage() {
                   {commits.map((entry) => (
                     <li key={entry.sha} className="px-4 py-2.5 text-xs">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-muted">{entry.sha.slice(0, 7)}</span>
+                        <span className="font-mono text-muted-foreground">{entry.sha.slice(0, 7)}</span>
                         <span className="truncate">{entry.subject}</span>
                       </div>
-                      <div className="mt-0.5 text-[11px] text-muted">
+                      <div className="mt-0.5 text-xs text-muted-foreground">
                         {entry.author} · {formatDateTime(entry.committed_at, locale)}
                       </div>
                     </li>
                   ))}
                   {commits.length === 0 ? (
-                    <li className="px-4 py-6 text-center text-xs text-muted">{t("noCommits")}</li>
+                    <li className="px-4 py-6 text-center text-xs text-muted-foreground">{t("noCommits")}</li>
                   ) : null}
                 </ul>
               </section>

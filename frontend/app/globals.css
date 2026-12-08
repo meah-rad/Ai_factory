@@ -2,20 +2,43 @@
 @tailwind components;
 @tailwind utilities;
 
-/* 主题变量：与 shadcn/ui 命名保持一致，Day 2 引入组件库时可直接复用 */
+/*
+ * 设计 token（UI 改版：浅色 + 常规对比色 + 更大字号）
+ *
+ * 命名沿用 shadcn/ui，方便以后直接换组件库；额外提供 panel / surface / line / fg
+ * 这些页面里已经在用、但此前没有定义的别名。
+ */
 :root {
-  --background: 222 47% 6%;
-  --foreground: 210 40% 96%;
-  --muted: 217 33% 14%;
-  --muted-foreground: 215 20% 62%;
-  --border: 217 33% 20%;
-  --primary: 199 89% 48%;
-  --primary-foreground: 222 47% 6%;
+  --background: 210 20% 98%;
+  --foreground: 222 47% 11%;
+
+  --card: 0 0% 100%;
+  --card-foreground: 222 47% 11%;
+  --panel: 0 0% 100%;
+  --surface: 210 20% 96%;
+
+  --muted: 210 16% 94%;
+  --muted-foreground: 215 16% 40%;
+
+  --border: 220 13% 89%;
+  --line: 220 13% 91%;
+  --input: 220 13% 87%;
+  --ring: 221 83% 53%;
+
+  --primary: 221 83% 53%;
+  --primary-foreground: 0 0% 100%;
+  --success: 142 72% 29%;
+  --warning: 32 95% 38%;
+  --danger: 0 72% 45%;
 }
 
 html,
 body {
   height: 100%;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -28,15 +51,164 @@ body {
     "Segoe UI",
     "Microsoft YaHei",
     "PingFang SC",
+    "Noto Sans SC",
     sans-serif;
+  font-size: 1rem;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* 网格背景，纯装饰 */
+/* 标题统一半粗，不靠颜色制造层级 */
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+
+/* 表单控件默认继承主题，避免浏览器回退成白底黑字 / 深色 select */
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+select option {
+  background-color: hsl(var(--card));
+  color: hsl(var(--foreground));
+}
+
+::placeholder {
+  color: hsl(var(--muted-foreground) / 0.75);
+}
+
+/* 键盘可达性：统一 2px 主色焦点环，不依赖页面各自写 focus 样式 */
+:focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+}
+
+::selection {
+  background-color: hsl(var(--primary) / 0.18);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--border)) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: hsl(var(--border));
+  border: 3px solid transparent;
+  border-radius: 9999px;
+  background-clip: content-box;
+}
+
+/* 极淡的网格底纹，只用于登录页 / 首页的留白区域 */
 .bg-grid {
   background-image:
-    linear-gradient(hsl(var(--border) / 0.35) 1px, transparent 1px),
-    linear-gradient(90deg, hsl(var(--border) / 0.35) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse at 50% 0%, #000 30%, transparent 75%);
+    linear-gradient(hsl(var(--border) / 0.7) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--border) / 0.7) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(ellipse at 50% 0%, #000 20%, transparent 70%);
+}
+
+@layer components {
+  /* 页面卡片：白底、浅边框、极轻阴影 */
+  .card {
+    @apply rounded-xl border border-border bg-card p-5 shadow-card;
+  }
+
+  .card-body {
+    @apply p-5;
+  }
+
+  .card-title {
+    @apply text-base font-semibold text-foreground;
+  }
+
+  .card-subtitle {
+    @apply mt-1 text-sm text-muted-foreground;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply btn bg-primary text-primary-foreground hover:bg-primary/90;
+  }
+
+  .btn-secondary {
+    @apply btn border border-border bg-card text-foreground hover:bg-muted;
+  }
+
+  .btn-ghost {
+    @apply btn text-muted-foreground hover:bg-muted hover:text-foreground;
+  }
+
+  .btn-danger {
+    @apply btn bg-rose-600 text-white hover:bg-rose-700;
+  }
+
+  .btn-sm {
+    @apply px-3 py-1.5 text-sm;
+  }
+
+  .input {
+    @apply w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15;
+  }
+
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-muted-foreground;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium;
+  }
+
+  .badge-neutral {
+    @apply border-border bg-muted text-muted-foreground;
+  }
+
+  .badge-success {
+    @apply border-emerald-200 bg-emerald-50 text-emerald-700;
+  }
+
+  .badge-warning {
+    @apply border-amber-200 bg-amber-50 text-amber-700;
+  }
+
+  .badge-danger {
+    @apply border-rose-200 bg-rose-50 text-rose-700;
+  }
+
+  .badge-info {
+    @apply border-blue-200 bg-blue-50 text-blue-700;
+  }
+
+  .table {
+    @apply w-full border-collapse text-sm;
+  }
+
+  .table thead th {
+    @apply border-b border-border px-3 py-2.5 text-left text-xs font-medium text-muted-foreground;
+  }
+
+  .table tbody td {
+    @apply border-b border-border/70 px-3 py-2.5 align-middle text-foreground;
+  }
+
+  .table tbody tr:last-child td {
+    @apply border-b-0;
+  }
 }

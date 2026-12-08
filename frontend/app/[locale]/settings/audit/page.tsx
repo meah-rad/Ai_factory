@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
-import { PageHeader } from "@/components/PageHeader";
 import { ApiError, apiRequest } from "@/lib/api";
 import type { AuditLog, AuditLogList } from "@/lib/audit";
 import { Link } from "@/lib/navigation";
@@ -54,10 +53,10 @@ export default function AuditPage() {
 
   if (phase === "anonymous") {
     return (
-      <main className="mx-auto max-w-6xl px-4 py-10">
+      <main className="mx-auto flex w-full max-w-6xl flex-col px-6 py-8 lg:px-8">
         <p className="text-sm text-muted-foreground">
           {t("loginRequired")}{" "}
-          <Link href="/login" className="text-emerald-300 underline">
+          <Link href="/login" className="text-emerald-700 underline">
             {t("login")}
           </Link>
         </p>
@@ -66,87 +65,93 @@ export default function AuditPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10">
-      <PageHeader />
-      <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
+    <main className="mx-auto flex w-full max-w-6xl flex-col px-6 py-8 lg:px-8">
+      <div className="mt-6 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight">{t("title")}</h1>
-          <p className="mt-1 text-xs text-muted-foreground">{t("subtitle", { total })}</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle", { total })}</p>
         </div>
-        <div className="flex flex-wrap items-end gap-2 text-xs">
-          <label className="text-muted-foreground">
-            {t("action")}
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="block">
+            <span className="label">{t("action")}</span>
             <input
-              className="mt-1 block rounded-lg border border-border bg-black/20 px-3 py-1.5 text-xs outline-none focus:border-emerald-400/60"
+              className="input w-48"
               value={action}
               onChange={(event) => setAction(event.target.value)}
               placeholder="project.create"
             />
           </label>
-          <label className="text-muted-foreground">
-            {t("range")}
+          <label className="block">
+            <span className="label">{t("range")}</span>
             <select
-              className="mt-1 block rounded-lg border border-border bg-black/20 px-3 py-1.5 text-xs"
+              className="input w-32"
               value={hours}
               onChange={(event) => setHours(Number(event.target.value))}
             >
-              {[24, 168, 720, 8760].map((value) => (
+              {[
+                [24, t("last24h")],
+                [168, t("last7d")],
+                [720, t("last30d")],
+                [8760, t("last365d")],
+              ].map(([value, label]) => (
                 <option key={value} value={value}>
-                  {value}h
+                  {label}
                 </option>
               ))}
             </select>
           </label>
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="rounded-lg border border-border px-3 py-1.5 hover:bg-white/5"
-          >
+          <button type="button" onClick={() => void load()} className="btn btn-secondary">
             {t("refresh")}
           </button>
         </div>
       </div>
 
       {error && (
-        <p className="mt-3 rounded-lg bg-rose-500/10 p-2.5 text-xs text-rose-300">{error}</p>
+        <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>
       )}
-      {phase === "loading" && <p className="mt-4 text-xs text-muted-foreground">{t("loading")}</p>}
+      {phase === "loading" && <p className="mt-4 text-sm text-muted-foreground">{t("loading")}</p>}
       {phase === "ready" && items.length === 0 && (
-        <p className="mt-4 text-xs text-muted-foreground">{t("empty")}</p>
+        <p className="mt-4 text-sm text-muted-foreground">{t("empty")}</p>
       )}
 
       {items.length > 0 && (
         <div className="mt-4 overflow-x-auto rounded-xl border border-border">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-white/[0.03] text-muted-foreground">
+          <table className="table min-w-[720px]">
+            <thead>
               <tr>
-                <th className="px-3 py-2 font-medium">{t("when")}</th>
-                <th className="px-3 py-2 font-medium">{t("who")}</th>
-                <th className="px-3 py-2 font-medium">{t("action")}</th>
-                <th className="px-3 py-2 font-medium">{t("path")}</th>
-                <th className="px-3 py-2 font-medium">{t("status")}</th>
-                <th className="px-3 py-2 font-medium">{t("ip")}</th>
+                <th>{t("when")}</th>
+                <th>{t("who")}</th>
+                <th>{t("action")}</th>
+                <th>{t("path")}</th>
+                <th>{t("status")}</th>
+                <th>{t("ip")}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody>
               {items.map((item) => (
-                <tr key={item.id} className="hover:bg-white/[0.02]">
-                  <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                <tr key={item.id}>
+                  <td className="whitespace-nowrap text-muted-foreground">
                     {new Date(item.created_at).toLocaleString()}
                   </td>
-                  <td className="px-3 py-2">{item.user_email ?? "—"}</td>
-                  <td className="px-3 py-2 font-mono text-emerald-300">{item.action}</td>
-                  <td className="px-3 py-2 font-mono text-muted-foreground">
+                  <td>{item.user_email ?? "—"}</td>
+                  <td className="font-mono text-primary">{item.action}</td>
+                  <td className="font-mono text-muted-foreground">
                     {item.method} {item.path}
                   </td>
-                  <td
-                    className={`px-3 py-2 font-mono ${
-                      item.status_code >= 400 ? "text-rose-300" : "text-muted-foreground"
-                    }`}
-                  >
-                    {item.status_code}
+                  <td>
+                    <span
+                      className={`badge ${
+                        item.status_code >= 500
+                          ? "badge-danger"
+                          : item.status_code >= 400
+                            ? "badge-warning"
+                            : "badge-success"
+                      }`}
+                    >
+                      {item.status_code}
+                    </span>
                   </td>
-                  <td className="px-3 py-2 text-muted-foreground">{item.ip ?? "—"}</td>
+                  <td className="text-muted-foreground">{item.ip ?? "—"}</td>
                 </tr>
               ))}
             </tbody>

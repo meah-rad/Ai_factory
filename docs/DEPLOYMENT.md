@@ -102,9 +102,9 @@ curl -fsS http://localhost:8000/health
 
 按顺序完成四件事：
 
-1. **模型供应商**：`设置 → 模型供应商`，新增 OpenAI 兼容供应商（base URL、API Key、模型 ID）。密钥加密入库，列表只显示末四位。
-2. **Agent**：`设置 → Agent`，至少创建四个角色：`planner`、`architect`、`coder`、`tester`。`coder` 需要工具 `read_file`、`write_file`、`list_dir`、`run_command`。
-3. **项目**：`项目 → 新建`，填写需求。也可以从 `模板` 创建（CRUD 后台 / 数据洞察 / 内部工具）。
+1. **模型供应商**：`研发资源 → 模型服务`，新增 OpenAI 兼容供应商（base URL、API Key、模型 ID）。密钥加密入库，列表只显示末四位。
+2. **Agent**：`研发资源 → Agent 配置`，至少创建四个角色：`planner`、`architect`、`coder`、`tester`。`coder` 需要工具 `read_file`、`write_file`、`list_dir`、`run_command`。
+3. **项目**：`项目 → 新建`，填写需求。也可以从 `流程模板` 创建（CRUD 后台 / 数据洞察 / 内部工具）。
 4. **生产**：项目页点"一键生产"，或调用 `POST /api/v1/projects/{id}/production-runs`。八段跑完后会得到 `app_url`。
 
 应用域名默认是 `<项目 slug>.apps.localhost`。`*.localhost` 在现代浏览器与系统上会自动解析到本机；其他机器访问时需在 hosts 或 DNS 中把该域名指向服务器。
@@ -207,7 +207,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\clean-deploy-accep
 | 后端启动报迁移错误 | 确认 `DATABASE_URL` 与 `POSTGRES_*` 密码一致；空库可 `docker compose down -v` 后重来（会清数据） |
 | 页面 502 / 应用打不开 | `docker compose logs traefik`；确认应用容器在 `aif-edge` 网络、路由文件已在 `/traefik/dynamic` |
 | 构建镜像失败 | 看 builder 日志与工作区 `requirements.txt`；模板应用应只依赖标准库 |
-| 模型 403 / 401 | 供应商 Key 无权使用该模型，或 base URL 不对；在 `设置 → 模型供应商` 测试 |
+| 模型 403 / 401 | 供应商 Key 无权使用该模型，或 base URL 不对；在 `研发资源 → 模型服务` 测试 |
 | 部署端口耗尽 | 清理历史项目/部署，或扩大 `DEPLOY_PORT_START/END` |
 | `permission denied /var/run/docker.sock` | builder 需要挂载 Docker socket；Linux 下确认运行用户属于 docker 组 |
 | 磁盘增长快 | 镜像不会自动删除；`docker image prune` 前先确认没有历史版本需要回滚 |
@@ -220,7 +220,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\clean-deploy-accep
 - 沙箱容器只读根文件系统、无 Docker socket。
 - PostgreSQL/Redis 不对宿主机暴露端口。
 - 供应商 API Key 加密存储，读取接口只返回末四位。
-- 所有变更请求写审计日志（`设置 → 审计日志`，需 `team:manage`）。
+- 所有变更请求写审计日志（`团队与安全 → 审计日志`，需 `team:manage`）。
 
 ---
 

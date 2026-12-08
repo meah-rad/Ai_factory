@@ -3,13 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
-import { PageHeader } from "@/components/PageHeader";
 import { ApiError, apiRequest } from "@/lib/api";
 import { canRole, useTeamRole } from "@/lib/permissions";
 import { readSession } from "@/lib/session";
 import { formatCost, Overview, UsageRange } from "@/lib/analytics";
 
-const cardClass = "rounded-2xl border border-border bg-card/60 p-4";
+const cardClass = "card";
 
 export default function AnalyticsPage() {
   const t = useTranslations("analytics");
@@ -17,8 +16,7 @@ export default function AnalyticsPage() {
   const { role } = useTeamRole();
   const canBackfill = canRole(role, "team:manage");
 
-  const [phase, setPhase] = useState<"loading" | "anonymous" | "ready" | "error">(
-    "loading",
+  const [phase, setPhase] = useState<"loading" | "anonymous" | "ready" | "error">( "loading",
   );
   const [range, setRange] = useState<UsageRange>("7d");
   const [data, setData] = useState<Overview | null>(null);
@@ -61,8 +59,7 @@ export default function AnalyticsPage() {
     setBackfilling(true);
     setNotice("");
     try {
-      const body = await apiRequest<{ rows: number; days: number }>(
-        "/analytics/backfill",
+      const body = await apiRequest<{ rows: number; days: number }>( "/analytics/backfill",
         { method: "POST", body: JSON.stringify({ days: 7 }) },
         { auth: true },
       );
@@ -81,42 +78,39 @@ export default function AnalyticsPage() {
 
   if (phase === "anonymous") {
     return (
-      <main className="mx-auto max-w-5xl px-6 py-10">
-        <PageHeader />
-        <p className="mt-10 text-sm text-slate-400">{t("loginRequired")}</p>
+      <main className="mx-auto flex w-full max-w-5xl flex-col px-6 py-8 lg:px-8">
+        <p className="mt-10 text-sm text-muted-foreground">{t("loginRequired")}</p>
       </main>
     );
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10">
-      <PageHeader />
+    <main className="mx-auto flex w-full max-w-6xl flex-col px-6 py-8 lg:px-8">
 
-      <header className="mt-8 flex flex-wrap items-center justify-between gap-3">
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="mb-1 inline-flex items-center gap-2 rounded-full border border-violet-400/40 bg-violet-400/10 px-2.5 py-0.5 text-xs text-violet-300">
-            {t("badge")}
-          </div>
-          <h1 className="text-xl font-semibold">{t("title")}</h1>
-          <p className="text-sm text-slate-400">{t("subtitle")}</p>
+          <h1 className="text-2xl font-semibold">{t("title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
         <div className="flex items-center gap-2">
           {canBackfill && (
             <button
               onClick={() => void backfill()}
               disabled={backfilling}
-              className="rounded-lg border border-border px-2.5 py-1 text-xs text-slate-300 hover:bg-white/5 disabled:opacity-50"
+              className="btn btn-secondary btn-sm"
             >
               {backfilling ? t("backfilling") : t("backfill")}
             </button>
           )}
-          <div className="flex rounded-lg border border-border p-0.5 text-xs">
+          <div className="flex items-center gap-1 rounded-lg bg-muted p-1 text-sm">
             {(["24h", "7d", "30d"] as UsageRange[]).map((item) => (
               <button
                 key={item}
                 onClick={() => setRange(item)}
                 className={`rounded-md px-2.5 py-1 ${
-                  range === item ? "bg-violet-400/15 text-violet-300" : "text-slate-400 hover:bg-white/5"
+                  range === item
+                    ? "bg-card font-medium text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {t(`range_${item}` as never)}
@@ -127,42 +121,42 @@ export default function AnalyticsPage() {
       </header>
 
       {notice && (
-        <p className="mt-3 rounded-lg bg-emerald-400/10 p-2.5 text-xs text-emerald-300">{notice}</p>
+        <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{notice}</p>
       )}
 
       {error && (
-        <p className="mt-3 rounded-lg bg-rose-400/10 p-2.5 text-xs text-rose-300">{error}</p>
+        <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>
       )}
 
-      {phase === "loading" && <p className="mt-8 text-sm text-slate-400">{t("loading")}</p>}
+      {phase === "loading" && <p className="mt-6 text-sm text-muted-foreground">{t("loading")}</p>}
 
       {phase === "ready" && data && (
         <>
           <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             <div className={cardClass}>
-              <p className="text-[11px] text-slate-500">{t("totalPv")}</p>
-              <p className="mt-1 text-lg font-semibold">{data.total_pv}</p>
+              <p className="text-sm text-muted-foreground">{t("totalPv")}</p>
+              <p className="mt-1 text-2xl font-semibold">{data.total_pv}</p>
             </div>
             <div className={cardClass}>
-              <p className="text-[11px] text-slate-500">{t("totalUv")}</p>
-              <p className="mt-1 text-lg font-semibold">{data.total_uv}</p>
+              <p className="text-sm text-muted-foreground">{t("totalUv")}</p>
+              <p className="mt-1 text-2xl font-semibold">{data.total_uv}</p>
             </div>
             <div className={cardClass}>
-              <p className="text-[11px] text-slate-500">{t("totalErrors")}</p>
-              <p className="mt-1 text-lg font-semibold">{data.total_errors}</p>
+              <p className="text-sm text-muted-foreground">{t("totalErrors")}</p>
+              <p className="mt-1 text-2xl font-semibold">{data.total_errors}</p>
             </div>
             <div className={cardClass}>
-              <p className="text-[11px] text-slate-500">{t("totalCost")}</p>
-              <p className="mt-1 text-lg font-semibold">
+              <p className="text-sm text-muted-foreground">{t("totalCost")}</p>
+              <p className="mt-1 text-2xl font-semibold">
                 {formatCost(data.total_cost_usd)}
               </p>
             </div>
           </div>
 
           {data.apps.length === 0 ? (
-            <div className="mt-6 rounded-2xl border border-dashed border-border p-8 text-center">
-              <p className="text-sm text-slate-300">{t("empty")}</p>
-              <p className="mt-1 text-xs text-slate-500">{t("emptyHint")}</p>
+            <div className="mt-6 rounded-xl border border-dashed border-border bg-card p-8 text-center">
+              <p className="text-sm font-medium">{t("empty")}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t("emptyHint")}</p>
             </div>
           ) : (
             <div className="mt-4 space-y-2">
@@ -171,53 +165,53 @@ export default function AnalyticsPage() {
                 return (
                   <div
                     key={app.project_id}
-                    className="rounded-2xl border border-border bg-card/40"
+                    className="rounded-xl border border-border bg-card"
                   >
                     <button
                       onClick={() => setOpen(expanded ? null : app.project_id)}
-                      className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left text-xs"
+                      className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left text-sm"
                     >
-                      <span className="rounded border border-violet-400/40 bg-violet-400/10 px-1.5 py-0.5 text-violet-300">
+                      <span className="badge shrink-0">
                         {app.score} {app.grade}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm text-slate-200">
+                        <span className="block truncate text-sm text-foreground">
                           {app.project_name}
                         </span>
-                        <span className="block truncate text-slate-500">
+                        <span className="block truncate text-xs text-muted-foreground">
                           {app.slug}
                         </span>
                       </span>
-                      <span className="text-slate-400">
+                      <span className="text-muted-foreground">
                         UV {app.uv} · PV {app.pv} ·{" "}
                         {(app.error_rate * 100).toFixed(2)}% 5xx
                       </span>
-                      <span className="text-slate-400">P95 {app.p95_ms}ms</span>
-                      <span className="text-slate-300">
+                      <span className="text-muted-foreground">P95 {app.p95_ms}ms</span>
+                      <span className="text-muted-foreground">
                         {formatCost(app.ai_cost_usd)}
                       </span>
                     </button>
                     {expanded && (
-                      <div className="border-t border-white/5 px-4 py-3 text-xs text-slate-300">
+                      <div className="border-t border-border px-4 py-3 text-sm text-muted-foreground">
                         <div className="grid gap-2 md:grid-cols-2">
                           {app.factors.map((factor) => (
                             <div
                               key={factor.key}
-                              className="flex items-center justify-between rounded-lg bg-white/5 px-3 py-2"
+                              className="flex items-center justify-between rounded-lg bg-muted px-3 py-2"
                             >
                               <span>
                                 {factor.label}
-                                <span className="ml-2 text-slate-500">
+                                <span className="ml-2 text-muted-foreground">
                                   {factor.detail}
                                 </span>
                               </span>
-                              <span className="text-slate-400">
+                              <span className="text-muted-foreground">
                                 {factor.score}/{factor.max_score}
                               </span>
                             </div>
                           ))}
                         </div>
-                        <div className="mt-3 flex flex-wrap gap-4 text-slate-400">
+                        <div className="mt-3 flex flex-wrap gap-4 text-muted-foreground">
                           <span>
                             CPU{" "}
                             {app.cpu_pct === null
@@ -234,7 +228,7 @@ export default function AnalyticsPage() {
                           </span>
                         </div>
                         {app.suggestion && (
-                          <div className="mt-3 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-emerald-200">
+                          <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-700">
                             {app.suggestion.action}：{app.suggestion.reason}
                           </div>
                         )}
