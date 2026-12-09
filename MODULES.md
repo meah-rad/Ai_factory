@@ -525,7 +525,7 @@ async def rollback(principal, session, deployment_id) -> DeploymentOut       # 2
   后台任务任何异常都必须把状态收敛到 failed，不允许停在 building。
 - 基础镜像固定为本地已有 tag（`python:3.12-slim-bookworm` / `node:22-alpine` /
   `nginx:1.27-alpine` / `alpine:3.20`），避免内网镜像源不可用导致构建卡住。
-- 部署目标一个项目一条：域名全局唯一、端口从 9100–9199 分配且首次分配后固定；
+- 部署目标一个项目一条：域名全局唯一，宿主机端口从 14100–16100 分配且首次分配后固定；`host_port` 是宿主机端口，`port` 是容器内 HTTP 端口（默认 8080）；
   只有「本项目成功构建的 tag」能部署（`DEPLOY_IMAGE_MISSING` 422）。
 - 部署是异步的：POST 只占位（`pending` + `revision`），builder 启容器，失败也落库；
   重新部署会先停掉上一版容器（单实例），历史记录保留供回滚。

@@ -76,7 +76,7 @@
 
 - 测试：`项目 → 测试`，查看历史测试运行与用例结果。
 - 构建：`项目 → 构建`，把工作区打成镜像；状态 pending/building/succeeded/failed。
-- 部署：`项目 → 部署`，选镜像部署；默认 `https://<slug>.apps.localhost`（本机）。
+- 部署：`项目 → 部署`，选镜像部署；使用返回的 `url` 访问，格式为 `http://<DEPLOY_PUBLIC_HOST>:<host_port>`。局域网访问需放行 `14100–16100/TCP`。
 - 回滚：历史版本行点"回滚到此版本"，平台用旧镜像新建一次部署，旧版本容器会被清理。
 - 停止/启动：详情页可停/启当前容器；容器被清理后启动会提示改用回滚。
 
@@ -113,7 +113,7 @@
 ## 8. 常见问题
 
 **应用打不开？**
-确认部署状态为 `deployed`；本机访问 `<slug>.apps.localhost`，其他机器需配 hosts/DNS。看 `docker compose logs traefik`。
+确认部署状态为 `deployed`；使用部署 API 返回的 `url`（`http://<DEPLOY_PUBLIC_HOST>:<host_port>`）访问。局域网访问前放行 `14100–16100/TCP`，再看 `docker compose logs traefik` 排查路由。
 
 **生产一直停在某阶段？**
 开发/测试依赖模型速度；单次 8–15 分钟常见。失败看阶段错误与运行日志。

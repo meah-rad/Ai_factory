@@ -1,48 +1,58 @@
-# 托管运行平台改造路线
+# 托管运行平台路线 / Hosted runtime roadmap
 
-## 产品目标
+## 产品目标 / Product goal
 
-让开发者在 WorkBuddy、DeepSeek、豆包等本地 Agent 完成开发后，通过一个 Skill 将轻量 Web 工具发布到平台。平台负责构建、域名路由、运行、日志、更新和回滚。平台超管可以跨团队查看实例、宿主机 CPU / 内存 / 磁盘与容器资源，并执行启停和清理。
+让开发者在 WorkBuddy、DeepSeek、豆包等本地 Agent 完成开发后，通过一个 Skill 将轻量 Web 工具发布到平台。平台负责构建、发布、运行、日志、更新和回滚；平台管理员负责查看实例和宿主机资源。
 
-首批负载限定为轻量、无状态或少量持久化的 Web 工具，例如 Office 文档格式处理、数据转换和内部效率页面。首期目标容量至少 100 个并发运行实例；容量以压测和宿主机规格为准，不承诺单台机器可承载任意规模的应用。
+After a local Agent finishes a lightweight web tool, one Skill should publish it to the platform. The platform builds, runs, updates, logs, and rolls back the service; an operator can inspect instances and host resources.
 
-## 当前实现与目标差距
+首批负载包括 Office 文档处理、数据转换和内部效率工具。目标容量为 100+ 个轻量实例，但最终容量必须由宿主机规格、资源限制和并发验收确定。
 
-- 已有：Compose 单机平台、异步镜像构建/部署、Traefik 域名路由、运行日志、容器 CPU/内存/PID 限额、团队级权限和应用分析。
-- 已补：`skills/aifactory-deploy` 可从本地 Agent 工作目录同步 UTF-8 文本项目到既有平台项目，然后构建并发布。平台侧需预先创建目标项目，并配置 Agent 可访问的 URL、团队/项目 ID 和访问令牌。
-- 已完成：新部署的应用容器不再映射宿主机端口，由 Traefik 在共享 edge 网络内按 Host 路由；100 个宿主端口的硬上限已解除。已有运行容器保留原映射，重新部署后切换为内部路由。解除端口上限不代表单机资源足以承载任意数量，仍需资源准入与容量验收。
-- 缺少：实例仍共享 `aif-edge` 网络，尚未做到实例间网络隔离；独立的全平台超管身份与权限边界；跨团队运行实例清单；Docker 宿主机 CPU、内存、磁盘、容器总量的统一采集与告警；超管启停/重启/回收操作及审计。
-- 发布链路仍有摩擦：Skill 当前要求目标项目预先存在；上传接口是逐个文本文件写入，不支持二进制资源、超大文件、目录归档或增量同步。
+## 当前已实现 / Implemented on codex/61sol
 
-## 实施顺序
+- 单机 Docker Compose 平台：Backend、Frontend、Builder、Sandbox、PostgreSQL、Redis、Traefik。
+- 异步工作流：需求、PRD、任务、Agent 开发、测试、镜像构建、部署和访问验证。
+- `skills/aifactory-deploy`：本地 Agent 将项目目录同步到预先创建的 AI Factory 项目，构建镜像并部署，最后返回 URL。
+- 每个项目从 `14100–16100` 分配一个稳定宿主机端口；应用容器默认监听 `8080`，Docker 发布为 `<host_port>:8080`。
+- 应用容器具备 CPU、内存、PID 上限和基础安全限制；支持停止、启动、重启、日志、资源采样、回滚和使用分析。
+- 已有平台项目保留 Traefik Host 路由作为兼容入口；局域网使用部署返回的 `http://<DEPLOY_PUBLIC_HOST>:<host_port>`。
 
-### 阶段 A：本地 Agent 一键发布（当前）
+## 当前限制 / Current limitations
 
-- 提供可移植 Skill 与本地发布脚本。
-- 安全过滤本地密钥与依赖/构建目录。
-- 自动同步、提交、构建、部署、轮询并回传 URL。
-- 下一步：增加批量归档上传、排除规则配置、增量同步、首次发布时自动创建项目和可撤销的部署令牌。
+- 发布 Skill 需要先在平台创建团队、项目，并配置 `AIFACTORY_URL`、`AIFACTORY_TEAM_ID`、`AIFACTORY_PROJECT_ID`、`AIFACTORY_TOKEN`。
+- 发布入口按 UTF-8 文本同步；会跳过 `.env`、依赖目录、构建目录和二进制文件。`.zip/.7z` 项目需要先解压到目录。
+- 所有应用目前共享 `aif-edge` 网络，实例间网络隔离仍需加强；不应把当前版本直接作为不可信多租户公网托管平台。
+- 已有团队级 owner/admin 权限；独立平台级超管、跨团队实例总览和宿主机统一控制台尚未完成。
+- 端口分配解决了访问入口问题，不等于单机已经通过 100+ 实例容量验收。
 
-### 阶段 B：解除 100 实例硬上限（路由改造已完成，资源准入待做）
+## 下一步 / Next steps
 
-- 已完成：应用容器仅加入 edge 网络，不再发布宿主端口；Traefik 动态路由使用 Host 转发到容器 `:8080`。数据库历史 `port` 字段继续兼容，代表容器 HTTP 端口。
-- 待做：增加实例并发配额、构建并发队列和宿主机资源准入，容量不够时拒绝新部署并给出原因。
+### 1. 发布链路 / Publishing
 
-### 阶段 C：实例隔离与平台超管运行控制台
+- 支持安全的 ZIP/7z 归档上传、增量同步和排除规则。
+- 支持首次发布自动创建项目和可撤销的部署令牌。
+- 对大文件、二进制资源和上传目录提供明确的 manifest 与大小限制。
 
-- 上线前必做：按项目创建独立 Docker 网络，Traefik 作为入口接入各项目网络；应用容器不能访问平台内部服务或其他项目网络。
+### 2. 隔离与准入 / Isolation and admission
 
-- 设立与团队 owner/admin 分离的平台级角色与最小权限审计。
-- 实例总览：团队/项目/域名/镜像/状态/运行时长/最近发布/容器 CPU、内存、重启次数。
-- 宿主机概览：CPU、内存、磁盘可用量、Docker 镜像/卷占用、运行/停止容器计数。
-- 提供查看日志、停止、启动、重启、删除容器、清理闲置镜像/构建缓存等受审计操作。
+- 按项目创建独立 Docker 网络，Traefik 只连接对应应用网络。
+- 应用不能访问 Backend、Builder、数据库、Redis 或其他应用。
+- 根据 CPU、内存、磁盘和端口池余量拒绝不适合的新部署。
 
-### 阶段 D：托管运行可靠性
+### 3. 平台运维 / Platform operations
 
-- HTTPS、自定义域名与证书续期；部署探活和自动回滚；日志留存与下载。
-- 备份/恢复、租户配额、告警通知、资源历史趋势。
-- 对 100+ 轻量实例做并发部署、持续运行、隔离、重启恢复和资源争抢验收。
+- 增加平台级超管角色和审计。
+- 跨团队查看实例、容器状态、端口、镜像、运行时长和资源占用。
+- 查看宿主机 CPU、内存、磁盘、Docker 镜像与卷占用，并执行受审计的停止、启动、重启和回收。
 
-## 当前阶段验收边界
+### 4. 可靠性 / Reliability
 
-Skill 完成一次真实发布需要用户已创建平台项目，并设置 `AIFACTORY_URL`、`AIFACTORY_TEAM_ID`、`AIFACTORY_PROJECT_ID`、`AIFACTORY_TOKEN`。当前脚本在发现二进制文件或大于 3.8 MB 的文件时中止，避免静默漏传。容量改造与平台超管界面尚未实现，不能把现有系统描述为已支持 100+ 实例的完整托管平台。
+- HTTPS、自定义域名、证书续期和访问控制。
+- 部署探活、自动回滚、日志留存、备份恢复和告警。
+- 对 100+ 轻量实例进行并发部署、持续运行、重启恢复和资源争抢验收。
+
+## 当前验收边界 / Acceptance boundary
+
+当前分支已经验证轻量 Web 工具可以构建并通过固定宿主机端口访问。完整的 100+ 实例、多租户网络隔离和平台级超管能力仍属于后续阶段，文档不把它们描述为已完成能力。
+
+This branch has verified that lightweight web tools can be built and reached through stable host ports. 100+ instance capacity, multi-tenant network isolation, and platform-wide operator controls remain future work.

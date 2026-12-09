@@ -272,10 +272,10 @@ pending/building 构建（409 `BUILD_ACTIVE`），后台任务异常也强制收
 **M11 前置**：Traefik 打开 `accesslog`（JSON）落到 `aif-traefik-logs` 共享卷
 —— 这一步必须在任何应用上线前完成，否则上线期的数据永久缺失（ADR-016）。
 
-**实际交付（2026-12-04）**：`m08_deploy_targets`（域名 + 9100–9199 固定端口 + env）与
+**实际交付（2026-12-04）**：`m08_deploy_targets`（域名 + 14100–16100 固定宿主机端口 + 容器端口 + env）与
 `m08_deployments`（revision 自增、日志、失败码）；8 个部署接口，异步 202 + 轮询，
 同项目并发 409；builder 新增 `/containers/run|stop|start|inspect`，固定 argv 与容器名白名单；
-真实容器 + Traefik Host 访问通过（`day16-c81cb919.apps.localhost` → 9103），stop/start 与
+真实容器 + 固定宿主机端口访问通过，Traefik Host 兼容路由保留；stop/start 与
 `revision=2` 验证通过；前端 `/projects/[id]/deploy` 页与三语 35 key。
 **已知取舍**：本机 Traefik v3.1 的 Docker provider 与 Engine 29（最低 API 1.44）不兼容，
 升级镜像又拉不到，因此**路由改由 builder 写 file provider 动态 YAML**（`aif-traefik-dynamic` 卷，

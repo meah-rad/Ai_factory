@@ -513,13 +513,13 @@
 
 ### Added — Day 16（应用部署，2026-12-04）
 
-- **M08 部署中心**：`m08_deploy_targets`（项目一个目标：域名 + 9100–9199 端口 + env）与
+- **M08 部署中心**：`m08_deploy_targets`（项目一个目标：域名 + 14100–16100 宿主机端口 + 容器端口 + env）与
   `m08_deployments`（每次上线一条，`revision` 自增、日志与失败原因落库）；迁移 `0014`。
 - **部署 API**：`GET/PUT /projects/{id}/deploy-target`、`GET /projects/{id}/deployment-plan`、
   `POST/GET /projects/{id}/deployments`、`GET /deployments/{id}`、`POST /deployments/{id}/stop|start`；
   部署异步（202 + 轮询），同项目并发 409 `DEPLOY_ACTIVE`。
 - **builder 容器操作**：`/containers/run|stop|start|inspect`，固定 argv、只接受
-  `aif-app-<slug>-vN` 容器名与 9100–9199 端口；backend 仍不碰 docker.sock。
+  `aif-app-<slug>-vN` 容器名与固定宿主机端口；backend 仍不碰 docker.sock。
 - **Traefik 接入**：`aif-traefik`（80，accesslog JSON 到 `aif-traefik-logs` 卷）；
   因 v3.1 Docker provider 与 Engine 29 API 不兼容，部署时由 builder 把路由写到
   `aif-traefik-dynamic` 卷（file provider 热加载），停止时置为 `.yml.off`。

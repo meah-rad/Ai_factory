@@ -11,6 +11,98 @@
 
 ---
 
+## codex/61sol 分支 / Branch snapshot
+
+这是可直接拉取的托管运行版本：本地 Agent 完成项目后，通过 `skills/aifactory-deploy` 发布到 AI Factory；每个应用会获得一个固定的宿主机端口（默认 `14100–16100`），同时保留容器的 CPU、内存和 PID 限制。
+
+This branch is the runnable hosted runtime version. After a local Agent finishes a project, `skills/aifactory-deploy` publishes it to AI Factory. Each application receives a stable host port (`14100–16100` by default), while CPU, memory, and PID limits remain enforced.
+
+### 拉取分支 / Clone the branch
+
+```bash
+git clone --branch codex/61sol --single-branch https://github.com/meah-rad/Ai_factory.git
+cd Ai_factory
+```
+
+```powershell
+git clone --branch codex/61sol --single-branch https://github.com/meah-rad/Ai_factory.git
+Set-Location .\Ai_factory
+```
+
+### 配置 / Configure
+
+```bash
+cp .env.example .env
+openssl rand -hex 32   # generate values for SECRET_KEY, SANDBOX_TOKEN, BUILDER_TOKEN
+```
+
+```powershell
+Copy-Item .env.example .env
+# Generate secrets with: openssl rand -hex 32
+```
+
+在 `.env` 中至少设置：`SECRET_KEY`、`POSTGRES_PASSWORD`、`DATABASE_URL`、`SANDBOX_TOKEN`、`BUILDER_TOKEN` 和可被局域网访问的 `DEPLOY_PUBLIC_HOST`。默认应用端口池为 `14100–16100`。
+
+Set at least `SECRET_KEY`, `POSTGRES_PASSWORD`, `DATABASE_URL`, `SANDBOX_TOKEN`, `BUILDER_TOKEN`, and a LAN reachable `DEPLOY_PUBLIC_HOST` in `.env`. The default application port pool is `14100–16100`.
+
+### 启动 / Start
+
+```bash
+docker compose up -d --build
+docker compose ps
+curl -fsS http://localhost:8000/health
+```
+
+```powershell
+docker compose up -d --build
+docker compose ps
+Invoke-WebRequest http://localhost:8000/health
+```
+
+数据库迁移会由 Backend entrypoint 自动执行。平台界面默认是 `http://localhost:3000`；局域网用户访问已部署应用时使用 `http://<DEPLOY_PUBLIC_HOST>:<allocated-port>`，并放行宿主机防火墙的 `14100–16100/TCP`。
+
+Database migrations run automatically from the Backend entrypoint. The platform UI is normally at `http://localhost:3000`; LAN users access a deployed app at `http://<DEPLOY_PUBLIC_HOST>:<allocated-port>`. Allow TCP `14100–16100` through the host firewall.
+
+### 停止与更新 / Stop and update
+
+```bash
+docker compose down
+git pull origin codex/61sol
+docker compose up -d --build
+```
+
+```powershell
+docker compose down
+git pull origin codex/61sol
+docker compose up -d --build
+```
+
+### 发布本地项目 / Publish a local project
+
+先在 AI Factory 中创建团队和项目，再在运行 Harness、WorkBuddy 或其他 Agent 的终端设置 `AIFACTORY_URL`、`AIFACTORY_TEAM_ID`、`AIFACTORY_PROJECT_ID`、`AIFACTORY_TOKEN`。应用需要监听容器内 `8080` 端口。
+
+Create the team and project in AI Factory first. In the terminal used by Harness, WorkBuddy, or another Agent, set `AIFACTORY_URL`, `AIFACTORY_TEAM_ID`, `AIFACTORY_PROJECT_ID`, and `AIFACTORY_TOKEN`. The application must listen on container port `8080`; the platform publishes it on the allocated host port.
+
+```powershell
+$env:AIFACTORY_URL = "http://<platform-host>:8000"
+$env:AIFACTORY_TEAM_ID = "<team-uuid>"
+$env:AIFACTORY_PROJECT_ID = "<project-uuid>"
+$env:AIFACTORY_TOKEN = "<access-token>"
+python .\skills\aifactory-deploy\scripts\deploy.py .
+```
+
+```bash
+export AIFACTORY_URL=http://<platform-host>:8000
+export AIFACTORY_TEAM_ID=<team-uuid>
+export AIFACTORY_PROJECT_ID=<project-uuid>
+export AIFACTORY_TOKEN=<access-token>
+python skills/aifactory-deploy/scripts/deploy.py .
+```
+
+当前发布脚本接收本地项目目录，并上传 UTF-8 文本源码；`.env`、依赖目录、构建产物和二进制文件会被跳过。`.zip/.7z` 项目需要先解压到目录，再运行发布命令；压缩包直传仍是后续能力。
+
+The publisher accepts a local project directory and uploads UTF-8 text sources. `.env`, dependency directories, build outputs, and binary files are skipped. Extract `.zip/.7z` projects before publishing; direct archive upload is a future enhancement.
+
 ## 1. 当前状态
 
 | 阶段 | 天 | 内容 | 状态 |
@@ -21,13 +113,13 @@
 | Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ✅ 已完成（Day 25 ✅） |
 | Phase 5 | Day 26–30 | 稳定性、安全与正式验收 | ✅ 已完成（v1.0.0 🎉） |
 
-当前版本：**v1.0.0**（2026-12-08）。发布说明见 [docs/RELEASE_NOTES-v1.0.0.md](docs/RELEASE_NOTES-v1.0.0.md)。
+当前分支：**`codex/61sol`**（基于 v1.0.0，端口发布改造完成）。发布说明见 [docs/RELEASE_NOTES-v1.0.0.md](docs/RELEASE_NOTES-v1.0.0.md)。
 
 详细日程与验收标准见 [ROADMAP.md](ROADMAP.md)，变更历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ---
 
-## 2. 快速开始
+## 2. 快速开始 / Quick start
 
 ### 前置条件
 
@@ -37,7 +129,7 @@
 ### 启动
 
 ```bash
-git clone <repo> ai-software-factory && cd ai-software-factory
+git clone --branch codex/61sol --single-branch https://github.com/meah-rad/Ai_factory.git ai-software-factory && cd ai-software-factory
 
 # 1. 准备环境变量
 cp .env.example .env
@@ -49,6 +141,15 @@ docker compose up -d --build
 
 # 3. 查看状态，等所有服务 HEALTHY
 docker compose ps
+```
+
+For PowerShell:
+
+```powershell
+git clone --branch codex/61sol --single-branch https://github.com/meah-rad/Ai_factory.git ai-software-factory
+Set-Location .\ai-software-factory
+Copy-Item .env.example .env
+docker compose up -d --build
 ```
 
 ### 访问
@@ -372,7 +473,7 @@ curl -s -X POST "http://localhost:8000/api/v1/deployments/<deployment_id>/rollba
   -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
 ```
 
-容器由 `builder` 以固定参数启动（`aif-app-<slug>-vN`，仅加入 `aif-edge` 网络，不映射宿主机应用端口），
+容器由 `builder` 以固定参数启动（`aif-app-<slug>-vN`，加入 `aif-edge` 网络，并映射 `<host_port>:8080` 到宿主机），
 并统一注入 `--memory=23296m --memory-swap=23296m --cpus=10 --pids-limit=512`（Docker VM 的 ~85%，
 可用 `DEPLOY_MEMORY_LIMIT / DEPLOY_CPU_LIMIT / DEPLOY_PIDS_LIMIT` 调整）；
 `aif-traefik` 监听 80，按 `Host(...)` 路由。Traefik v3.1 的 Docker provider 与 Engine 29 不兼容，

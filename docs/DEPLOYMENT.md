@@ -1,10 +1,14 @@
-# 部署手册（V1.0）
+# 部署手册（codex/61sol） / Deployment guide (codex/61sol)
 
-本文覆盖从一台干净 Docker 主机到"生成并发布第一个应用"的完整过程，以及日常运维、备份、升级与排障。
+本文覆盖从干净 Docker 主机启动当前分支、发布第一个应用、局域网访问、运维、备份、升级与排障。
 
-- 适用版本：`v1.0.0`
+This guide covers starting the current branch on a clean Docker host, publishing an application, LAN access, operations, backups, upgrades, and troubleshooting.
+
+- 适用分支：`codex/61sol`
+- Branch: `codex/61sol`
 - 默认拓扑：单机 Docker Compose，7 个常驻服务
-- 默认入口：`http://localhost`（80 端口，Traefik）
+- 默认平台入口：`http://localhost:3000`；Traefik 入口：`http://localhost`（80 端口）
+- Default platform UI: `http://localhost:3000`; Traefik entrypoint: `http://localhost` (port 80)
 
 ---
 
@@ -24,7 +28,6 @@
 - `14100-16100`：托管应用宿主机端口；局域网访问还需允许该端口范围通过 Windows/Linux 防火墙
 - `8000`：后端 API（可用 `BACKEND_PORT` 改）
 - `3000`：前端（可用 `FRONTEND_PORT` 改）
-- `14100-16100`：每个应用分配一个固定宿主机端口，通过 `http://宿主机局域网 IP:端口` 访问（可配置 `DEPLOY_PORT_START/END`）
 
 > Windows 上如果 80 被 IIS/系统占用，把 `TRAEFIK_HTTP_PORT` 改为 `8080`，之后入口是 `http://localhost:8080`。
 
@@ -35,9 +38,10 @@
 ### 2.1 取得代码
 
 ```bash
-git clone <仓库地址> aifactory
+git clone --branch codex/61sol --single-branch https://github.com/meah-rad/Ai_factory.git aifactory
 cd aifactory
-git checkout v1.0.0
+
+# Clone the codex/61sol branch
 ```
 
 ### 2.2 生成配置
@@ -46,7 +50,9 @@ git checkout v1.0.0
 cp .env.example .env
 ```
 
-至少修改以下三项（其余保持默认即可）：
+至少修改以下配置（其余保持默认即可）：
+
+Set the following values at minimum:
 
 ```dotenv
 SECRET_KEY=<openssl rand -hex 32 生成>
@@ -64,6 +70,7 @@ FRONTEND_PORT=3000
 DEPLOY_PORT_START=14100
 DEPLOY_PORT_END=16100
 DEPLOY_PUBLIC_HOST=192.168.1.10
+# Use the host LAN IP or DNS name; do not leave localhost for LAN users.
 DEPLOY_MEMORY_LIMIT=23296m
 DEPLOY_CPU_LIMIT=10
 METRICS_ENABLED=true
@@ -109,7 +116,9 @@ curl -fsS http://localhost:8000/health
 3. **项目**：`项目 → 新建`，填写需求。也可以从 `流程模板` 创建（CRUD 后台 / 数据洞察 / 内部工具）。
 4. **生产**：项目页点"一键生产"，或调用 `POST /api/v1/projects/{id}/production-runs`。八段跑完后会得到 `app_url`。
 
-应用域名默认是 `<项目 slug>.apps.localhost`。`*.localhost` 在现代浏览器与系统上会自动解析到本机；其他机器访问时需在 hosts 或 DNS 中把该域名指向服务器。
+部署后以 API 返回的 `url` 访问：`http://<DEPLOY_PUBLIC_HOST>:<host_port>`。应用的 `app_host` / Traefik 域名仍保留用于内部与兼容路由。
+
+Use the `url` returned after deployment: `http://<DEPLOY_PUBLIC_HOST>:<host_port>`. The `app_host` / Traefik hostname remains available for internal and compatibility routing.
 
 ---
 
@@ -197,7 +206,7 @@ POST /api/v1/analytics/retention
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\clean-deploy-acceptance.ps1
 ```
 
-默认使用端口 `8088 / 18000 / 13000 / 9200-9299`，项目名 `farchclean`。失败时加 `-KeepStack` 保留现场。
+默认使用端口 `8088 / 18000 / 13000 / 9200-9299`，项目名 `farchclean`；这些端口只属于隔离验收测试栈，不是正式应用端口池。失败时加 `-KeepStack` 保留现场。
 
 ---
 

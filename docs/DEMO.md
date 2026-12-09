@@ -13,7 +13,7 @@ docker compose ps          # 7 个服务 healthy
 curl -s localhost:8000/health
 ```
 
-打开 `http://localhost:3000`，用演示账号登录（:80 只服务 `*.apps.localhost` 上的应用，不是平台界面）。
+打开 `http://localhost:3000`，用演示账号登录。平台界面使用 3000 端口，已部署应用使用部署接口返回的 `url`（`http://<DEPLOY_PUBLIC_HOST>:<host_port>`）。
 
 ---
 
@@ -22,7 +22,7 @@ curl -s localhost:8000/health
 1. 左侧导航 研发资源 → 流程模板。
 2. 选「CRUD 管理后台」→ 用模板创建项目，名称 `客户管理后台`。
 3. 项目 → 构建 → 部署。
-4. 打开 `http://<slug>.apps.localhost`：能新增/删除客户，页面底部有健康检查。
+4. 打开部署接口返回的 `url`（`http://<DEPLOY_PUBLIC_HOST>:<host_port>`）：能新增/删除客户，页面底部有健康检查。
 
 讲解点：模板是代码内置、文件快照写入工作区，零第三方依赖。
 

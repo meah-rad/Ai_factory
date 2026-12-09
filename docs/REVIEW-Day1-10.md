@@ -1,3 +1,5 @@
+> 历史记录：本文记录 Day 1–10 的阶段评审结果，旧端口、旧架构和待决策项仅用于理解当时背景。当前分支的启动与部署以 [docs/DEPLOYMENT.md](DEPLOYMENT.md) 和 [README.md](../README.md) 为准。
+
 # Day 1–10 回顾与待决清单
 
 > 时点：2026-12-04 · 代码 `f22c115` · 范围：Phase 1 全部 + Phase 2 前 5 天
