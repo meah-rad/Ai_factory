@@ -2,7 +2,9 @@ import type { SVGProps } from "react";
 
 import type { NavIconName } from "@/lib/appNav";
 
-type IconProps = SVGProps<SVGSVGElement> & { name: NavIconName | "menu" | "close" | "chevron" | "external" };
+type IconProps = SVGProps<SVGSVGElement> & {
+  name: NavIconName | "menu" | "close" | "chevron" | "external" | "plus";
+};
 
 /**
  * 单色线性图标（`currentColor` + 1.6 描边），与 15px 文字同高时最清楚。
@@ -76,6 +78,7 @@ export function Icon({ name, ...props }: IconProps) {
       </>
     ),
     menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+    plus: <path d="M12 5.5v13M5.5 12h13" />,
     close: <path d="m6 6 12 12M18 6 6 18" />,
     chevron: <path d="m9.5 6 6 6-6 6" />,
     external: (
