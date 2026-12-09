@@ -37,6 +37,8 @@ class DeployTarget(Base, TimestampMixin):
     __table_args__ = (
         UniqueConstraint("project_id", name="uq_m08_deploy_targets_project"),
         UniqueConstraint("app_host", name="uq_m08_deploy_targets_host"),
+        UniqueConstraint("host_port", name="uq_m08_deploy_targets_host_port"),
+        CheckConstraint("host_port >= 14100 AND host_port <= 16100", name="ck_m08_deploy_targets_host_port"),
         CheckConstraint("kind IN ('traefik', 'port')", name="ck_m08_deploy_targets_kind"),
         CheckConstraint(
             "port >= 1 AND port <= 65535", name="ck_m08_deploy_targets_port"
@@ -55,6 +57,7 @@ class DeployTarget(Base, TimestampMixin):
     )
     kind: Mapped[str] = mapped_column(String(16), nullable=False, default="traefik")
     app_host: Mapped[str] = mapped_column(String(160), nullable=False)
+    host_port: Mapped[int] = mapped_column(Integer, nullable=False)
     port: Mapped[int] = mapped_column(Integer, nullable=False)
     image_ref: Mapped[str | None] = mapped_column(String(200), nullable=True)
     env: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)

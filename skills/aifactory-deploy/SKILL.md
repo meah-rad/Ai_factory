@@ -27,7 +27,7 @@ An optional custom host can be passed with `--host`. Do not expose tokens in com
 
 ## Workflow
 
-1. Inspect the current project and confirm its startup/build files and the expected app port. The platform currently expects the built image to serve HTTP on port `8080`.
+1. Inspect the current project and confirm its startup/build files and the expected app port. The platform expects the built image to serve HTTP on container port `8080`. The platform assigns a stable host port in `14100-16100`; tell the user to access the deployed service at the returned URL. For LAN access, `DEPLOY_PUBLIC_HOST` must be set to the host machine’s LAN IP or DNS name and the host firewall must allow that port range.
 2. Do not upload credentials or local-only files. The publisher ignores all `.env*` files, `.git`, dependency folders, build outputs, and symlinks. Check that the project's runtime configuration is supplied through the platform's deployment target environment settings.
 3. Run this Skill's bundled `scripts/deploy.py` from the local project root. The script syncs UTF-8 source files, commits them to the platform workspace, builds an image, and deploys it.
 4. Report the final application URL and any build/deploy failure logs. Never claim success until the script reports the deployed URL.

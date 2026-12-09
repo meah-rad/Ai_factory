@@ -156,8 +156,8 @@ $r = Req 'PUT' "/projects/$projectId/deploy-target" @{
     enabled = $true
 } $authA
 Expect '保存部署目标' $r.code 200 ''
-$targetPort = [int]$r.body.port
-if ($targetPort -lt 9100 -or $targetPort -gt 9199) { Fail "端口不在 9100–9199：$targetPort" }
+$targetPort = [int]$r.body.host_port
+if ($targetPort -lt 14100 -or $targetPort -gt 16100) { Fail "宿主机端口不在 14100–16100：$targetPort" }
 Expect '目标域名' ([string]$r.body.app_host) $appHost ''
 Write-Host "  target=$appHost port=$targetPort"
 

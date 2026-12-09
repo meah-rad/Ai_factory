@@ -122,7 +122,7 @@ export default function ProjectDeployPage() {
   );
 
   const target = plan?.target ?? null;
-  const targetPort = target?.port ?? null;
+  const targetPort = target?.host_port ?? null;
   const liveDeploymentId = target?.last_deployment_id ?? null;
 
   // 当前运行版本不能「回滚到自己」；排队中的版本也没有可回滚的镜像。
@@ -256,6 +256,7 @@ export default function ProjectDeployPage() {
           <section className={cardClass}>
             <h2 className="text-base font-semibold">{t("targetTitle")}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{t("targetHint")}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t("hostPortHint")}</p>
             <div className="mt-4 space-y-3">
               <label className="block space-y-1">
                 <span className={labelClass}>{t("hostLabel")}</span>
@@ -279,7 +280,7 @@ export default function ProjectDeployPage() {
               </label>
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>
-                  {t("portLabel")}: {targetPort ?? "—"}
+                  {t("hostPortLabel")}: {targetPort ?? "—"}
                 </span>
                 <button
                   className="btn btn-secondary btn-sm"

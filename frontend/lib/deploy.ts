@@ -6,6 +6,7 @@ export type DeployTarget = {
   project_id: string;
   kind: "traefik" | "port";
   app_host: string;
+  host_port: number;
   port: number;
   image_ref: string | null;
   env: Record<string, string>;

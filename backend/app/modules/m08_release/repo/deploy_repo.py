@@ -34,7 +34,7 @@ async def host_taken(
 
 
 async def used_ports(session: AsyncSession) -> list[int]:
-    result = await session.scalars(select(DeployTarget.port).order_by(DeployTarget.port))
+    result = await session.scalars(select(DeployTarget.host_port).order_by(DeployTarget.host_port))
     return list(result)
 
 
@@ -45,6 +45,7 @@ async def create_target(
     project_id: uuid.UUID,
     kind: str,
     app_host: str,
+    host_port: int,
     port: int,
     image_ref: str | None,
     env: dict[str, str],
@@ -56,6 +57,7 @@ async def create_target(
         project_id=project_id,
         kind=kind,
         app_host=app_host,
+        host_port=host_port,
         port=port,
         image_ref=image_ref,
         env=dict(env),

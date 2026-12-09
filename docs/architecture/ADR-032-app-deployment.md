@@ -22,7 +22,7 @@ Day 15 已经能把项目构建成镜像（`aifactory/apps/<slug>:vN`）。Day 1
 
 ### 1. 数据模型：目标（target）与部署（deployment）分离
 
-- `m08_deploy_targets`：一个项目一条。保存 `app_host`、`port`（9100–9199，首次分配后固定）、
+- `m08_deploy_targets`：一个项目一条。保存 `app_host`、`host_port`（14100–16100，首次分配后固定）与容器内 `port`（默认 8080）、
   `env`、`image_ref`、`last_deployment_id`、`last_deployed_at`。`app_host` 全局唯一，
   端口全局唯一分配。
 - `m08_deployments`：每次上线一条。`revision` 按项目自增，记录 `image_ref`、`container_name`、
@@ -47,7 +47,7 @@ builder 的 `/containers/run` 只接受：
 
 - 镜像必须是 `aifactory/apps/<slug>:vN`；
 - 容器名必须是 `aif-app-<slug>-vN`；
-- 端口必须在 9100–9199；
+- 宿主机端口必须在 14100–16100；应用容器监听端口为 8080；
 - env 键 `^[A-Z][A-Z0-9_]{0,63}$`，值 ≤1024；
 - labels 键 `[a-zA-Z0-9._/-]`，值截断到 200。
 

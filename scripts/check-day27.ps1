@@ -75,9 +75,9 @@ $r = Req 'PUT' "/projects/$projectId/deploy-target" @{ kind = 'port' } $auth
 Expect '部署目标' $r.code 200 ''
 $r = Req 'GET' "/projects/$projectId/deployment-plan" $null $auth
 $usedPorts = @($r.body.ports_used)
-$port = 9100..9199 | Where-Object { $usedPorts -notcontains $_ } | Select-Object -First 1
+$port = 14100..16100 | Where-Object { $usedPorts -notcontains $_ } | Select-Object -First 1
 if (-not $port) { throw '没有空闲端口' }
-$deployId = Sql "INSERT INTO m08_deployments (target_id, project_id, team_id, revision, image_ref, container_name, port, url, log, status) SELECT id, '$projectId', '$teamId', 1, 'aifactory/apps/$slug:v1', 'aif-app-$slug-v1', $port, '', '', 'pending' FROM m08_deploy_targets WHERE project_id = '$projectId' RETURNING id;"
+$deployId = Sql "INSERT INTO m08_deployments (target_id, project_id, team_id, revision, image_ref, container_name, port, url, log, status) SELECT id, '$projectId', '$teamId', 1, 'aifactory/apps/$slug:v1', 'aif-app-$slug-v1', 8080, '', '', 'pending' FROM m08_deploy_targets WHERE project_id = '$projectId' RETURNING id;"
 
 # B. 汇总补算
 $r = Req 'POST' '/analytics/backfill' @{ days = 3 } $auth

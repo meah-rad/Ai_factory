@@ -100,6 +100,7 @@ def _target_out(target: DeployTarget) -> DeployTargetOut:
         project_id=target.project_id,
         kind=target.kind,
         app_host=target.app_host,
+        host_port=target.host_port,
         port=target.port,
         image_ref=target.image_ref,
         env=dict(target.env or {}),
@@ -167,16 +168,21 @@ async def upsert_target(
         session, project_id=project.id, team_id=project.team_id
     )
     if target is None:
-        # Apps are reached through Traefik over the shared Docker network.
-        # Keep the historical DB field as the in-container HTTP port.
-        port = 8080
+        # Serialize allocation so concurrent projects cannot claim the same host port.
+        from sqlalchemy import text
+        await session.execute(text("SELECT pg_advisory_xact_lock(1410016100)"))
+        used = set(await repo.used_ports(session))
+        host_port = next((p for p in range(settings.deploy_port_start, settings.deploy_port_end + 1) if p not in used), None)
+        if host_port is None:
+            raise ValidationFailed("宿主机应用端口池已耗尽（14100–16100）")
         target = await repo.create_target(
             session,
             team_id=project.team_id,
             project_id=project.id,
             kind=payload.kind,
             app_host=app_host,
-            port=port,
+            host_port=host_port,
+            port=8080,
             image_ref=payload.image_ref,
             env=payload.env,
             enabled=payload.enabled,
@@ -214,7 +220,7 @@ async def plan(
     return DeployPlanOut(
         target=_target_out(target) if target is not None else None,
         images=[item.tag for item in images if item.status == "succeeded"],
-        ports_used=[],
+        ports_used=await repo.used_ports(session),
         base_domain=settings.deploy_base_domain,
     )
 
@@ -448,6 +454,8 @@ async def _run_deploy(deployment_id: uuid.UUID) -> None:
         port = item.port
         env = dict(target.env or {})
         app_host = target.app_host
+        host_port = target.host_port
+        public_host = get_settings().deploy_public_host
         target_id = target.id
 
     async with _semaphore(), _lock_for(project_id):
@@ -493,6 +501,7 @@ async def _run_deploy(deployment_id: uuid.UUID) -> None:
                 "image": image_ref,
                 "name": container_name,
                 "port": 8080,
+                "host_port": host_port,
                 "env": env,
                 "labels": labels,
             }
@@ -520,7 +529,7 @@ async def _run_deploy(deployment_id: uuid.UUID) -> None:
             )
             return
 
-        url = f"http://{app_host}"
+        url = f"http://{public_host}:{host_port}"
         log = str(body.get("log") or "")[:200_000]
         await _update(
             deployment_id,

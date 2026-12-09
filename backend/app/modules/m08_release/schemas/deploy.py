@@ -47,6 +47,7 @@ class DeployTargetOut(BaseModel):
     project_id: uuid.UUID
     kind: str
     app_host: str
+    host_port: int
     port: int
     image_ref: str | None
     env: dict[str, str] = Field(default_factory=dict)

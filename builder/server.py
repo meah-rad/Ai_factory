@@ -27,6 +27,8 @@ DOCKERFILE_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
 CONTAINER_RE = re.compile(r"^aif-app-[a-z0-9][a-z0-9-]{0,60}$")
 ENV_KEY_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
 DEPLOY_NETWORK = os.environ.get("DEPLOY_NETWORK", "aif-edge")
+DEPLOY_PORT_START = int(os.environ.get("DEPLOY_PORT_START", "14100"))
+DEPLOY_PORT_END = int(os.environ.get("DEPLOY_PORT_END", "16100"))
 # 应用容器的统一资源上限（Day 18，ADR-035）：Docker VM 的 85%，不可由部署接口绕过。
 DEPLOY_MEMORY_LIMIT = os.environ.get("DEPLOY_MEMORY_LIMIT", "23296m")
 DEPLOY_MEMORY_SWAP = os.environ.get("DEPLOY_MEMORY_SWAP", DEPLOY_MEMORY_LIMIT)
@@ -163,7 +165,7 @@ def _docker(argv: list[str], *, timeout: int = 60) -> tuple[int, str]:
 
 
 def _containers_run(payload: dict) -> tuple[int, dict]:
-    """启动一个应用容器：不发布宿主机端口，由 Traefik 通过 Docker 网络访问。"""
+    """启动应用容器并发布分配的宿主机端口。"""
     image = payload.get("image")
     if not isinstance(image, str) or not TAG_RE.match(image):
         return _error("image 必须是 aifactory/apps/<slug>:v<数字>")
@@ -178,6 +180,13 @@ def _containers_run(payload: dict) -> tuple[int, dict]:
         return _error("port 必须是整数")
     if port < 1 or port > 65535:
         return _error("port 必须在 1-65535 之间")
+
+    try:
+        host_port = int(payload.get("host_port"))
+    except (TypeError, ValueError):
+        return _error("host_port 必须是整数")
+    if host_port < DEPLOY_PORT_START or host_port > DEPLOY_PORT_END:
+        return _error(f"host_port 必须在 {DEPLOY_PORT_START}-{DEPLOY_PORT_END} 范围内")
 
     env = payload.get("env") or {}
     if not isinstance(env, dict):
@@ -216,6 +225,8 @@ def _containers_run(payload: dict) -> tuple[int, dict]:
         "unless-stopped",
         "--network",
         DEPLOY_NETWORK,
+        "-p",
+        f"{host_port}:{port}",
         *limit_args,
         "--cap-drop",
         "ALL",

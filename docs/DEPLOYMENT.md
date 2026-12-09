@@ -21,9 +21,10 @@
 需要空闲端口：
 
 - `80`：Traefik（可用 `TRAEFIK_HTTP_PORT` 改）
+- `14100-16100`：托管应用宿主机端口；局域网访问还需允许该端口范围通过 Windows/Linux 防火墙
 - `8000`：后端 API（可用 `BACKEND_PORT` 改）
 - `3000`：前端（可用 `FRONTEND_PORT` 改）
-- `9100-9199`：部署出来的应用（可用 `DEPLOY_PORT_START/END` 改）
+- `14100-16100`：每个应用分配一个固定宿主机端口，通过 `http://宿主机局域网 IP:端口` 访问（可配置 `DEPLOY_PORT_START/END`）
 
 > Windows 上如果 80 被 IIS/系统占用，把 `TRAEFIK_HTTP_PORT` 改为 `8080`，之后入口是 `http://localhost:8080`。
 
@@ -60,8 +61,9 @@ APP_VERSION=1.0.0
 TRAEFIK_HTTP_PORT=80
 BACKEND_PORT=8000
 FRONTEND_PORT=3000
-DEPLOY_PORT_START=9100
-DEPLOY_PORT_END=9199
+DEPLOY_PORT_START=14100
+DEPLOY_PORT_END=16100
+DEPLOY_PUBLIC_HOST=192.168.1.10
 DEPLOY_MEMORY_LIMIT=23296m
 DEPLOY_CPU_LIMIT=10
 METRICS_ENABLED=true
@@ -208,7 +210,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\clean-deploy-accep
 | 页面 502 / 应用打不开 | `docker compose logs traefik`；确认应用容器在 `aif-edge` 网络、路由文件已在 `/traefik/dynamic` |
 | 构建镜像失败 | 看 builder 日志与工作区 `requirements.txt`；模板应用应只依赖标准库 |
 | 模型 403 / 401 | 供应商 Key 无权使用该模型，或 base URL 不对；在 `研发资源 → 模型服务` 测试 |
-| 部署端口耗尽 | 清理历史项目/部署，或扩大 `DEPLOY_PORT_START/END` |
+| 部署端口耗尽 | 每个项目的宿主机端口在 `DEPLOY_PORT_START/END` 范围内固定分配；范围耗尽时扩大范围并允许宿主机防火墙入站端口 |
 | `permission denied /var/run/docker.sock` | builder 需要挂载 Docker socket；Linux 下确认运行用户属于 docker 组 |
 | 磁盘增长快 | 镜像不会自动删除；`docker image prune` 前先确认没有历史版本需要回滚 |
 

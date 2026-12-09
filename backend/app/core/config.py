@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # 弱密钥黑名单片段：命中即拒绝启动（防止有人把示例值带上生产）
@@ -74,6 +74,9 @@ class Settings(BaseSettings):
     # ---------------------------- 部署（Day 16 / ADR-032）----------------------
     # 应用统一挂在 aif-edge，由 Traefik 按 Host 路由。
     deploy_base_domain: str = "apps.localhost"
+    deploy_public_host: str = "localhost"
+    deploy_port_start: int = Field(default=14100, ge=14100, le=16100)
+    deploy_port_end: int = Field(default=16100, ge=14100, le=16100)
     deploy_network: str = "aif-edge"
     deploy_request_timeout_seconds: float = Field(default=180.0, ge=10.0, le=600.0)
     # Day 18：成功部署后删除上一版容器与路由；每日清理孤儿容器/路由。
@@ -82,6 +85,12 @@ class Settings(BaseSettings):
     deploy_patrol_interval_seconds: int = Field(default=86_400, ge=300, le=86_400)
     deploy_patrol_initial_delay_seconds: int = Field(default=300, ge=0, le=3_600)
     deploy_disk_alert_percent: int = Field(default=80, ge=50, le=99)
+
+    @model_validator(mode="after")
+    def validate_deploy_port_range(self) -> "Settings":
+        if self.deploy_port_start > self.deploy_port_end:
+            raise ValueError("DEPLOY_PORT_START must not exceed DEPLOY_PORT_END")
+        return self
 
     # Day 19：完整生产流水线的轮询与各段超时（后台任务按段独立计时）。
     production_poll_interval_seconds: int = Field(default=3, ge=1, le=30)
