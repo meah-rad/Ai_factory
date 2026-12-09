@@ -283,7 +283,7 @@ export default function AgentsPage() {
             output_schema: schema,
             temperature: Number(temperature),
             max_tokens: Number(maxTokens),
-            max_steps: 8,
+            max_steps: 20,
             skills: skillSlugs,
             tools: toolNames,
           }),

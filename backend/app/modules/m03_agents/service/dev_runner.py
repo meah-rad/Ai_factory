@@ -219,7 +219,21 @@ async def run_dev(run_id: uuid.UUID) -> None:
         )
         tokens += tester["tokens"]
 
-        passed = test["exit_code"] == 0
+        reviewer_passed = _tester_verdict(tester["text"])
+        passed = test["exit_code"] == 0 and reviewer_passed is True
+        if test["exit_code"] != 0:
+            error_code = "DEV_TESTS_FAILED"
+            error_message = f"测试在 {max_fix_rounds} 轮修复后仍未通过（exit={test['exit_code']}）"
+        elif reviewer_passed is False:
+            error_code = "DEV_REVIEW_FAILED"
+            error_message = "Tester 发现未解决的缺陷，开发流水线未通过"
+        elif reviewer_passed is None:
+            error_code = "DEV_TESTER_VERDICT_MISSING"
+            error_message = "Tester 未按要求给出明确的通过/未通过结论，开发流水线未通过"
+        else:
+            error_code = None
+            error_message = None
+
         async with transaction() as tx:
             await dev_repo.set_status(
                 tx,
@@ -238,10 +252,8 @@ async def run_dev(run_id: uuid.UUID) -> None:
                     "tester": tester["text"],
                     "rounds": round_no,
                 },
-                error_code=None if passed else "DEV_TESTS_FAILED",
-                error_message=None
-                if passed
-                else f"测试在 {max_fix_rounds} 轮修复后仍未通过（exit={test['exit_code']}）",
+                error_code=error_code,
+                error_message=error_message,
                 finished_at=_now(),
             )
     except _Aborted:
@@ -453,6 +465,19 @@ def _fix_prompt(requirement: str, design: str, test_output: str) -> str:
     )
 
 
+def _tester_verdict(text: str) -> bool | None:
+    """Parse the review gate's required first-line verdict; unknown output fails closed."""
+    first = next((line.strip() for line in text.splitlines() if line.strip()), "")
+    while first.startswith("#"):
+        first = first[1:].strip()
+    normalized = first.casefold().replace(" ", "")
+    if normalized.startswith(("结论：未通过", "结论:未通过", "结论：不通过", "结论:不通过", "结论：失败", "结论:失败", "verdict:fail")):
+        return False
+    if normalized.startswith(("结论：通过", "结论:通过", "verdict:pass")):
+        return True
+    return None
+
+
 def _tester_prompt(
     requirement: str, exit_code: int, test_output: str, rounds: int
 ) -> str:
@@ -462,8 +487,7 @@ def _tester_prompt(
         f"## 平台测试结果\nexit_code={exit_code}，修复轮次={rounds}\n\n"
         f"## 测试输出\n{test_output[:6000]}\n\n"
         "## 输出要求\n"
-        "1. 结论（通过 / 未通过）与依据；\n"
-        "2. 未通过时：缺陷归因、最小修复建议；\n"
-        "3. 通过时：覆盖了哪些行为、还有哪些没测到（诚实列出）。\n"
+        "第一行必须严格写成且只能选择其一：结论：通过 或 结论：未通过。存在任何未解决的验收缺陷时必须判为未通过，即使自动化测试退出码为 0。\n"
+        "随后说明依据；未通过时列缺陷与最小修复建议；通过时列出已验证行为和未覆盖项。\n"
         "用 Markdown，不要重复粘贴整段测试输出。"
     )

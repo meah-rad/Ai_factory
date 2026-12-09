@@ -19,10 +19,6 @@ const nextConfig = {
   experimental: {
     proxyTimeout: 180_000,
   },
-  httpAgentOptions: {
-    timeout: 180_000,
-  },
-
   // 同源代理：浏览器访问 /api/v1/* → 后端，避免 CORS 与 cookie 跨域问题
   // （生产环境由 Traefik 在同一域名下分流，路径保持不变）
   async rewrites() {

@@ -23,7 +23,7 @@ class AgentVersionIn(BaseModel):
     output_schema: dict[str, Any] | None = None
     temperature: float = Field(default=0.2, ge=0, le=2)
     max_tokens: int = Field(default=1024, ge=1, le=32_768)
-    max_steps: int = Field(default=8, ge=1, le=30)
+    max_steps: int = Field(default=20, ge=1, le=30)
     skills: list[str] = Field(default_factory=list, max_length=32)
     tools: list[str] = Field(default_factory=list, max_length=32)
 
