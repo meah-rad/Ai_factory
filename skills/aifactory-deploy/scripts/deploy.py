@@ -108,10 +108,18 @@ def main():
 
     image_ref = build.get("tag")
     if not image_ref:
-        raise ApiError("构建成功响应中没有 image_ref，无法部署")
-    target = {"kind": "traefik", "image_ref": image_ref, "enabled": True}
+        raise ApiError("构建成功响应中没有镜像 tag，无法部署")
+    existing_target = request(args.base_url, args.token, args.team_id, "GET", prefix + "/deploy-target")
+    target = {
+        "kind": "traefik",
+        "image_ref": image_ref,
+        "enabled": (existing_target or {}).get("enabled", True),
+        "env": (existing_target or {}).get("env", {}),
+    }
     if args.host:
         target["app_host"] = args.host
+    elif existing_target and existing_target.get("app_host"):
+        target["app_host"] = existing_target["app_host"]
     request(args.base_url, args.token, args.team_id, "PUT", prefix + "/deploy-target", target)
     deployment = request(args.base_url, args.token, args.team_id, "POST", prefix + "/deployments", {"build_id": build_id})
     deployment_id = deployment["id"]

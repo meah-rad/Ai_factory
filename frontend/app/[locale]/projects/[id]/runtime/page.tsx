@@ -220,7 +220,7 @@ export default function RuntimePage() {
                 </div>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
                   <div>rev v{item.revision}</div>
-                  <div>:{item.port}</div>
+                  <div>HTTP :{item.port}</div>
                   <div>CPU {item.cpu_pct.toFixed(1)}%</div>
                   <div>MEM {item.mem_mb.toFixed(1)} MB</div>
                   <div className="col-span-2 truncate">

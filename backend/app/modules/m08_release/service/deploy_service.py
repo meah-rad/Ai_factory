@@ -2,8 +2,8 @@
 
 边界：
 * backend 不碰 docker.sock，所有容器操作都发到 builder；
-* 一个项目一个部署目标（端口/域名稳定），每次上线追加一条 Deployment；
-* 同一项目同时只允许一个 pending/deploying，避免两个容器抢同一个端口；
+* 一个项目一个部署目标（域名稳定），应用经 Traefik 在 Docker 内部网络访问；
+* 同一项目同时只允许一个 pending/deploying，避免并发替换同一应用；
 * 重新部署会停掉上一版仍在运行的容器（单实例），历史记录保留供 Day 18 回滚。
 """
 
@@ -132,14 +132,6 @@ def _deployment_out(item: Deployment) -> DeploymentOut:
     )
 
 
-def _allocate_port(used: list[int], start: int, end: int) -> int:
-    taken = set(used)
-    for port in range(start, end + 1):
-        if port not in taken:
-            return port
-    raise DeployTargetConflict("部署端口段已用尽，请清理不再使用的部署目标")
-
-
 async def get_target(
     principal: Principal, session: AsyncSession, project_id: uuid.UUID
 ) -> DeployTargetOut | None:
@@ -175,9 +167,9 @@ async def upsert_target(
         session, project_id=project.id, team_id=project.team_id
     )
     if target is None:
-        port = _allocate_port(
-            await repo.used_ports(session), settings.deploy_port_start, settings.deploy_port_end
-        )
+        # Apps are reached through Traefik over the shared Docker network.
+        # Keep the historical DB field as the in-container HTTP port.
+        port = 8080
         target = await repo.create_target(
             session,
             team_id=project.team_id,
@@ -196,6 +188,7 @@ async def upsert_target(
             target.id,
             kind=payload.kind,
             app_host=app_host,
+            port=8080,
             image_ref=payload.image_ref,
             env=dict(payload.env),
             enabled=payload.enabled,
@@ -221,7 +214,7 @@ async def plan(
     return DeployPlanOut(
         target=_target_out(target) if target is not None else None,
         images=[item.tag for item in images if item.status == "succeeded"],
-        ports_used=await repo.used_ports(session),
+        ports_used=[],
         base_domain=settings.deploy_base_domain,
     )
 
@@ -258,14 +251,14 @@ async def deploy(
         revision=revision,
         image_ref=image_ref,
         container_name=container_name,
-        port=target.port,
+        port=8080,
         created_by=principal.user_id,
     )
     await session.commit()
     await session.refresh(item)
     logger.info(
         "deploy_queued",
-        extra={"deployment_id": str(item.id), "image": image_ref, "port": target.port},
+        extra={"deployment_id": str(item.id), "image": image_ref, "container_port": 8080},
     )
     _schedule(item.id)
     return _deployment_out(item)
@@ -281,7 +274,7 @@ async def rollback(
     做法是「用旧镜像新开一条部署」而不是重启旧容器：
     * 旧容器可能已经被清理（Day 18 起成功部署会删除上一版容器）；
     * 新记录保留完整审计链，回滚本身也是一次可追溯的部署；
-    * 仍然复用项目唯一的 DeployTarget（域名 + 端口），因此回滚后访问地址不变。
+    * 仍然复用项目唯一的 DeployTarget（域名），因此回滚后访问地址不变。
     """
     source = await _get_owned(session, principal, deployment_id)
     project = await project_access.require_project_permission(
@@ -319,7 +312,7 @@ async def rollback(
         revision=revision,
         image_ref=source.image_ref,
         container_name=container_name,
-        port=target.port,
+        port=8080,
         created_by=principal.user_id,
         rolled_back_from=source.id,
     )
@@ -499,7 +492,7 @@ async def _run_deploy(deployment_id: uuid.UUID) -> None:
             payload = {
                 "image": image_ref,
                 "name": container_name,
-                "port": port,
+                "port": 8080,
                 "env": env,
                 "labels": labels,
             }
@@ -570,7 +563,7 @@ async def _fail_current(
         log=log[:200_000],
         finished_at=datetime.now(UTC),
     )
-    # 新旧版本共用同一个宿主端口，必须先删掉半成品，旧容器才能重新启动。
+    # 新旧版本共用同一个域名路由，替换时先移除旧容器与路由。
     await _discard_container(container_name)
     await _restore_old(old_items)
 

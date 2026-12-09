@@ -356,7 +356,7 @@ export default function ProjectDeployPage() {
                     </div>
                     <div className="mt-1 flex flex-wrap gap-3 text-muted-foreground">
                       <span>{item.image_ref}</span>
-                      <span>: {item.port}</span>
+                      <span>HTTP :{item.port}</span>
                       <span>{formatDateTime(item.created_at, locale)}</span>
                       {item.rolled_back_from && revisionById.has(item.rolled_back_from) ? (
                         <span>
@@ -394,7 +394,7 @@ export default function ProjectDeployPage() {
               {selected.status === "deployed" ? (
                 <a
                   className="btn btn-secondary btn-sm"
-                  href={selected.url || `http://localhost:${selected.port}`}
+                  href={selected.url}
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -414,7 +414,7 @@ export default function ProjectDeployPage() {
             </div>
           </div>
           <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
-            <span>{selected.url || `http://localhost:${selected.port}`}</span>
+            <span>{selected.url}</span>
             <span>{selected.image_ref}</span>
             {rolledBackSource ? (
               <span>{t("rolledBackFrom", { revision: rolledBackSource.revision })}</span>

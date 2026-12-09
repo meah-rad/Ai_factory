@@ -72,10 +72,8 @@ class Settings(BaseSettings):
     build_timeout_seconds: int = Field(default=900, ge=60, le=1800)
 
     # ---------------------------- 部署（Day 16 / ADR-032）----------------------
-    # 应用统一挂在 aif-edge，由 Traefik 按 Host 路由；端口段与域名都可配置。
+    # 应用统一挂在 aif-edge，由 Traefik 按 Host 路由。
     deploy_base_domain: str = "apps.localhost"
-    deploy_port_start: int = Field(default=9100, ge=1, le=65535)
-    deploy_port_end: int = Field(default=9199, ge=1, le=65535)
     deploy_network: str = "aif-edge"
     deploy_request_timeout_seconds: float = Field(default=180.0, ge=10.0, le=600.0)
     # Day 18：成功部署后删除上一版容器与路由；每日清理孤儿容器/路由。

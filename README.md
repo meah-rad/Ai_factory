@@ -372,7 +372,7 @@ curl -s -X POST "http://localhost:8000/api/v1/deployments/<deployment_id>/rollba
   -H "Authorization: Bearer <access_token>" -H "X-Team-Id: <team_id>"
 ```
 
-容器由 `builder` 以固定参数启动（`aif-app-<slug>-vN`，端口 9100–9199，`--network aif-edge`），
+容器由 `builder` 以固定参数启动（`aif-app-<slug>-vN`，仅加入 `aif-edge` 网络，不映射宿主机应用端口），
 并统一注入 `--memory=23296m --memory-swap=23296m --cpus=10 --pids-limit=512`（Docker VM 的 ~85%，
 可用 `DEPLOY_MEMORY_LIMIT / DEPLOY_CPU_LIMIT / DEPLOY_PIDS_LIMIT` 调整）；
 `aif-traefik` 监听 80，按 `Host(...)` 路由。Traefik v3.1 的 Docker provider 与 Engine 29 不兼容，
