@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
+import { CleanupDialog } from "@/components/CleanupDialog";
 import { Icon } from "@/components/Icon";
-import { related, type AppRow, type Overview } from "@/lib/console";
+import { formatBytes, related, type AppRow, type Overview } from "@/lib/console";
 
 type Tab = "projects" | "teams" | "users";
 type Props = {
@@ -12,6 +13,7 @@ type Props = {
   timeZone: string;
   overview?: Overview;
   locked: boolean;
+  refresh: () => void;
   operate: (app: AppRow, action: "start" | "stop" | "delete") => void;
 };
 
@@ -26,7 +28,8 @@ function formatTime(value: string | null, locale: string, timeZone: string) {
   }
 }
 
-export function ConsoleProjects({ apps, overview, timeZone, locked, operate }: Props) {
+export function ConsoleProjects({ apps, overview, timeZone, locked, operate, refresh }: Props) {
+  const [cleanup, setCleanup] = useState<AppRow>();
   const t = useTranslations("console");
   const locale = useLocale();
   const [tab, setTab] = useState<Tab>("projects");
@@ -137,10 +140,16 @@ export function ConsoleProjects({ apps, overview, timeZone, locked, operate }: P
                   <div className="text-right tabular-nums lg:text-left">
                     <div className="text-xs text-muted-foreground lg:hidden">{t("resource")}</div>
                     {running && app.cpu_pct != null && app.mem_mb != null ? `${app.cpu_pct.toFixed(1)}% / ${app.mem_mb.toFixed(1)} MB` : "—"}
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      {t("disk")} · {app.disk ? formatBytes(app.disk.image_bytes + app.disk.writable_bytes) : "—"}
+                    </div>
                   </div>
                   {overview ? <div className="col-span-2 break-words lg:col-span-1 lg:text-right">
                     <div>{t("creator")} · {name(app.creator_id)}</div>
                     <div className="mt-1 text-xs text-muted-foreground">{t("publisher")} · {name(app.deployer_id)}</div>
+                    <button className="btn-secondary btn-sm mt-2" disabled={locked} onClick={() => setCleanup(app)}>
+                      <Icon name="trash" className="h-4 w-4" />{t("cleanup")}
+                    </button>
                   </div> : <div className="col-span-2 flex justify-end gap-1 lg:col-span-1">
                     <button className="btn-secondary btn-sm" disabled={locked} onClick={() => operate(app, running ? "stop" : "start")}>
                       <Icon name={running ? "stop" : "play"} className="h-4 w-4" />{t(running ? "stop" : "start")}
@@ -153,6 +162,10 @@ export function ConsoleProjects({ apps, overview, timeZone, locked, operate }: P
                 <details className="-mt-3 px-5 pb-4 text-xs text-muted-foreground">
                   <summary className="w-fit cursor-pointer hover:text-primary">{t("details")}</summary>
                   <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 rounded-lg bg-muted p-3">
+                    {app.disk && <>
+                      <span>{t("image")}: {formatBytes(app.disk.image_bytes)}</span>
+                      <span>{t("writable")}: {formatBytes(app.disk.writable_bytes)}</span>
+                    </>}
                     <span>{t("sample")}: {formatTime(app.sampled_at, locale, timeZone)}</span>
                     <span>{t("network")}: {app.net_rx_mb == null ? "—" : `${app.net_rx_mb.toFixed(2)} / ${app.net_tx_mb?.toFixed(2)} MB`}</span>
                     <span>HTTP 5xx: {app.errors}</span>
@@ -170,7 +183,8 @@ export function ConsoleProjects({ apps, overview, timeZone, locked, operate }: P
           {!rows.length && <p className="px-6 py-16 text-center text-sm text-muted-foreground">{t(!overview && !apps.length ? "empty" : "noResults")}</p>}
         </>}
       </section>
-      {tab === "projects" && <p className="text-xs leading-relaxed text-muted-foreground">{t("note")}</p>}
+      {tab === "projects" && <p className="text-xs leading-relaxed text-muted-foreground">{t("note")} {t("diskHint")}</p>}
+      {overview && cleanup && <CleanupDialog app={cleanup} close={() => setCleanup(undefined)} refresh={refresh} />}
     </>
   );
 }

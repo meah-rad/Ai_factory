@@ -509,7 +509,7 @@ Authorization: Bearer <access_token>
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/v1/projects/{project_id}/deploy-target` | 读取部署目标（未配置返回 `null`） |
-| PUT | `/api/v1/projects/{project_id}/deploy-target` | 创建或更新目标；首次从 `DEPLOY_PORT_START/END`（默认 14100–16100）分配宿主机端口，之后固定；`host_port` 为宿主机端口，`port` 为容器内端口 |
+| PUT | `/api/v1/projects/{project_id}/deploy-target` | 创建或更新目标；首次从 `DEPLOY_PORT_START/END`（默认 14100–16100）分配宿主机端口，除非超管显式释放，之后固定；`host_port` 为宿主机端口（释放后为 null，重新配置或发布时再分配），`port` 为容器内端口 |
 | GET | `/api/v1/projects/{project_id}/deployment-plan` | 部署页上下文：目标、可部署镜像、已占端口、`base_domain` |
 | POST | `/api/v1/projects/{project_id}/deployments` | **202**；`body` 二选一：`{"image_ref": "..."}` 或 `{"build_id": "..."}`；同项目已有 pending/deploying → 409 `DEPLOY_ACTIVE` |
 | GET | `/api/v1/projects/{project_id}/deployments?limit=` | 部署历史（倒序，含日志） |
@@ -609,8 +609,12 @@ Authorization: Bearer <access_token>
 | --- | --- | --- |
 | GET | `/console/apps?days=7` | 当前登录人发布的当前版本（运行中或已停止），仅限仍有 `deploy:execute` 权限的活跃团队。 |
 | GET | `/console/platform?days=7` | 仅超管，其他用户 403。返回团队、账号、团队成员关系、项目成员关系、项目及当前部署/最近发布状态，不含源码、日志、环境变量或凭据。 |
+| GET | `/console/platform/projects/{project_id}/cleanup` | 仅超管。返回当前部署 ID、最新部署序号、端口、可释放状态与各版本资源（UUID、类型、版本、tag、逻辑字节数、当前/保护标志）。 |
+| POST | `/console/platform/projects/{project_id}/cleanup` | 仅超管。提交预览的 `current_id`、`latest_revision`、`host_port`，以及 `ids`（最多 50 个资源 UUID）、`release_port`（默认 false）。成功 200，部分完成 207；结果含 `removed`、`absent`、`skipped` UUID 列表和 `released_port`。 |
 | POST | `/console/apps/{deployment_id}/start`、`/console/apps/{deployment_id}/stop` | 本人当前实例，成功 204。 |
 | DELETE | `/console/apps/{deployment_id}` | 删除本人当前容器及路由、清空当前部署指针，保留历史和端口，成功 204。 |
+
+控制台项目行的 `disk` 包含 `image_bytes` 和 `writable_bytes`，按项目统计 Docker 镜像逻辑大小和容器可写层，不含共享缓存、卷和日志；读取失败为 null。清理接口不需选择团队，构建/部署进行中拒绝操作；先删停止实例，后删无引用镜像，最后按需释放空闲端口。删容器后部署记录保留 `container_removed_at`，删镜像后构建记录保留 `removed_at`，该版本不再可发布或回滚。旧版本日志清空，版本序号不复用。
 
 查询不需选择团队。`days` 取 1–30，默认 7，仅作用于项目的 Traefik PV、去重 IP 哈希数及 5xx；资源字段为当前部署最后一次采样，可为空。控制请求应携带实例对应的 `X-Team-Id`，同时校验团队、部署人、项目权限和当前版本。非本人或过期版本返回 404，存在排队/发布中版本时拒绝操作。平台角色不扩大这些写权限。原团队部署 API 仍按下方权限矩阵执行。
 

@@ -57,7 +57,7 @@ class DeployTarget(Base, TimestampMixin):
     )
     kind: Mapped[str] = mapped_column(String(16), nullable=False, default="traefik")
     app_host: Mapped[str] = mapped_column(String(160), nullable=False)
-    host_port: Mapped[int] = mapped_column(Integer, nullable=False)
+    host_port: Mapped[int | None] = mapped_column(Integer, nullable=True)
     port: Mapped[int] = mapped_column(Integer, nullable=False)
     image_ref: Mapped[str | None] = mapped_column(String(200), nullable=True)
     env: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
@@ -101,6 +101,7 @@ class Deployment(Base, TimestampMixin):
     team_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("m01_teams.id", ondelete="CASCADE"), nullable=False
     )
+    container_removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revision: Mapped[int] = mapped_column(Integer, nullable=False)
     image_ref: Mapped[str] = mapped_column(String(200), nullable=False)
     container_name: Mapped[str] = mapped_column(String(80), nullable=False)

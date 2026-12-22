@@ -57,6 +57,7 @@ class BuildImage(Base, TimestampMixin):
         UUID(as_uuid=True), ForeignKey("m02_projects.id", ondelete="CASCADE"), nullable=False
     )
     # 每个项目自增，tag 用它做不可变版本号（同一版本不会被覆盖，靠唯一约束兜底）。
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     tag: Mapped[str] = mapped_column(String(160), nullable=False)
     commit_sha: Mapped[str | None] = mapped_column(String(64), nullable=True)

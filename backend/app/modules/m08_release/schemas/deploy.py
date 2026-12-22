@@ -47,7 +47,7 @@ class DeployTargetOut(BaseModel):
     project_id: uuid.UUID
     kind: str
     app_host: str
-    host_port: int
+    host_port: int | None
     port: int
     image_ref: str | None
     env: dict[str, str] = Field(default_factory=dict)
@@ -70,6 +70,7 @@ class DeploymentOut(BaseModel):
     team_id: uuid.UUID
     project_id: uuid.UUID
     target_id: uuid.UUID
+    container_removed_at: datetime | None = None
     revision: int
     image_ref: str
     container_name: str

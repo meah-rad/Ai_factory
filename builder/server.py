@@ -16,6 +16,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from uuid import UUID
 
 TOKEN = os.environ.get("BUILDER_TOKEN", "")
 WORKSPACE_ROOT = Path(os.environ.get("WORKSPACE_ROOT", "/workspaces")).resolve()
@@ -490,6 +491,127 @@ def _system_disk(_payload: dict) -> tuple[int, dict]:
     }
 
 
+# Only project labels and accounting fields leave Docker. Never copy Config.Env or logs.
+_OWNER = ' '.join('{{index .Config.Labels "aifactory.' + key + '"}}'
+                  for key in ('team', 'project', 'build'))
+_IMAGE = '{{.Id}} {{.Size}} ' + _OWNER
+_CONTAINER = ('{{.Id}} {{.Name}} {{.Image}} {{.Config.Image}} {{.State.Status}} '
+              '{{.SizeRw}} {{index .Config.Labels "aifactory.managed"}} ' + _OWNER)
+
+
+def _lines(args: list[str], *, missing: str = '') -> list[str]:
+    code, output = _docker(['docker', *args], timeout=15)
+    if code == 1 and missing and any(
+        output == f'{prefix}: No such {kind}: {missing}'
+        for prefix in ('Error', 'Error response from daemon')
+        for kind in ('image', 'container', 'object')
+    ):
+        return []
+    if code or len(output) >= MAX_LOG_CHARS:
+        raise ValueError('Docker request failed or inventory truncated')
+    return output.splitlines()
+
+
+def _inspect_resources(kind: str, refs: list[str], *, allow_missing: bool = False) -> list[dict]:
+    result = []
+    opts = ['--size', '--format', _CONTAINER] if kind == 'container' else ['--format', _IMAGE]
+    for i in range(0, len(refs), 64):
+        batch = refs[i:i+64]
+        rows = _lines([kind, 'inspect', *opts, *batch], missing=batch[0] if allow_missing else '')
+        if len(rows) != len(batch) and not (allow_missing and not rows):
+            raise ValueError('Incomplete inventory')
+        for row in rows:
+            if kind == 'container':
+                cid, name, image, tag, state, size, managed, team, project, build = row.split(' ')
+                if not re.fullmatch('[a-f0-9]{64}', cid):
+                    raise ValueError('Invalid ID')
+                extra = dict(cid=cid, name=name.removeprefix('/'), tag=tag, state=state, managed=managed)
+            else:
+                image, size, team, project, build = row.split(' ')
+                extra = {}
+            if not re.fullmatch('sha256:[a-f0-9]{64}', image) or int(size) < 0:
+                raise ValueError('Invalid resource')
+            result.append(dict(team=team, project=project, build=build, image=image,
+                               size=int(size), **extra))
+    return result
+
+
+def _inventory() -> dict:
+    images = _lines(['image', 'ls', '-q', '--no-trunc', '--filter', 'label=aifactory.build'])
+    containers = _lines(['ps', '-aq', '--no-trunc', '--filter', 'label=aifactory.managed=true'])
+    if not all(re.fullmatch('sha256:[a-f0-9]{64}', ref) for ref in images) or not all(
+        re.fullmatch('[a-f0-9]{64}', ref) for ref in containers
+    ):
+        raise ValueError('Invalid inventory')
+    return {'images': _inspect_resources('image', sorted(set(images))),
+            'containers': _inspect_resources('container', containers)}
+
+
+def _reserved_ports() -> list[int]:
+    # Include stopped and non-platform containers, and dynamically mapped host ports.
+    ids = _lines(['ps', '-aq', '--no-trunc'])
+    if not all(re.fullmatch('[a-f0-9]{64}', ref) for ref in ids):
+        raise ValueError('Invalid inventory')
+    ports = set()
+    fmt = '[{{json .HostConfig.PortBindings}},{{json .NetworkSettings.Ports}}]'
+    for i in range(0, len(ids), 64):
+        batch = ids[i:i+64]
+        rows = _lines(['container', 'inspect', '--format', fmt, *batch])
+        if len(rows) != len(batch):
+            raise ValueError('Incomplete ports')
+        for row in rows:
+            for mapping in json.loads(row):
+                for bindings in (mapping or {}).values():
+                    for binding in bindings or []:
+                        port = int(binding['HostPort'] or 0)
+                        if DEPLOY_PORT_START <= port <= DEPLOY_PORT_END:
+                            ports.add(port)
+    return sorted(ports)
+
+
+def _cleanup_resource(payload: dict) -> str:
+    kind = payload['kind']
+    tag = payload['tag']
+    if kind not in ('container', 'image') or not TAG_RE.fullmatch(tag):
+        raise ValueError('Invalid resource')
+    ref = payload['name'] if kind == 'container' else tag
+    if kind == 'container' and not CONTAINER_RE.fullmatch(ref):
+        raise ValueError('Invalid name')
+    owner = {key: str(UUID(payload[key])) for key in ('team', 'project', 'build')}
+    rows = _inspect_resources(kind, [ref], allow_missing=True)
+    if not rows:
+        return 'absent'
+    row = rows[0]
+    if any(row[k] != v for k, v in owner.items()) or (
+        payload.get('image') and row['image'] != payload['image']
+    ):
+        return 'protected'
+    if kind == 'container':
+        if (row['managed'] != 'true' or row['name'] != ref or row['tag'] != tag
+                or row['state'] not in ('exited', 'created', 'dead')):
+            return 'protected'
+        # Never force removal. Pin the inspected container even if a name is reused.
+        _lines(['container', 'rm', row['cid']])
+        _traefik_remove(ref)
+    else:
+        # Untagging can succeed even for an in-use image with multiple tags.
+        if _lines(['ps', '-aq', '--filter', 'ancestor=' + row['image']]):
+            return 'protected'
+        _lines(['image', 'rm', '--no-prune', tag])
+    return 'removed'
+
+
+def _storage(path: str, payload: dict) -> tuple[int, dict]:
+    try:
+        if path == '/maintenance/storage':
+            return 200, {'ok': True, **_inventory()}
+        if path == '/maintenance/ports':
+            return 200, {'ok': True, 'ports': _reserved_ports()}
+        return 200, {'ok': True, 'result': _cleanup_resource(payload)}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return _error('Docker 资源核验或操作失败', status=409)
+
+
 def _maintenance_orphans(payload: dict) -> tuple[int, dict]:
     """孤儿巡检（Day 18，ADR-034）。
 
@@ -524,7 +646,10 @@ def _maintenance_orphans(payload: dict) -> tuple[int, dict]:
     for line in log.splitlines():
         name, _, state = line.partition("\t")
         if CONTAINER_RE.match(name) and name not in keep:
-            containers.append({"name": name, "state": state or "unknown"})
+            if state not in ("exited", "dead", "created"):
+                keep.add(name)  # Never remove a live instance/route based on a stale snapshot.
+            else:
+                containers.append({"name": name, "state": state})
 
     routes: list[str] = []
     if TRAEFIK_DYNAMIC_DIR:
@@ -545,17 +670,20 @@ def _maintenance_orphans(payload: dict) -> tuple[int, dict]:
     removed_routes: list[str] = []
     if apply:
         for item in containers:
-            code, rm_log = _docker(["docker", "rm", "-f", item["name"]], timeout=120)
+            code, rm_log = _docker(["docker", "rm", item["name"]], timeout=120)
             if code == 0 or "No such container" in rm_log:
                 removed_containers.append(item["name"])
+            else:
+                keep.add(item["name"])
         for route_name in routes:
             name = (
                 route_name[: -len(".yml.off")]
                 if route_name.endswith(".yml.off")
                 else route_name[: -len(".yml")]
             )
-            _traefik_remove(name)
-            removed_routes.append(route_name)
+            if name not in keep:
+                _traefik_remove(name)
+                removed_routes.append(route_name)
 
     return 200, {
         "ok": True,
@@ -748,6 +876,7 @@ class Handler(BaseHTTPRequestHandler):
             "/containers/restart",
             "/containers/remove",
             "/maintenance/orphans",
+            "/maintenance/storage", "/maintenance/ports", "/maintenance/cleanup",
         }:
             self._send(404, {"ok": False, "error": "not found"})
             return
@@ -775,6 +904,8 @@ class Handler(BaseHTTPRequestHandler):
             status, body = _container_restart(payload)
         elif self.path == "/containers/remove":
             status, body = _container_remove(payload)
+        elif self.path in ("/maintenance/storage", "/maintenance/ports", "/maintenance/cleanup"):
+            status, body = _storage(self.path, payload)
         elif self.path == "/maintenance/orphans":
             status, body = _maintenance_orphans(payload)
         else:

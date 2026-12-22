@@ -21,7 +21,7 @@ from app.core.config import get_settings
 from app.core.db import get_session_factory
 from app.core.errors import DeployUnavailable
 from app.core.logging import get_logger
-from app.modules.m08_release.models.deploy import ACTIVE_DEPLOY_STATUSES, Deployment
+from app.modules.m08_release.models.deploy import ACTIVE_DEPLOY_STATUSES, Deployment, DeployTarget
 
 logger = get_logger(__name__)
 
@@ -67,7 +67,10 @@ async def _builder_post(path: str, payload: dict, *, timeout: float = 120) -> di
 
 
 async def _keep_names(session: AsyncSession) -> list[str]:
-    stmt = select(Deployment.container_name).where(Deployment.status.in_(KEEP_STATUSES))
+    stmt = select(Deployment.container_name).where(
+        Deployment.status.in_(KEEP_STATUSES)
+        | Deployment.id.in_(select(DeployTarget.last_deployment_id))
+    )
     return [name for name in await session.scalars(stmt) if name]
 
 

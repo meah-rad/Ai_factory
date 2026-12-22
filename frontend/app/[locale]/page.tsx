@@ -148,7 +148,7 @@ export default function ConsolePage() {
         </div>
         {error && <p className="rounded-lg bg-rose-50 p-4 text-sm text-danger" role="alert">{error}</p>}
         {!data && loading && <p role="status" className="py-16 text-center text-muted-foreground">{t("loading")}</p>}
-        {data && <ConsoleProjects {...data} timeZone={me?.timezone ?? "UTC"} locked={locked} operate={operate} />}
+        {data && <ConsoleProjects {...data} timeZone={me?.timezone ?? "UTC"} locked={locked} operate={operate} refresh={() => setRefresh((i) => i + 1)} />}
       </main>
     </>
   );

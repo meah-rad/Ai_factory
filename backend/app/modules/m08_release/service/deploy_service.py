@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from typing import Literal
 
 import httpx
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -119,6 +120,7 @@ def _deployment_out(item: Deployment) -> DeploymentOut:
         team_id=item.team_id,
         project_id=item.project_id,
         target_id=item.target_id,
+        container_removed_at=getattr(item, "container_removed_at", None),
         revision=item.revision,
         image_ref=item.image_ref,
         container_name=item.container_name,
@@ -145,6 +147,24 @@ async def get_target(
     return _target_out(target) if target is not None else None
 
 
+async def docker_ports() -> set[int]:
+    result = await _builder_post("/maintenance/ports", {}, timeout=20)
+    ports = result.get("ports")
+    if not result.get("ok") or not isinstance(ports, list) or not all(type(p) is int for p in ports):
+        raise DeployUnavailable("无法核验 Docker 端口，请检查 Builder 版本")
+    return set(ports)
+
+
+async def _allocate_port(session: AsyncSession) -> int:
+    settings = get_settings()
+    await session.execute(text("SELECT pg_advisory_xact_lock(1410016100)"))
+    used = set(await repo.used_ports(session)) | await docker_ports()
+    for port in range(settings.deploy_port_start, settings.deploy_port_end + 1):
+        if port not in used:
+            return port
+    raise ValidationFailed("宿主机应用端口池已耗尽（14100–16100）")
+
+
 async def upsert_target(
     principal: Principal,
     session: AsyncSession,
@@ -166,16 +186,10 @@ async def upsert_target(
         raise DeployTargetConflict("该域名已被其他项目占用")
 
     target = await repo.get_target_for_project(
-        session, project_id=project.id, team_id=project.team_id
+        session, project_id=project.id, team_id=project.team_id, lock=True
     )
     if target is None:
-        # Serialize allocation so concurrent projects cannot claim the same host port.
-        from sqlalchemy import text
-        await session.execute(text("SELECT pg_advisory_xact_lock(1410016100)"))
-        used = set(await repo.used_ports(session))
-        host_port = next((p for p in range(settings.deploy_port_start, settings.deploy_port_end + 1) if p not in used), None)
-        if host_port is None:
-            raise ValidationFailed("宿主机应用端口池已耗尽（14100–16100）")
+        host_port = await _allocate_port(session)
         target = await repo.create_target(
             session,
             team_id=project.team_id,
@@ -193,6 +207,7 @@ async def upsert_target(
         await repo.update_target(
             session,
             target.id,
+            host_port=target.host_port or await _allocate_port(session),
             kind=payload.kind,
             app_host=app_host,
             port=8080,
@@ -220,7 +235,7 @@ async def plan(
     )
     return DeployPlanOut(
         target=_target_out(target) if target is not None else None,
-        images=[item.tag for item in images if item.status == "succeeded"],
+        images=[item.tag for item in images if item.status == "succeeded" and not item.removed_at],
         ports_used=await repo.used_ports(session),
         base_domain=settings.deploy_base_domain,
     )
@@ -244,7 +259,11 @@ async def deploy(
     if target is None:
         raise DeployTargetNotFound()
 
+    if target.host_port is None:
+        target.host_port = await _allocate_port(session)
     image_ref = await _resolve_image(session, project.id, project.team_id, payload)
+    if not await _image_exists(image_ref):
+        raise DeployImageMissing()
     if await repo.active_deployment(session, project_id=project.id) is not None:
         raise DeployActive()
 
@@ -303,8 +322,12 @@ async def rollback(
     ):
         raise ValidationFailed("只能回滚到历史版本（已部署、已停止或失败的部署）")
 
-    if source.status == "failed" and not await _image_exists(source.image_ref):
+    build = await release_repo.get_by_tag(session, team_id=project.team_id, tag=source.image_ref)
+    if (not build or build.project_id != project.id or build.removed_at
+            or not await _image_exists(source.image_ref)):
         raise DeployImageMissing("该版本的镜像已不在本机，无法回滚")
+    if target.host_port is None:
+        target.host_port = await _allocate_port(session)
 
     if await repo.active_deployment(session, project_id=project.id) is not None:
         raise DeployActive()
@@ -350,6 +373,8 @@ async def _resolve_image(
         if (
             build is None
             or build.project_id != project_id
+            or build.team_id != team_id
+            or build.removed_at
             or build.status != "succeeded"
             or not build.tag
         ):
@@ -364,7 +389,7 @@ async def _resolve_image(
             (
                 item
                 for item in builds
-                if item.status == "succeeded" and item.tag == payload.image_ref.strip()
+                if item.status == "succeeded" and not item.removed_at and item.tag == payload.image_ref.strip()
             ),
             None,
         )
@@ -450,6 +475,7 @@ async def _run_deploy(deployment_id: uuid.UUID) -> None:
             await session.commit()
             return
         project_id = item.project_id
+        team_id = item.team_id
         container_name = item.container_name
         image_ref = item.image_ref
         port = item.port
@@ -498,6 +524,9 @@ async def _run_deploy(deployment_id: uuid.UUID) -> None:
                 f"traefik.http.routers.{container_name}.entrypoints": "web",
                 f"traefik.http.services.{container_name}.loadbalancer.server.port": "8080",
                 "aifactory.managed": "true",
+                "aifactory.team": str(team_id),
+                "aifactory.project": str(project_id),
+                "aifactory.deployment": str(deployment_id),
             }
             payload = {
                 "image": image_ref,
@@ -674,23 +703,14 @@ async def manage_my_app(
     await project_access.require_project_permission(
         session, principal, item.project_id, "deploy:execute"
     )
-    # Serialize with deployment/rollback enqueue and other console requests. Re-read
-    # state after taking the lock: the user may be looking at a previous revision.
-    target = await repo.get_target_for_project(
-        session, project_id=item.project_id, team_id=item.team_id, lock=True
-    )
-    if target is None or item.target_id != target.id or target.last_deployment_id != item.id:
-        raise DeploymentNotFound()
-    if await repo.active_deployment(session, project_id=item.project_id):
-        raise DeployActive()
-    await session.refresh(item)
-    if item.status not in ("deployed", "stopped"):
-        raise ValidationFailed("该版本不可操作")
     if action == "start":
         await start_deployment(principal, session, item.id)
     elif action == "stop":
         await stop_deployment(principal, session, item.id)
     elif action == "remove":
+        target = await lock_instance(session, item)
+        if item.status not in ("deployed", "stopped"):
+            raise ValidationFailed("该版本不可操作")
         body = await _builder_post("/containers/remove", {"name": item.container_name}, timeout=120)
         if not body.get("ok"):
             raise ValidationFailed("删除容器失败，请稍后重试")
@@ -700,6 +720,19 @@ async def manage_my_app(
         await session.commit()
 
 
+async def lock_instance(session: AsyncSession, item: Deployment) -> DeployTarget:
+    """Recheck the current revision under the deploy/rollback/cleanup lock."""
+    target = await repo.get_target_for_project(
+        session, project_id=item.project_id, team_id=item.team_id, lock=True
+    )
+    if not target or item.target_id != target.id or target.last_deployment_id != item.id:
+        raise DeploymentNotFound()
+    if await repo.active_deployment(session, project_id=item.project_id):
+        raise DeployActive()
+    await session.refresh(item)
+    return target
+
+
 async def stop_deployment(
     principal: Principal, session: AsyncSession, deployment_id: uuid.UUID
 ) -> DeploymentOut:
@@ -707,6 +740,7 @@ async def stop_deployment(
     await project_access.require_project_permission(
         session, principal, item.project_id, "deploy:execute"
     )
+    await lock_instance(session, item)
     if item.status not in ("deployed", "stopped"):
         raise ValidationFailed("只有已部署或已停止的部署可以启停")
     if item.status == "deployed":
@@ -735,6 +769,7 @@ async def start_deployment(
     await project_access.require_project_permission(
         session, principal, item.project_id, "deploy:execute"
     )
+    await lock_instance(session, item)
     if item.status != "stopped":
         raise ValidationFailed("只有已停止的部署可以重新启动")
     # 单实例：只有该版本是当前唯一运行版本时才允许启动，否则会和新版本抢端口。

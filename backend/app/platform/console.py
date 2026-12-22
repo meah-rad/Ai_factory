@@ -17,9 +17,11 @@ from app.modules.m02_projects.models.project import Project, ProjectMember
 from app.modules.m08_release.models.deploy import Deployment, DeployTarget
 from app.modules.m09_runtime.models.runtime import ContainerStat
 from app.modules.m11_analytics.models.analytics import VisitEvent
+from app.platform.storage import Disk, disk_usage
 
 
 class AppRow(BaseModel):
+    disk: Disk | None = None
     project_id: UUID
     name: str
     project_status: str
@@ -140,9 +142,17 @@ def _projects(days: int, *, personal: Principal | None):
     )
 
 
+async def _add_disk(rows: list[AppRow]) -> None:
+    if rows and (usage := await disk_usage()) is not None:
+        for row in rows:
+            row.disk = usage[str(row.team_id), str(row.project_id)]
+
+
 async def my_apps(session: AsyncSession, principal: Principal, days: int) -> list[AppRow]:
     rows = await session.execute(_projects(days, personal=principal))
-    return [AppRow.model_validate(row) for row in rows.mappings()]
+    apps = [AppRow.model_validate(row) for row in rows.mappings()]
+    await _add_disk(apps)
+    return apps
 
 
 async def overview(session: AsyncSession, principal: Principal, days: int) -> PlatformOverview:
@@ -164,6 +174,7 @@ async def overview(session: AsyncSession, principal: Principal, days: int) -> Pl
         teams=teams.mappings().all(), memberships=memberships.mappings().all(),
         collaborators=collaborators.mappings().all(),
     )
+    await _add_disk(result.projects)
     await audit_service.record(
         session, team_id=None, user_id=principal.user_id, user_email=principal.email,
         action="superadmin.overview", method="GET", path="/console/platform",

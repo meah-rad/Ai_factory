@@ -26,6 +26,7 @@ from app.core.principal import Principal
 from app.core.rbac import require_permission
 from app.modules.m08_release.models.deploy import Deployment
 from app.modules.m08_release.repo import deploy_repo
+from app.modules.m08_release.service.deploy_service import lock_instance
 from app.modules.m09_runtime.repo import runtime_repo
 from app.modules.m09_runtime.schemas.runtime import (
     ContainerStatOut,
@@ -349,6 +350,7 @@ async def restart(
 ) -> RuntimeContainerOut:
     require_permission(principal, "project:write")
     item = await _owned(session, principal, deployment_id)
+    await lock_instance(session, item)
     if item.status not in ("deployed", "stopped"):
         raise ValidationFailed("只有已部署或已停止的容器可以重启")
     body = await _builder_post("/containers/restart", {"name": item.container_name})

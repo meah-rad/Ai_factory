@@ -11,6 +11,7 @@ from app.modules.m08_release.models.image import BUILD_STATUSES
 
 
 class BuildImageOut(BaseModel):
+    removed_at: datetime | None = None
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID

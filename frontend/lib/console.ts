@@ -4,7 +4,14 @@ export interface Me {
   is_superadmin: boolean;
 }
 
+export function formatBytes(bytes: number) {
+  if (!bytes) return "0 B";
+  const i = Math.min(4, Math.floor(Math.log(bytes) / Math.log(1024)));
+  return (bytes / 1024 ** i).toFixed(i ? 1 : 0) + " " + ["B", "KiB", "MiB", "GiB", "TiB"][i];
+}
+
 export interface AppRow {
+  disk: { image_bytes: number; writable_bytes: number } | null;
   project_id: string;
   name: string;
   project_status: string;

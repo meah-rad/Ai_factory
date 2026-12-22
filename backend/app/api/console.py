@@ -2,14 +2,14 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_principal
 from app.core.db import get_session
 from app.core.principal import Principal
 from app.modules.m08_release.service import deploy_service
-from app.platform import console
+from app.platform import console, storage
 
 router = APIRouter(prefix="/console", tags=["console"])
 Actor = Annotated[Principal, Depends(get_principal)]
@@ -40,3 +40,17 @@ async def stop(deployment_id: UUID, principal: Actor, session: Session) -> None:
 @router.delete("/apps/{deployment_id}", status_code=204)
 async def remove(deployment_id: UUID, principal: Actor, session: Session) -> None:
     await deploy_service.manage_my_app(principal, session, deployment_id, "remove")
+
+
+@router.get("/platform/projects/{project_id}/cleanup")
+async def cleanup_preview(project_id: UUID, principal: Actor, session: Session) -> storage.Preview:
+    return await storage.preview(session, principal, project_id)
+
+
+@router.post("/platform/projects/{project_id}/cleanup")
+async def cleanup(project_id: UUID, selection: storage.Selection, principal: Actor,
+                  session: Session, response: Response) -> storage.CleanupResult:
+    result = await storage.cleanup(session, principal, project_id, selection)
+    if result.skipped or (selection.release_port and not result.released_port):
+        response.status_code = 207
+    return result

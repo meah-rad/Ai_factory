@@ -36,7 +36,9 @@ async def host_taken(
 
 
 async def used_ports(session: AsyncSession) -> list[int]:
-    result = await session.scalars(select(DeployTarget.host_port).order_by(DeployTarget.host_port))
+    result = await session.scalars(select(DeployTarget.host_port).where(
+        DeployTarget.host_port.is_not(None)
+    ).order_by(DeployTarget.host_port))
     return list(result)
 
 

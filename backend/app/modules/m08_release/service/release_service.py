@@ -17,6 +17,7 @@ import uuid
 from pathlib import Path
 
 import httpx
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -201,6 +202,8 @@ async def start_build(
     if not (root / ".git").is_dir():
         raise WorkspaceFileNotFound("工作区尚未初始化，请先初始化工作区再构建")
 
+    # Serialize the active-build check with per-project storage cleanup.
+    await session.scalar(select(Project.id).where(Project.id == project_id).with_for_update())
     if await release_repo.active_build(session, project_id=project_id) is not None:
         raise BuildActive()
 
@@ -413,6 +416,7 @@ def _build_out(image: BuildImage) -> BuildImageOut:
         id=image.id,
         team_id=image.team_id,
         project_id=image.project_id,
+        removed_at=image.removed_at,
         version=image.version,
         tag=image.tag,
         commit_sha=image.commit_sha,

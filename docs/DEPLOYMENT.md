@@ -117,7 +117,7 @@ curl -fsS http://localhost:8000/health
 
 如已配置超管，在 `http://localhost:3000` 直接登录，不需要注册。重启不会重置密码或显示名。建议登录后清空 `.env` 的三项 `SUPERADMIN_*` 并执行 `docker compose up -d --no-deps --force-recreate backend`，移除容器里的初始凭据，账号和权限保留。撤销该账号前请先完成此步骤。
 
-普通用户在 `http://localhost:3000` 注册。注册用户默认为普通账号，创建团队后是该团队 owner，不是平台超管。服务启动时自动应用迁移 `0027`。授权前由运维核对账号和用户 UUID；`--list` 显示当前用户 ID。在宿主机上执行：
+普通用户在 `http://localhost:3000` 注册。注册用户默认为普通账号，创建团队后是该团队 owner，不是平台超管。服务启动时自动应用迁移至 `0028`。授权前由运维核对账号和用户 UUID；`--list` 显示当前用户 ID。在宿主机上执行：
 
 ```bash
 docker compose exec backend python -m app.platform.superadmin grant USER_UUID
@@ -125,7 +125,14 @@ docker compose exec backend python -m app.platform.superadmin grant USER_UUID
 docker compose exec backend python -m app.platform.superadmin revoke USER_UUID
 ```
 
-超管刷新后可切换到只读「平台总览」，查看所有团队、账号及未软删除项目。超管身份不绕过原团队写权限。授权、撤销与读取总览均写审计。
+超管刷新后可切换到「平台总览」，查看所有团队、账号及未软删除项目。跨团队写操作仅提供受限的项目资源清理，不授予团队角色。授权、撤销、读取总览与清理均写审计。
+
+**项目清理（迁移 0028）**：需要同时更新 Builder、Backend 和 Frontend。更新前备份数据库、重要镜像与容器中的业务数据，等待构建和发布完成。先单独构建三个服务，成功后再更新容器。旧版 Builder 无法核验磁盘、清理和新端口分配；如果构建拉取基础镜像失败，请先修复镜像源，不要跳过 Builder。
+
+1. 打开平台总览，项目行显示当前及历史镜像和容器可写层的逻辑大小。共享镜像层并非独占空间，数据卷、源码、日志和 BuildKit 缓存不在统计或 Docker 清理范围内。
+2. 点击「清理资源」核对团队、项目 ID、部署版本与镜像 tag。停止实例可删除；使用同一镜像的多次部署需一起移除或分批先清实例。批选不包含当前版本。未检测到的条目会再次核实，已不存在的只清理版本日志并标记；保留版本序号、审计与使用统计。删除后不能恢复可写层或回滚到已移除的镜像。
+3. 如不再需要固定地址，勾选释放端口。保留当前实例、存在活动发布、端口仍被 Docker 绑定或检查失败时不释放。下次分配会跳过平台已预留及 Docker 已绑定端口；宿主机非 Docker 程序的监听请另行检查。清理不删除部署配置或数据卷，也不执行全局 prune。
+4. 部分成功时核对结果和审计项 `superadmin.cleanup`，刷新预览再重试。Docker 删除不可由数据库事务回滚。清理后如需降级旧版，先还原清理前的备份。
 
 ---
 
