@@ -81,6 +81,18 @@ TRAEFIK_LOG_ALERT_BYTES=50000000
 
 ### 2.3 启动
 
+启动前在根目录的 `.env` 中手动配置。已有部署请保留原文件的其他设置：
+
+```dotenv
+APP_TIMEZONE=UTC
+SUPERADMIN_EMAIL=
+SUPERADMIN_PASSWORD=
+SUPERADMIN_DISPLAY_NAME=
+```
+
+- `APP_TIMEZONE` 使用 IANA 名称，如 `Asia/Shanghai`。默认 UTC。控制台按配置显示时间，数据库、接口时间戳和审计日志仍使用 UTC。修改后用 `docker compose up -d` 更新服务，仅重启不会重新加载配置。沙箱和新发布应用默认继承，项目自身的 `TZ` 优先，已部署容器需重新发布。
+- 超管邮箱和密码同时留空则跳过。使用未注册的邮箱、12–128 位随机密码（推荐单引号包裹），显示名可选。缺项、格式错误或与普通/停用账号冲突时后端拒绝启动。新邮箱会创建另一个超管，不会替换或撤销之前的账号。
+
 ```bash
 docker compose up -d --build
 ```
@@ -89,7 +101,7 @@ docker compose up -d --build
 
 1. 构建 backend / frontend / builder / sandbox 镜像；
 2. 启动 PostgreSQL、Redis；
-3. 后端 entrypoint 自动执行 `alembic upgrade head`（空库直接到最新迁移）；
+3. 后端 entrypoint 自动执行 `alembic upgrade head`（空库直接到最新迁移），按配置初始化超管并记录审计；
 4. 启动 Traefik、builder、backend、frontend。
 
 检查：
@@ -103,7 +115,9 @@ curl -fsS http://localhost:8000/health
 
 ### 2.4 首次登录
 
-在 `http://localhost:3000` 注册。注册用户默认为普通账号，创建团队后是该团队 owner，不是平台超管。服务启动时自动应用迁移 `0027`。授权前由运维核对账号和用户 UUID；`--list` 显示当前用户 ID。在宿主机上执行：
+如已配置超管，在 `http://localhost:3000` 直接登录，不需要注册。重启不会重置密码或显示名。建议登录后清空 `.env` 的三项 `SUPERADMIN_*` 并执行 `docker compose up -d --no-deps --force-recreate backend`，移除容器里的初始凭据，账号和权限保留。撤销该账号前请先完成此步骤。
+
+普通用户在 `http://localhost:3000` 注册。注册用户默认为普通账号，创建团队后是该团队 owner，不是平台超管。服务启动时自动应用迁移 `0027`。授权前由运维核对账号和用户 UUID；`--list` 显示当前用户 ID。在宿主机上执行：
 
 ```bash
 docker compose exec backend python -m app.platform.superadmin grant USER_UUID

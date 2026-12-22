@@ -1,4 +1,5 @@
 export interface Me {
+  timezone: string;
   user: { id: string; display_name: string; email: string };
   is_superadmin: boolean;
 }

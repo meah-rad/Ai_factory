@@ -9,12 +9,24 @@ import { related, type AppRow, type Overview } from "@/lib/console";
 type Tab = "projects" | "teams" | "users";
 type Props = {
   apps: AppRow[];
+  timeZone: string;
   overview?: Overview;
   locked: boolean;
   operate: (app: AppRow, action: "start" | "stop" | "delete") => void;
 };
 
-export function ConsoleProjects({ apps, overview, locked, operate }: Props) {
+function formatTime(value: string | null, locale: string, timeZone: string) {
+  if (!value) return "—";
+  const date = new Date(value);
+  try {
+    return date.toLocaleString(locale, { timeZone }) + " " + timeZone;
+  } catch {
+    // Older browsers may not yet know a recently introduced IANA zone.
+    return date.toLocaleString(locale, { timeZone: "UTC" }) + " UTC";
+  }
+}
+
+export function ConsoleProjects({ apps, overview, timeZone, locked, operate }: Props) {
   const t = useTranslations("console");
   const locale = useLocale();
   const [tab, setTab] = useState<Tab>("projects");
@@ -141,10 +153,10 @@ export function ConsoleProjects({ apps, overview, locked, operate }: Props) {
                 <details className="-mt-3 px-5 pb-4 text-xs text-muted-foreground">
                   <summary className="w-fit cursor-pointer hover:text-primary">{t("details")}</summary>
                   <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 rounded-lg bg-muted p-3">
-                    <span>{t("sample")}: {app.sampled_at ? new Date(app.sampled_at).toLocaleString(locale) : "—"}</span>
+                    <span>{t("sample")}: {formatTime(app.sampled_at, locale, timeZone)}</span>
                     <span>{t("network")}: {app.net_rx_mb == null ? "—" : `${app.net_rx_mb.toFixed(2)} / ${app.net_tx_mb?.toFixed(2)} MB`}</span>
                     <span>HTTP 5xx: {app.errors}</span>
-                    <span>{t("released")}: {app.deployed_at ? new Date(app.deployed_at).toLocaleString(locale) : "—"}</span>
+                    <span>{t("released")}: {formatTime(app.deployed_at, locale, timeZone)}</span>
                     {overview && <>
                       <span>{t("project")}: {t(app.project_status)}</span>
                       <span>{t("collaborators")}: {overview.collaborators.filter((c) => c.project_id === app.project_id).map((c) => `${name(c.user_id)} (${c.role})`).join(", ") || "—"}</span>

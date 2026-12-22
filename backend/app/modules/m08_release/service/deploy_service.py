@@ -454,6 +454,7 @@ async def _run_deploy(deployment_id: uuid.UUID) -> None:
         image_ref = item.image_ref
         port = item.port
         env = dict(target.env or {})
+        env.setdefault("TZ", get_settings().app_timezone)
         app_host = target.app_host
         host_port = target.host_port
         public_host = get_settings().deploy_public_host

@@ -74,7 +74,7 @@ services:
     environment:
       SANDBOX_TOKEN: ${SANDBOX_TOKEN:?SANDBOX_TOKEN 未设置，请复制 .env.example 到 .env 并修改}
       WORKSPACE_ROOT: ${WORKSPACE_ROOT:-/workspaces}
-      TZ: UTC
+      TZ: ${APP_TIMEZONE:-UTC}
     volumes:
       - workspaces:/workspaces
     read_only: true
@@ -213,6 +213,11 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       APP_VERSION: ${APP_VERSION:-1.0.0}
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY 未设置，请生成：openssl rand -hex 32}
+      APP_TIMEZONE: ${APP_TIMEZONE:-UTC}
+      TZ: ${APP_TIMEZONE:-UTC}
+      SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:-}
+      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
+      SUPERADMIN_DISPLAY_NAME: ${SUPERADMIN_DISPLAY_NAME:-}
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL 未设置}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
@@ -285,6 +290,7 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
+      TZ: ${APP_TIMEZONE:-UTC}
       # 服务端渲染访问后端走容器内网地址
       API_BASE_URL: ${API_BASE_URL:-http://backend:8000}
       NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-/api/v1}

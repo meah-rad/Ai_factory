@@ -43,6 +43,21 @@ Copy-Item .env.example .env
 
 Set at least `SECRET_KEY`, `POSTGRES_PASSWORD`, `DATABASE_URL`, `SANDBOX_TOKEN`, `BUILDER_TOKEN`, and a LAN reachable `DEPLOY_PUBLIC_HOST` in `.env`. The default application port pool is `14100–16100`.
 
+### 启动前配置超管和时区
+
+在仓库根目录的 `.env` 中手动填写以下配置。已有平台请直接编辑原文件，不要覆盖密钥。
+
+```dotenv
+APP_TIMEZONE=UTC
+SUPERADMIN_EMAIL=
+SUPERADMIN_PASSWORD=
+SUPERADMIN_DISPLAY_NAME=
+```
+
+- **时区**：默认 `UTC`，上海填 `Asia/Shanghai`，也可使用 `Asia/Ho_Chi_Minh`、`America/New_York` 等 IANA 时区。个人和超管控制台按此显示发布时间和采样时间。数据库、API 时间戳、日志和审计仍统一使用 UTC。沙箱和新发布应用默认使用该时区；应用显式配置的 `TZ` 优先，已有应用需重新发布才能继承变更，镜像需支持对应时区。
+- **超管**：填写未注册的邮箱和 12–128 位随机密码（建议用单引号包裹，避免特殊字符被展开）。显示名可选，默认“平台管理员”。邮箱和密码均留空时跳过初始化；缺一项、配置无效或邮箱已属于普通/停用账号时，后端会拒绝启动并提示修正。
+- 后端在迁移后、开放登录前创建账号，直接用配置的邮箱和密码登录，无需注册。重复启动不会修改已有超管密码或名称。首次登录成功后，建议清空三个 `SUPERADMIN_*` 值并运行 `docker compose up -d --no-deps --force-recreate backend`，从容器配置移除初始凭据。清空不会撤权，更换邮箱不会删除旧超管。
+
 ### 启动 / Start
 
 ```bash
@@ -106,9 +121,9 @@ python $publish C:\work\my-app --team-id <团队UUID> --project-id <项目UUID>
 
 也可设置 `AIFACTORY_TEAM_ID` 和 `AIFACTORY_PROJECT_ID` 代替命令行 ID，使用 `--new-*` 前请清除相应变量。脚本会跳过 `.env*`、`.secrets`、常见依赖及构建目录；其余文件须为 UTF-8 文本，每个不超过 3,800,000 字节。只上传确定可以共享的源码目录。上传会覆盖同路径文件，不自动删除平台上多余的文件。使用完成后清除 `AIFACTORY_TOKEN`。
 
-### 启用平台超管
+### 已有账号的超管授权和撤销
 
-首次注册、创建团队和升级都**不会**自动获得超管角色。迁移 `0027` 为已有账号默认关闭超管权限。由服务器运维核对目标账号邮箱和用户 UUID（本人可通过 `--list` 或 `GET /api/v1/auth/me` 获取 ID）后，在 Compose 项目目录执行：
+普通注册、创建团队和升级都**不会**自动获得超管角色。撤销初始化账号的权限前，请先清空上述初始化配置并重建后端容器。迁移 `0027` 为已有账号默认关闭超管权限。由服务器运维核对目标账号邮箱和用户 UUID（本人可通过 `--list` 或 `GET /api/v1/auth/me` 获取 ID）后，在 Compose 项目目录执行：
 
 ```bash
 # 将 USER_UUID 换成已核实的用户 UUID

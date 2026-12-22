@@ -14,4 +14,10 @@ if [ "${RUN_MIGRATIONS:-true}" != "false" ]; then
     echo "[entrypoint] migrations up to date"
 fi
 
+# 仅初始化新账号，不让应用进程继承初始密码。
+if [ -n "${SUPERADMIN_EMAIL:-}" ] || [ -n "${SUPERADMIN_PASSWORD:-}" ]; then
+    python -m app.platform.superadmin bootstrap
+fi
+unset SUPERADMIN_EMAIL SUPERADMIN_PASSWORD SUPERADMIN_DISPLAY_NAME
+
 exec "$@"

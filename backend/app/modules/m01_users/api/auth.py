@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import client_ip, get_principal
+from app.core.config import get_settings
 from app.core.db import get_session, get_session_factory
 from app.core.principal import Principal
 from app.modules.m01_users.service import audit_service, auth_service, team_service
@@ -128,6 +129,7 @@ async def me(
         for team, role in rows
     ]
     return MeOut(
+        timezone=get_settings().app_timezone,
         is_superadmin=principal.is_superadmin,
         user=UserOut.model_validate(user),
         teams=teams,

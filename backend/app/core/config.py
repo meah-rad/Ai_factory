@@ -8,6 +8,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -31,6 +32,7 @@ class Settings(BaseSettings):
 
     # ---------------------------- 应用 ----------------------------
     app_name: str = "AI Software Factory"
+    app_timezone: str = "UTC"
     app_version: str = "0.1.0"
     environment: Literal["development", "staging", "production"] = "development"
     debug: bool = True
@@ -136,6 +138,15 @@ class Settings(BaseSettings):
     allowed_origins: list[str] = ["http://localhost:3000"]
 
     # ---------------------------- 校验 ----------------------------
+
+    @field_validator("app_timezone")
+    @classmethod
+    def _validate_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError("APP_TIMEZONE 请使用 IANA 时区，例如 UTC 或 Asia/Shanghai") from exc
+        return value
 
     @field_validator("secret_key")
     @classmethod

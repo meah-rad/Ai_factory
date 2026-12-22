@@ -603,7 +603,7 @@ Authorization: Bearer <access_token>
 
 ### 9.0.16 应用托管控制台
 
-以下路径相对于 `/api/v1`，均须 Bearer 令牌。`GET /auth/me` 顶层 `is_superadmin` 是独立平台标志，按请求从数据库读取，不写入 JWT。团队 owner/admin 不自动拥有该标志。平台授权仅允许服务器 CLI 操作。
+以下路径相对于 `/api/v1`，均须 Bearer 令牌。`GET /auth/me` 顶层 `is_superadmin` 是独立平台标志，按请求从数据库读取，不写入 JWT。团队 owner/admin 不自动拥有该标志。初始超管由服务器启动环境配置创建，已有账号仅允许服务器 CLI 授权或撤销。`GET /auth/me` 顶层 `timezone` 返回 `APP_TIMEZONE` 的 IANA 时区名（默认 `UTC`），供控制台显示时间，API 时间戳仍为 UTC。
 
 | 方法 | 路径 | 范围 |
 | --- | --- | --- |

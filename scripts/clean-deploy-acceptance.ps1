@@ -60,6 +60,10 @@ $overrides = [ordered]@{
     DEPLOY_PORT_START = '9200'
     DEPLOY_PORT_END = '9299'
     DEPLOY_NETWORK = 'farchclean-edge'
+    # Never copy the real platform administrator into a disposable stack.
+    SUPERADMIN_EMAIL = ''
+    SUPERADMIN_PASSWORD = ''
+    SUPERADMIN_DISPLAY_NAME = ''
 }
 $kept = New-Object System.Collections.Generic.List[string]
 foreach ($line in $envLines) {

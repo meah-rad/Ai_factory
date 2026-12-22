@@ -18,7 +18,7 @@ After a local Agent finishes a lightweight web tool, one Skill should publish it
 - 已有平台项目保留 Traefik Host 路由作为兼容入口；局域网使用部署返回的 `http://<DEPLOY_PUBLIC_HOST>:<host_port>`。
 
 - 个人控制台展示本人当前部署、访问统计与容器采样，支持启停和删除实例。
-- 通过服务器 CLI 授予或撤销平台超管；超管可跨团队只读查看团队、人员、项目、部署状态及资源采样，操作留痕。
+- 启动前通过 `.env` 配置初始超管和平台时区，已有账号通过服务器 CLI 授权或撤销；超管可跨团队只读查看团队、人员、项目、部署状态及资源采样，操作留痕。
 
 ## 当前限制 / Current limitations
 

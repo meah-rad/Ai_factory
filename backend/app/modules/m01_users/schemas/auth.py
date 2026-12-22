@@ -71,6 +71,7 @@ class TeamBrief(BaseModel):
 
 
 class MeOut(BaseModel):
+    timezone: str
     is_superadmin: bool
     user: UserOut
     teams: list[TeamBrief]
