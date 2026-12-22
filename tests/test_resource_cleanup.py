@@ -238,3 +238,24 @@ def test_instance_docker_failure_does_not_change_routes(builder):
     payload = dict(PAYLOAD, deployment=str(uuid4()), action="start")
     assert not builder._storage("/maintenance/instance", payload)[1]["ok"]
     builder._traefik_toggle.assert_not_called()
+
+
+@pytest.mark.parametrize("ip", ["", "127.0.0.1"])
+def test_container_publish_binding_and_required_route(builder, tmp_path, ip):
+    builder.HOST_BIND_IP = ip
+    builder.TRAEFIK_DYNAMIC_DIR = str(tmp_path)
+    builder._docker.return_value = (0, CID)
+    name = service._container_name(f"long-project-1-{uuid4().hex}", 12)
+    payload = dict(image=TAG, name=name, port=8080, host_port=14101, require_route=True,
+                   labels={f"traefik.http.routers.{name}.rule": "Host(`app-123.example.net`)",
+                           f"traefik.http.services.{name}.loadbalancer.server.port": "8080"})
+    assert not builder._containers_run(dict(payload, labels={}))[1]["ok"]
+    builder._docker.assert_not_called()
+    assert builder._containers_run(payload)[1]["ok"]
+    argv = builder._docker.call_args.args[0]
+    assert argv[argv.index("-p") + 1] == ("127.0.0.1:14101:8080" if ip else "14101:8080")
+    route = (tmp_path / f"{name}.yml").read_text()
+    assert "app-123.example.net" in route and f"http://{name}:8080" in route
+    builder._traefik_route = Mock(side_effect=OSError("disk full"))
+    assert not builder._containers_run(payload)[1]["ok"]
+    assert builder._containers_run(dict(payload, require_route=False))[1]["ok"]

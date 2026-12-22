@@ -16,7 +16,7 @@ class DeployTargetIn(BaseModel):
     app_host: str | None = Field(
         default=None,
         max_length=160,
-        description="访问域名；留空则按 <项目 slug>.<平台域名> 生成",
+        description="访问域名；留空自动生成。HTTPS 模式仅接受平台为本项目分配的域名",
     )
     image_ref: str | None = Field(default=None, max_length=200)
     env: dict[str, str] = Field(default_factory=dict)

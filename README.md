@@ -72,6 +72,8 @@ docker compose ps
 Invoke-WebRequest http://localhost:8000/health
 ```
 
+宿主机端口在 `.env` 修改：`TRAEFIK_HTTP_PORT=80`、`FRONTEND_PORT=3000`、`BACKEND_PORT=8000`。如需公网访问，参见 [Cloudflare Tunnel 配置](docs/DEPLOYMENT.md#cloudflare)：一个 Tunnel 对接控制台和应用网关，启用 `DEPLOY_URL_MODE=https` 后自动分配应用子域名，无需为每个项目配置 DNS 或开放端口池。
+
 数据库迁移会由 Backend entrypoint 自动执行。平台界面默认是 `http://localhost:3000`；局域网用户访问已部署应用时使用 `http://<DEPLOY_PUBLIC_HOST>:<allocated-port>`，并放行宿主机防火墙的 `14100–16100/TCP`。
 
 Database migrations run automatically from the Backend entrypoint. The platform UI is normally at `http://localhost:3000`; LAN users access a deployed app at `http://<DEPLOY_PUBLIC_HOST>:<allocated-port>`. Allow TCP `14100–16100` through the host firewall.

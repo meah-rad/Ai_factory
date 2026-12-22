@@ -15,6 +15,7 @@ import subprocess
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from ipaddress import IPv4Address
 from pathlib import Path
 from uuid import UUID
 
@@ -27,6 +28,9 @@ TAG_RE = re.compile(r"^aifactory/apps/[a-z0-9][a-z0-9-]{0,62}:v[0-9]{1,6}$")
 DOCKERFILE_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
 CONTAINER_RE = re.compile(r"^aif-app-[a-z0-9][a-z0-9-]{0,60}$")
 ENV_KEY_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
+HOST_BIND_IP = os.environ.get("HOST_BIND_IP", "")
+if HOST_BIND_IP:
+    HOST_BIND_IP = str(IPv4Address(HOST_BIND_IP))
 DEPLOY_NETWORK = os.environ.get("DEPLOY_NETWORK", "aif-edge")
 DEPLOY_PORT_START = int(os.environ.get("DEPLOY_PORT_START", "14100"))
 DEPLOY_PORT_END = int(os.environ.get("DEPLOY_PORT_END", "16100"))
@@ -207,9 +211,21 @@ def _containers_run(payload: dict) -> tuple[int, dict]:
     for key, value in labels.items():
         if not isinstance(key, str) or not isinstance(value, str):
             return _error("labels 的键和值必须是字符串")
-        if not re.match(r"^[a-zA-Z0-9._/-]{1,96}$", key):
+        # Traefik service keys include the full container name plus the server port suffix.
+        if not re.fullmatch(r"[a-zA-Z0-9._/-]{1,128}", key):
             return _error("label 键不合法")
         label_args.extend(["--label", f"{key}={value[:200]}"])
+
+    host = ""
+    for key, value in labels.items():
+        if key.endswith(".rule"):
+            match = HOST_IN_RULE.search(value)
+            if match:
+                host = match.group(1)
+                break
+    require_route = payload.get("require_route", False)
+    if require_route and not (host and TRAEFIK_DYNAMIC_DIR):
+        return _error("HTTPS 发布缺少 Traefik 域名或动态路由目录", status=503)
 
     try:
         limit_args = _resource_limit_args()
@@ -227,7 +243,7 @@ def _containers_run(payload: dict) -> tuple[int, dict]:
         "--network",
         DEPLOY_NETWORK,
         "-p",
-        f"{host_port}:{port}",
+        f"{HOST_BIND_IP}:{host_port}:{port}" if HOST_BIND_IP else f"{host_port}:{port}",
         *limit_args,
         "--cap-drop",
         "ALL",
@@ -242,17 +258,12 @@ def _containers_run(payload: dict) -> tuple[int, dict]:
         _traefik_toggle(name, False)
         return _error(f"docker run 失败（退出码 {code}）", status=422, log=log)
 
-    host = ""
-    for key, value in labels.items():
-        if key.endswith(".rule"):
-            match = HOST_IN_RULE.search(value)
-            if match:
-                host = match.group(1)
-                break
     if host:
         try:
             _traefik_route(name, host)
         except OSError as exc:
+            if require_route:
+                return _error(f"Traefik 写路由失败：{exc}", status=503)
             log = (log + f"\n[traefik] 写路由失败：{exc}").strip()
     return 200, {
         "ok": True,

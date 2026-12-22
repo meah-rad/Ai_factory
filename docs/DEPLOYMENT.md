@@ -79,6 +79,60 @@ TRAEFIK_LOG_ALERT_BYTES=50000000
 
 > `.env` 已在 `.gitignore` 中，不要提交。`BUILDER_TOKEN`、`SECRET_KEY` 等密钥只保存在本机。
 
+<a id="cloudflare"></a>
+
+### 2.2.1 可选：Cloudflare Tunnel 自动代理
+
+**一个 Tunnel、两条回源规则**。示例假定 cloudflared 运行在 Docker 所在的 Windows 宿主机，控制台用 `console.example.com`，托管应用使用独立的 `example.net` 域。把示例替换成自己在同一 Cloudflare 账户管理的域名。仅需代理应用时，省略控制台规则及其 DNS，平台仍可从本机访问。
+
+```dotenv
+# 在原有 .env 中修改对应键，不要覆盖密钥或重复定义
+TRAEFIK_HTTP_PORT=8088
+FRONTEND_PORT=13000
+BACKEND_PORT=18000
+HOST_BIND_IP=127.0.0.1
+DEPLOY_URL_MODE=https
+DEPLOY_BASE_DOMAIN=example.net
+ENVIRONMENT=production
+DEBUG=false
+```
+
+- 端口可自选，避免重复、被占用或与应用端口池重叠。三个变量只控制宿主机映射；容器内仍是 80、3000、8000。保留 `API_BASE_URL=http://backend:8000` 和 `NEXT_PUBLIC_API_BASE_URL=/api/v1`。旧模板的 `BASE_DOMAIN` 不生效，请使用 `DEPLOY_BASE_DOMAIN`。
+- `HOST_BIND_IP` 留空保持 Docker 默认监听；填 `127.0.0.1` 限制三个入口和**以后新建**的应用容器仅在本机发布，局域网无法直连。已有应用的端口绑定不变，注意防火墙限制。若 cloudflared 也运行在容器内，127.0.0.1 指它自己，应另行规划容器网络和可达的源地址。
+- 使用应用专用域，避免把已有业务子域交给通配规则。若只用一个域，可用 `console.example.net` 加 `*.example.net`，精确规则放前面；不可信应用建议另用独立注册域。常规全托管区域的 Universal SSL 通常只覆盖根域和一级子域，`*.apps.example.net` 需要另行确认边缘证书。
+
+**一次性设置**：创建 Tunnel，在 DNS 中为控制台和应用通配域分别配置已代理的 CNAME，目标都是 `<隧道 UUID>.cfargotunnel.com`。若使用控制台托管的 Tunnel，设置下列两条域名到 HTTP 服务的映射，并确认 DNS 已创建，不要重复添加。应用规则不要设置固定 HTTP Host Header，Traefik 需要原始域名。若使用本地管理的 Tunnel，在原配置文件保留 tunnel 和 credentials-file，按下面示例设置 ingress（不是 .env 内容）：
+
+```yaml
+ingress:
+  - hostname: console.example.com
+    service: http://127.0.0.1:13000
+  - hostname: "*.example.net"
+    service: http://127.0.0.1:8088
+  - service: http_status:404
+```
+
+平台域名包含同源的 `/api/v1/*`，Agent 设置 `AIFACTORY_URL=https://console.example.com`，无须单独公开后端。不要将数据库、Redis、Builder、沙箱、应用端口池等对外开放。控制台包含注册接口，公网开放前应限制访问；如启用 Cloudflare Access，Agent 也须通过其验证（当前 Skill 只发送平台令牌）。通配域意味着新发布的应用可能公开访问，请先配置应用鉴权或访问策略，检查已有路由。共享 Docker 网络不提供不可信多租户隔离。
+
+**应用与验证**：按下一节构建并启动服务。只改端口可用 `docker compose up -d` 应用映射；升级本次代码须重建 Builder、Backend 和 Frontend。重建网关时现有域名访问可能短暂中断。新项目首次发布不传 `--host`；平台自动生成 `https://app-<项目 UUID 去掉连字符>.example.net`，Traefik 根据 Host 转发到对应容器的 8080，停止/启动/移除时同步路由。无需逐项目操作 DNS 或向平台提供 Cloudflare API Token。固定宿主端口仍会分配。
+
+切换模式不会重写旧部署。旧目标与新域不匹配时，发布或回滚将被拒绝。确认允许公开该项目后，用当前本地源码、原团队和项目 ID 执行一次迁移（会重新构建发布）：
+
+```bash
+python skills/aifactory-deploy/scripts/deploy.py /path/to/app --team-id TEAM_UUID --project-id PROJECT_UUID --auto-host
+```
+
+发布成功后，先用实际分配的域名在宿主机检查路由，再访问返回的 HTTPS 地址验证 DNS、证书和隧道。直接访问网关 IP 未带正确 Host 时返回 404 是正常的。发布成功不代表公网链路已通过验证。
+
+```powershell
+curl.exe -i -H "Host: app-<项目ID>.example.net" http://127.0.0.1:8088/
+# 下列命令仅用于本地管理的 cloudflared 配置
+cloudflared tunnel ingress validate
+cloudflared tunnel ingress rule https://app-test.example.net
+```
+
+Cloudflare 官方参考：[Tunnel 规则](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/configuration-file/) · [DNS 指向 Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/routing-to-tunnel/dns/) · [通配 DNS](https://developers.cloudflare.com/dns/manage-dns-records/reference/wildcard-dns-records/) · [证书范围](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/) · [普通代理端口](https://developers.cloudflare.com/fundamentals/reference/network-ports/)
+
 ### 2.3 启动
 
 启动前在根目录的 `.env` 中手动配置。已有部署请保留原文件的其他设置：
@@ -149,9 +203,9 @@ python skills/aifactory-deploy/scripts/deploy.py /path/to/app --new-team '研发
 
 在「我的部署」查看本人发布且仍有部署权限的当前应用。停止可以再启动；删除会移除容器及路由，保留源码、历史和端口，需要使用原项目 ID 重新发布。访问统计不含固定端口直连，资源数据来自最近的容器采样。
 
-部署后以 API 返回的 `url` 访问：`http://<DEPLOY_PUBLIC_HOST>:<host_port>`。应用的 `app_host` / Traefik 域名仍保留用于内部与兼容路由。
+部署后以 API 返回的 `url` 访问。HTTPS 模式见[自动代理](#cloudflare)，默认端口模式为：`http://<DEPLOY_PUBLIC_HOST>:<host_port>`。应用的 `app_host` / Traefik 域名仍保留用于内部与兼容路由。
 
-Use the `url` returned after deployment: `http://<DEPLOY_PUBLIC_HOST>:<host_port>`. The `app_host` / Traefik hostname remains available for internal and compatibility routing.
+Use the `url` returned after deployment. In default port mode: `http://<DEPLOY_PUBLIC_HOST>:<host_port>`. The `app_host` / Traefik hostname remains available for internal and compatibility routing.
 
 ---
 

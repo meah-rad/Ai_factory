@@ -67,7 +67,9 @@ def main():
     parser.add_argument("--team-id", default=os.getenv("AIFACTORY_TEAM_ID"), help="团队 UUID；也可设置 AIFACTORY_TEAM_ID")
     parser.add_argument("--project-id", default=os.getenv("AIFACTORY_PROJECT_ID"), help="平台项目 UUID；也可设置 AIFACTORY_PROJECT_ID")
     parser.add_argument("--token", default=os.getenv("AIFACTORY_TOKEN"), help="访问令牌；也可设置 AIFACTORY_TOKEN")
-    parser.add_argument("--host", default=None, help="可选应用域名，例如 mytool.apps.example.com")
+    host = parser.add_mutually_exclusive_group()
+    host.add_argument("--auto-host", action="store_true", help="使用平台自动分配的域名，替换旧的部署目标域名")
+    host.add_argument("--host", default=None, help="可选应用域名，例如 mytool.apps.example.com")
     parser.add_argument("--list", action="store_true", help="列出账号、团队和可见项目，不发布")
     parser.add_argument("--new-team", help="首次发布：创建一个新团队，须与 --new-project 同用")
     parser.add_argument("--new-project", help="首次发布：在指定团队创建新项目")
@@ -150,7 +152,7 @@ def main():
     }
     if args.host:
         target["app_host"] = args.host
-    elif existing_target and existing_target.get("app_host"):
+    elif not args.auto_host and existing_target and existing_target.get("app_host"):
         target["app_host"] = existing_target["app_host"]
     request(args.base_url, args.token, args.team_id, "PUT", prefix + "/deploy-target", target)
     deployment = request(args.base_url, args.token, args.team_id, "POST", prefix + "/deployments", {"build_id": build_id})

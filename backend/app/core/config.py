@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -12,6 +13,10 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DNS_HOST_RE = re.compile(
+    r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
+)
 
 # 弱密钥黑名单片段：命中即拒绝启动（防止有人把示例值带上生产）
 _WEAK_SECRET_MARKERS = ("change-me", "changeme", "secret", "password", "example")
@@ -75,6 +80,7 @@ class Settings(BaseSettings):
 
     # ---------------------------- 部署（Day 16 / ADR-032）----------------------
     # 应用统一挂在 aif-edge，由 Traefik 按 Host 路由。
+    deploy_url_mode: Literal["port", "https"] = "port"
     deploy_base_domain: str = "apps.localhost"
     deploy_public_host: str = "localhost"
     deploy_port_start: int = Field(default=14100, ge=14100, le=16100)
@@ -89,9 +95,16 @@ class Settings(BaseSettings):
     deploy_disk_alert_percent: int = Field(default=80, ge=50, le=99)
 
     @model_validator(mode="after")
-    def validate_deploy_port_range(self) -> "Settings":
+    def validate_deployment(self) -> "Settings":
         if self.deploy_port_start > self.deploy_port_end:
             raise ValueError("DEPLOY_PORT_START must not exceed DEPLOY_PORT_END")
+        if self.deploy_url_mode == "https":
+            domain = self.deploy_base_domain.strip().lower()
+            # app-<32 hex digits>. + suffix must fit DeployTarget.app_host (160).
+            if (len(domain) > 123 or not DNS_HOST_RE.fullmatch(domain)
+                    or domain.endswith(".localhost") or domain.split(".")[-1].isdigit()):
+                raise ValueError("HTTPS 模式需设置 DEPLOY_BASE_DOMAIN，例如 example.net，不带 *. 或协议")
+            self.deploy_base_domain = domain
         return self
 
     # Day 19：完整生产流水线的轮询与各段超时（后台任务按段独立计时）。

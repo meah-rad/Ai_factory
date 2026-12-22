@@ -522,6 +522,7 @@ Authorization: Bearer <access_token>
   容器名 `aif-app-<slug>-v<N>`，固定宿主机端口映射到应用容器端口，网络固定 `aif-edge`。
 - backend 仍不碰 docker.sock：容器启停都发到 builder 的 `/containers/*`；builder 只接受
   `aif-app-*` 容器名与固定宿主机端口（默认 14100–16100）。
+- 访问地址以部署结果的 `url` 为准。`DEPLOY_URL_MODE=port`（默认）返回 `http://<DEPLOY_PUBLIC_HOST>:<host_port>`；`https` 返回 `https://app-<无连字符的项目 UUID>.<DEPLOY_BASE_DOMAIN>`。HTTPS 模式下 PUT 目标时省略 `app_host` 或回传该项目的分配值，拒绝其他域名。旧目标不匹配时，发布和回滚前须重新 PUT（保留原有 `env` 等配置）。历史记录不改写。
 - 路由：Traefik 3.1 的 Docker provider 只支持 Docker API 1.24（本机 Engine 29 最低 1.44），
   因此部署时由 builder 同时写 `traefik-dynamic` 卷里的 file provider 配置；停止时把文件
   改名为 `.yml.off`，启动时恢复。真实内网部署时把 `DEPLOY_BASE_DOMAIN` 换成内网域名即可。

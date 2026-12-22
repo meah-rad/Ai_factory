@@ -19,7 +19,7 @@ import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
+from app.core.config import DNS_HOST_RE, get_settings
 from app.core.errors import (
     ContainerNotFound,
     DeployActive,
@@ -50,9 +50,6 @@ from app.modules.m08_release.schemas.deploy import (
 
 logger = get_logger(__name__)
 
-HOST_RE = re.compile(
-    r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
-)
 SLUG_RE = re.compile(r"[^a-z0-9-]+")
 # 可以回滚到的历史状态。failed 只是候选：还要求镜像仍在本机。
 ROLLBACKABLE_STATUSES = ("deployed", "stopped", "failed")
@@ -90,9 +87,26 @@ def rollback_allowed(status: str, *, is_current: bool) -> bool:
 
 def _safe_host(value: str) -> str:
     host = value.strip().lower()
-    if len(host) > 160 or not HOST_RE.match(host):
+    if len(host) > 160 or not DNS_HOST_RE.fullmatch(host):
         raise ValidationFailed("域名格式不合法，例如 demo.apps.localhost")
     return host
+
+
+def _https_host(project_id: uuid.UUID, requested: str | None) -> str:
+    # One stable, single-level DNS label. Tenants cannot claim another app or the console.
+    host = f"app-{project_id.hex}.{get_settings().deploy_base_domain}"
+    if requested is not None and _safe_host(requested) != host:
+        raise ValidationFailed(
+            "HTTPS 模式由平台分配域名。请省略 app_host 重新保存部署目标，或用发布 Skill 的 --auto-host 迁移。"
+        )
+    return host
+
+
+def _deployment_url(project_id: uuid.UUID, host: str, port: int | None) -> str:
+    settings = get_settings()
+    if settings.deploy_url_mode == "https":
+        return f"https://{_https_host(project_id, host)}"
+    return f"http://{settings.deploy_public_host}:{port}"
 
 
 def _target_out(target: DeployTarget) -> DeployTargetOut:
@@ -178,8 +192,10 @@ async def upsert_target(
     if project.status == "archived":
         raise ProjectArchived()
 
-    default_host = f"{_slug(project.slug)}.{settings.deploy_base_domain}".lower()
-    app_host = _safe_host(payload.app_host or default_host)
+    if settings.deploy_url_mode == "https":
+        app_host = _https_host(project.id, payload.app_host)
+    else:
+        app_host = _safe_host(payload.app_host or f"{_slug(project.slug)}.{settings.deploy_base_domain}")
     if await repo.host_taken(
         session, app_host=app_host, exclude_project_id=project.id
     ):
@@ -259,6 +275,8 @@ async def deploy(
     if target is None:
         raise DeployTargetNotFound()
 
+    if get_settings().deploy_url_mode == "https":
+        _https_host(project.id, target.app_host)
     if target.host_port is None:
         target.host_port = await _allocate_port(session)
     image_ref = await _resolve_image(session, project.id, project.team_id, payload)
@@ -317,6 +335,8 @@ async def rollback(
     if target is None:
         raise DeployTargetNotFound()
 
+    if get_settings().deploy_url_mode == "https":
+        _https_host(project.id, target.app_host)
     if not rollback_allowed(
         source.status, is_current=target.last_deployment_id == source.id
     ):
@@ -483,7 +503,7 @@ async def _run_deploy(deployment_id: uuid.UUID) -> None:
         env.setdefault("TZ", get_settings().app_timezone)
         app_host = target.app_host
         host_port = target.host_port
-        public_host = get_settings().deploy_public_host
+        url = _deployment_url(project_id, app_host, host_port)
         target_id = target.id
 
     async with _semaphore(), _lock_for(project_id):
@@ -533,6 +553,7 @@ async def _run_deploy(deployment_id: uuid.UUID) -> None:
                 "name": container_name,
                 "port": 8080,
                 "host_port": host_port,
+                "require_route": get_settings().deploy_url_mode == "https",
                 "env": env,
                 "labels": labels,
             }
@@ -560,7 +581,6 @@ async def _run_deploy(deployment_id: uuid.UUID) -> None:
             )
             return
 
-        url = f"http://{public_host}:{host_port}"
         log = str(body.get("log") or "")[:200_000]
         # Current pointer and deploy status become visible in the same transaction.
         async with factory() as session:

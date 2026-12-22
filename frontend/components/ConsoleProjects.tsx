@@ -57,7 +57,7 @@ export function ConsoleProjects({ apps, overview, timeZone, locked, operate, ref
   const name = (id?: string | null) => (id && people.get(id)) || "—";
   const rows = apps.filter((app) => (!team || team === app.team_id) &&
     (!user || (overview && related(app, user, overview))) && (!status || status === app.status) &&
-    matches(`${app.name} ${app.team} ${app.host_port ?? ""} ${name(app.creator_id)} ${name(app.deployer_id)}`));
+    matches(`${app.name} ${app.team} ${app.url ?? ""} ${app.host_port ?? ""} ${name(app.creator_id)} ${name(app.deployer_id)}`));
   function switchTab(next: Tab, teamId = "", userId = "") {
     setQuery(""); setStatus(""); setTeam(teamId); setUser(userId); setTab(next);
   }
@@ -124,6 +124,7 @@ export function ConsoleProjects({ apps, overview, timeZone, locked, operate, ref
           <div className="divide-y divide-border">
             {rows.map((app) => {
               const running = app.status === "deployed";
+              const https = app.url?.startsWith("https://");
               const deploying = app.latest_status === "pending" || app.latest_status === "deploying";
               const hasAttempt = deploying || app.latest_status === "failed";
               const disabled = locked || deploying || !app.deployment_id || (!running && app.status !== "stopped");
@@ -139,9 +140,10 @@ export function ConsoleProjects({ apps, overview, timeZone, locked, operate, ref
                     </span>
                     {hasAttempt && <div className="text-xs text-warning">{t(app.latest_status!)} · {name(app.latest_deployer_id)}</div>}
                     {app.host_port && <div className="text-xs text-muted-foreground">
+                      {running && https && `:${app.host_port} · `}
                       {running && app.url && /^https?:\/\//i.test(app.url) ? (
                         <a className="inline-flex items-center gap-1 text-primary hover:underline" href={app.url} target="_blank" rel="noreferrer" title={app.url}>
-                          :{app.host_port}<Icon name="external" className="h-4 w-4" />
+                          {https ? "HTTPS" : `:${app.host_port}`}<Icon name="external" className="h-4 w-4" />
                         </a>
                       ) : `:${app.host_port}`}
                     </div>}

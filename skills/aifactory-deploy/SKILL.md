@@ -28,7 +28,7 @@ python SKILL_DIR/scripts/deploy.py . --team-id TEAM_UUID --new-project "Converte
 python SKILL_DIR/scripts/deploy.py . --team-id TEAM_UUID --project-id PROJECT_UUID
 ```
 
-`AIFACTORY_TEAM_ID` and `AIFACTORY_PROJECT_ID` can replace the ID flags. Unset the corresponding variable when using `--new-team` or `--new-project`. A new team requires a new project. Use `--host tool.apps.example.com` only for a requested domain override.
+`AIFACTORY_TEAM_ID` and `AIFACTORY_PROJECT_ID` can replace the ID flags. Unset the corresponding variable when using `--new-team` or `--new-project`. A new team requires a new project. In port mode only, use `--host tool.apps.example.com` for a requested domain override. HTTPS mode assigns a stable subdomain automatically; use the returned URL, not the host port. Updates reuse the existing target by default. Only with explicit authorization to migrate a project to the current automatic domain, add `--auto-host` to the update command. This replaces its old hostname and may make the application public. With Cloudflare Tunnel, use the console HTTPS origin as `AIFACTORY_URL`; this script does not supply Cloudflare Access service credentials.
 
 ## Results
 

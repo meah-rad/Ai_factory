@@ -67,3 +67,19 @@ def test_first_publish_and_clean_rebuild(skill, monkeypatch, tmp_path, dirty):
     assert calls[3].args[4:] == ("/projects/pid/workspace/file", {"path": "index.html", "content": "Hello"})
     assert any(c.args[4].endswith("/git/commit") for c in calls) == dirty
     assert calls[-1].args[2:] == ("tid", "GET", "/deployments/did")
+
+
+@pytest.mark.parametrize("reset", [True, False])
+def test_migrate_host_only_when_requested(skill, monkeypatch, tmp_path, reset):
+    (tmp_path / "index.html").write_text("Hello")
+    args = ["deploy.py", str(tmp_path), "--team-id", "tid", "--project-id", "pid"]
+    monkeypatch.setattr(sys, "argv", args + (["--auto-host"] if reset else []))
+    skill.request.side_effect = [
+        {}, {}, {"dirty": False}, {"id": "bid"}, {"status": "succeeded", "tag": "demo:v1"},
+        {"app_host": "demo.apps.localhost", "env": {"TZ": "UTC"}}, {}, {"id": "did"},
+        {"status": "deployed", "url": "https://app-123.example.net"},
+    ]
+    assert skill.main() == 0
+    target = skill.request.call_args_list[-3].args[-1]
+    assert target["env"] == {"TZ": "UTC"}
+    assert target.get("app_host") == (None if reset else "demo.apps.localhost")
