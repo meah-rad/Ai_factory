@@ -1,5 +1,10 @@
 {
   "console": {
+    "management": "Manage",
+    "restart": "Restart",
+    "memory": "Memory",
+    "actionDone": "{name}: {action} completed",
+    "confirmInterrupt": "{action} {name}? This will interrupt access.",
     "disk": "Disk",
     "image": "Image",
     "container": "Instance",
@@ -33,7 +38,7 @@
     "loading": "Loading…",
     "loadError": "Could not load data. Please refresh.",
     "actionError": "Action on {name} failed. Refresh to check status and permissions.",
-    "confirm": "Remove the running instance of {name}? Access will stop. Source, history and the reserved port remain. Redeploy to restore it.",
+    "confirm": "Delete the current instance of {name}? Access will stop and data in the writable layer will be lost. Source, images, history and the reserved port remain. Redeploy to restore service.",
     "projects": "Projects",
     "teams": "Teams",
     "users": "People",
@@ -56,7 +61,7 @@
     "project": "Project",
     "status": "Status",
     "traffic": "Requests / Visitors",
-    "resource": "CPU / Memory",
+    "resource": "CPU / Memory / Disk",
     "people": "People",
     "actions": "Actions",
     "creator": "Creator",

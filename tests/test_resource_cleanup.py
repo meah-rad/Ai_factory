@@ -21,6 +21,7 @@ def builder(monkeypatch):
     spec.loader.exec_module(module)
     monkeypatch.setattr(module, "_docker", Mock())
     monkeypatch.setattr(module, "_traefik_remove", Mock())
+    monkeypatch.setattr(module, "_traefik_toggle", Mock())
     return module
 
 
@@ -200,3 +201,40 @@ def test_orphan_patrol_does_not_force_remove_running_container(builder, monkeypa
     status, result = builder._maintenance_orphans({"keep": [], "apply": True})
     assert status == 200 and not result["removed_containers"]
     assert builder._docker.call_count == 1
+
+
+@pytest.mark.parametrize("action", ["start", "stop", "restart", "delete"])
+def test_explicit_instance_operation_pins_verified_id(builder, action):
+    instance = str(uuid4())
+    row = CONTAINER if action == "start" else CONTAINER.replace("exited", "running") + " " + instance
+    builder._docker.side_effect = [(0, row), (0, CID)]
+    payload = dict(PAYLOAD, deployment=instance, action=action)
+    assert builder._storage("/maintenance/instance", payload) == (200, {"ok": True})
+    args = ["rm", "-f"] if action == "delete" else [action]
+    assert builder._docker.call_args.args[0] == ["docker", *args, CID]
+    if action == "delete":
+        builder._traefik_remove.assert_called_once_with(NAME)
+    else:
+        builder._traefik_toggle.assert_called_once_with(NAME, action != "stop")
+
+
+@pytest.mark.parametrize("change", [
+    {"deployment": str(uuid4())}, {"image": None}, {"image": "sha256:" + "c" * 64},
+    {"project": str(uuid4())}, {"name": NAME + "1"}, {"action": "invalid"}, {"action": "start"},
+])
+def test_instance_refuses_wrong_owner_state_or_action(builder, change):
+    instance = str(uuid4())
+    row = CONTAINER.replace("exited", "running") + " " + instance
+    builder._docker.return_value = (0, row)
+    payload = dict(PAYLOAD, deployment=instance, action="delete") | change
+    assert not builder._storage("/maintenance/instance", payload)[1]["ok"]
+    assert all(call.args[0][2] == "inspect" for call in builder._docker.call_args_list)
+    builder._traefik_remove.assert_not_called()
+    builder._traefik_toggle.assert_not_called()
+
+
+def test_instance_docker_failure_does_not_change_routes(builder):
+    builder._docker.side_effect = [(0, CONTAINER), (1, "failed")]
+    payload = dict(PAYLOAD, deployment=str(uuid4()), action="start")
+    assert not builder._storage("/maintenance/instance", payload)[1]["ok"]
+    builder._traefik_toggle.assert_not_called()

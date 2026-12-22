@@ -1,5 +1,5 @@
 """Hosted runtime console. Platform access never impersonates a team member."""
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -9,7 +9,7 @@ from app.api.deps import get_principal
 from app.core.db import get_session
 from app.core.principal import Principal
 from app.modules.m08_release.service import deploy_service
-from app.platform import console, storage
+from app.platform import console, operations, storage
 
 router = APIRouter(prefix="/console", tags=["console"])
 Actor = Annotated[Principal, Depends(get_principal)]
@@ -40,6 +40,17 @@ async def stop(deployment_id: UUID, principal: Actor, session: Session) -> None:
 @router.delete("/apps/{deployment_id}", status_code=204)
 async def remove(deployment_id: UUID, principal: Actor, session: Session) -> None:
     await deploy_service.manage_my_app(principal, session, deployment_id, "remove")
+
+
+@router.post("/platform/apps/{deployment_id}/{action}", status_code=204)
+async def platform_control(deployment_id: UUID, action: Literal["start", "stop", "restart"],
+                           principal: Actor, session: Session) -> None:
+    await operations.manage_instance(session, principal, deployment_id, action)
+
+
+@router.delete("/platform/apps/{deployment_id}", status_code=204)
+async def platform_remove(deployment_id: UUID, principal: Actor, session: Session) -> None:
+    await operations.manage_instance(session, principal, deployment_id, "delete")
 
 
 @router.get("/platform/projects/{project_id}/cleanup")

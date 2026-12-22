@@ -18,14 +18,14 @@ After a local Agent finishes a lightweight web tool, one Skill should publish it
 - 已有平台项目保留 Traefik Host 路由作为兼容入口；局域网使用部署返回的 `http://<DEPLOY_PUBLIC_HOST>:<host_port>`。
 
 - 个人控制台展示本人当前部署、访问统计与容器采样，支持启停和删除实例。
-- 启动前通过 `.env` 配置初始超管和平台时区，已有账号通过服务器 CLI 授权或撤销；超管可跨团队查看团队、人员、项目、部署状态、资源采样及磁盘占用，按项目清理停止实例、历史镜像和闲置端口，操作留痕。
+- 启动前通过 `.env` 配置初始超管和平台时区，已有账号通过服务器 CLI 授权或撤销；超管可跨团队查看团队、人员、项目、部署状态、资源采样及磁盘占用，管理当前实例（启动、停止、重启、删除），按项目清理停止实例、历史镜像和闲置端口，操作留痕。
 
 ## 当前限制 / Current limitations
 
 - 发布 Skill 需要配置 `AIFACTORY_URL` 和短期 `AIFACTORY_TOKEN`；可通过 `--list` 查询 ID 或使用 `--new-team` 和 `--new-project` 首次创建。
 - 发布入口按 UTF-8 文本同步；会跳过 `.env`、依赖目录、构建目录，遇到非 UTF-8 或超限文件会中止。`.zip/.7z` 项目需要先解压到目录。
 - 所有应用目前共享 `aif-edge` 网络，实例间网络隔离仍需加强；不应把当前版本直接作为不可信多租户公网托管平台。
-- 访问量仅包含经 Traefik 的请求；固定端口直连不会写入访问日志。除受限清理外，平台超管不自动获得其他团队的操作权限。
+- 访问量仅包含经 Traefik 的请求；固定端口直连不会写入访问日志。除当前实例管理与受限清理外，平台超管不自动获得其他团队的操作权限。
 - 端口分配解决了访问入口问题，不等于单机已经通过 100+ 实例容量验收。
 
 ## 下一步 / Next steps
@@ -55,6 +55,6 @@ After a local Agent finishes a lightweight web tool, one Skill should publish it
 
 ## 当前验收边界 / Acceptance boundary
 
-当前分支已经验证轻量 Web 工具可以构建并通过固定宿主机端口访问。完整的 100+ 实例、多租户网络隔离和跨团队运维写操作仍属于后续阶段，文档不把它们描述为已完成能力。
+当前分支已经验证轻量 Web 工具可以构建并通过固定宿主机端口访问。完整的 100+ 实例、多租户网络隔离和更广泛的跨团队运维写操作仍属于后续阶段，文档不把它们描述为已完成能力。
 
 This branch has verified that lightweight web tools can be built and reached through stable host ports. 100+ instance capacity, multi-tenant network isolation, and platform-wide operator controls remain future work.

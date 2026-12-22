@@ -7,7 +7,7 @@ import { ConsoleProjects } from "@/components/ConsoleProjects";
 import { Icon } from "@/components/Icon";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { ApiError, apiRequest } from "@/lib/api";
-import { accountScope, type AppRow, type Me, type Overview } from "@/lib/console";
+import { accountScope, type AppAction, type AppRow, type Me, type Overview } from "@/lib/console";
 import { useRouter } from "@/lib/navigation";
 import { clearSession, readSession, SESSION_KEY } from "@/lib/session";
 
@@ -24,6 +24,13 @@ export default function ConsolePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     if (!readSession()) {
@@ -85,19 +92,27 @@ export default function ConsolePage() {
     router.replace("/login");
   }
 
-  async function operate(app: AppRow, action: "start" | "stop" | "delete") {
-    if (busy || loading || !app.deployment_id || platform) return;
-    if (action === "delete" && !window.confirm(t("confirm", { name: app.name }))) return;
+  async function operate(app: AppRow, action: AppAction) {
+    if (busy || loading || !app.deployment_id || (platform && !me?.is_superadmin)) return;
+    if (!platform && action === "restart") return;
+    const name = platform ? [app.team, app.name, app.host_port && `:${app.host_port}`].filter(Boolean).join(" · ") : app.name;
+    if (action === "delete" && !window.confirm(t("confirm", { name }))) return;
+    if (platform && (action === "stop" || action === "restart") &&
+        !window.confirm(t("confirmInterrupt", { name, action: t(action) }))) return;
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       const suffix = action === "delete" ? "" : `/${action}`;
-      await apiRequest(`/console/apps/${app.deployment_id}${suffix}`,
-        { method: action === "delete" ? "DELETE" : "POST" }, { auth: true, teamId: app.team_id });
+      const base = platform ? "/console/platform/apps" : "/console/apps";
+      await apiRequest(`${base}/${app.deployment_id}${suffix}`,
+        { method: action === "delete" ? "DELETE" : "POST" },
+        platform ? accountScope : { auth: true, teamId: app.team_id });
+      if (platform) setNotice(t("actionDone", { name, action: t(action) }));
       setRefresh((i) => i + 1);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) router.replace("/login");
-      else setError(t("actionError", { name: app.name }));
+      else setError(t("actionError", { name }));
     } finally {
       setBusy(false);
     }
@@ -146,6 +161,7 @@ export default function ConsolePage() {
             </button>
           </div>
         </div>
+        {platform && notice && <p role="status" className="fixed bottom-5 left-1/2 z-20 w-max max-w-[90vw] -translate-x-1/2 break-words rounded-lg bg-foreground px-4 py-3 text-sm text-background shadow-lg">{notice}</p>}
         {error && <p className="rounded-lg bg-rose-50 p-4 text-sm text-danger" role="alert">{error}</p>}
         {!data && loading && <p role="status" className="py-16 text-center text-muted-foreground">{t("loading")}</p>}
         {data && <ConsoleProjects {...data} timeZone={me?.timezone ?? "UTC"} locked={locked} operate={operate} refresh={() => setRefresh((i) => i + 1)} />}

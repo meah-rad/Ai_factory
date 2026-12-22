@@ -1,5 +1,10 @@
 {
   "console": {
+    "management": "Quản lý",
+    "restart": "Khởi động lại",
+    "memory": "Bộ nhớ",
+    "actionDone": "{name}: {action} thành công",
+    "confirmInterrupt": "{action} {name}? Truy cập sẽ bị gián đoạn.",
     "disk": "Ổ đĩa",
     "image": "Image",
     "container": "Phiên bản chạy",
@@ -33,7 +38,7 @@
     "loading": "Đang tải…",
     "loadError": "Không thể tải dữ liệu. Vui lòng làm mới.",
     "actionError": "Không thể thao tác với {name}. Hãy làm mới để kiểm tra trạng thái và quyền.",
-    "confirm": "Xóa phiên bản chạy của {name}? Truy cập sẽ dừng. Mã nguồn, lịch sử và cổng được giữ lại. Cần triển khai lại để khôi phục.",
+    "confirm": "Xóa phiên bản hiện tại của {name}? Truy cập sẽ dừng và dữ liệu lớp ghi sẽ bị mất. Mã nguồn, ảnh, lịch sử và cổng vẫn được giữ. Cần triển khai lại để khôi phục.",
     "projects": "Dự án",
     "teams": "Nhóm",
     "users": "Thành viên",
@@ -56,7 +61,7 @@
     "project": "Dự án",
     "status": "Trạng thái",
     "traffic": "Lượt truy cập / Khách",
-    "resource": "CPU / Bộ nhớ",
+    "resource": "CPU / Bộ nhớ / Ổ đĩa",
     "people": "Thành viên",
     "actions": "Thao tác",
     "creator": "Người tạo",

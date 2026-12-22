@@ -18,6 +18,8 @@ from app.core.config import get_settings
 from app.core.errors import (
     BuilderUnavailable,
     ContainerNotFound,
+    DeployActive,
+    DeploymentNotFound,
     ProjectNotFound,
     TeamRequired,
     ValidationFailed,
@@ -385,9 +387,19 @@ async def _sample_all() -> None:
                     last_attempt=_last_restart.get(item.id),
                     now=now,
                 ):
-                    body = await _builder_post(
-                        "/containers/restart", {"name": item.container_name}
-                    )
+                    # The sample may predate a manual stop, deletion or new release.
+                    # Recheck under the same target lock and release it before sampling other apps.
+                    try:
+                        await lock_instance(session, item)
+                        if item.status != "deployed" or item.container_removed_at:
+                            continue
+                        body = await _builder_post(
+                            "/containers/restart", {"name": item.container_name}
+                        )
+                    except (DeploymentNotFound, DeployActive):
+                        continue
+                    finally:
+                        await session.commit()
                     _last_restart[item.id] = now
                     logger.warning(
                         "container_auto_restarted",

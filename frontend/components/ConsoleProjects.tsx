@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 
 import { CleanupDialog } from "@/components/CleanupDialog";
 import { Icon } from "@/components/Icon";
-import { formatBytes, related, type AppRow, type Overview } from "@/lib/console";
+import { formatBytes, related, type AppAction, type AppRow, type Overview } from "@/lib/console";
 
 type Tab = "projects" | "teams" | "users";
 type Props = {
@@ -14,8 +14,15 @@ type Props = {
   overview?: Overview;
   locked: boolean;
   refresh: () => void;
-  operate: (app: AppRow, action: "start" | "stop" | "delete") => void;
+  operate: (app: AppRow, action: AppAction) => void;
 };
+
+const controls = [
+  ["start", "play", "enabled:text-emerald-700"],
+  ["stop", "stop", "enabled:text-amber-700"],
+  ["restart", "refresh", "enabled:text-primary"],
+  ["delete", "trash", "enabled:text-danger enabled:hover:bg-rose-50"],
+] as const;
 
 function formatTime(value: string | null, locale: string, timeZone: string) {
   if (!value) return "—";
@@ -56,7 +63,9 @@ export function ConsoleProjects({ apps, overview, timeZone, locked, operate, ref
   }
   const tabs: Tab[] = ["projects", "teams", "users"];
   const states = overview ? ["deployed", "stopped", "unpublished"] : ["deployed", "stopped"];
-  const grid = "grid grid-cols-2 items-center gap-3 px-5 py-5 lg:grid-cols-[minmax(0,1.7fr)_1fr_1fr_1.25fr_1.2fr]";
+  const grid = "grid grid-cols-2 items-center gap-3 px-5 py-5 " + (overview
+    ? "lg:py-3 lg:grid-cols-[minmax(0,1.55fr)_1fr_1fr_1.15fr_minmax(176px,1.2fr)_minmax(0,1.15fr)]"
+    : "lg:grid-cols-[minmax(0,1.7fr)_1fr_1fr_1.25fr_1.2fr]");
   return (
     <>
       <dl className="card grid grid-cols-2 gap-y-6 px-0 sm:grid-cols-4">
@@ -108,19 +117,23 @@ export function ConsoleProjects({ apps, overview, timeZone, locked, operate, ref
         ) : <>
           <div className={`${grid} hidden bg-surface !py-3 text-xs font-medium text-muted-foreground lg:grid`}>
             <span>{t("project")}</span><span>{t("status")}</span><span>{t("traffic")}</span>
-            <span>{t("resource")}</span><span className="text-right">{t(overview ? "people" : "actions")}</span>
+            <span>{t("resource")}</span>
+            {overview && <span className="text-center">{t("management")}</span>}
+            <span className="text-right">{t(overview ? "people" : "actions")}</span>
           </div>
           <div className="divide-y divide-border">
             {rows.map((app) => {
               const running = app.status === "deployed";
-              const hasAttempt = ["pending", "deploying", "failed"].includes(app.latest_status ?? "");
+              const deploying = app.latest_status === "pending" || app.latest_status === "deploying";
+              const hasAttempt = deploying || app.latest_status === "failed";
+              const disabled = locked || deploying || !app.deployment_id || (!running && app.status !== "stopped");
               return <article key={app.project_id} className="text-sm">
                 <div className={grid}>
                   <div className="min-w-0">
                     <h3 className="break-words text-base">{app.name}</h3>
                     <div className="mt-1 break-words text-xs text-muted-foreground">{app.team} {app.revision && ` · v${app.revision}`}</div>
                   </div>
-                  <div className="space-y-1 text-right lg:text-left">
+                  <div className="min-w-0 space-y-1 break-words text-right lg:text-left">
                     <span className={`badge ${running ? "badge-success" : "badge-neutral"}`}>
                       <span className="h-1.5 w-1.5 rounded-full bg-current" />{t(app.status)}
                     </span>
@@ -137,17 +150,25 @@ export function ConsoleProjects({ apps, overview, timeZone, locked, operate, ref
                     <div className="text-xs text-muted-foreground lg:hidden">{t("traffic")}</div>
                     {app.pv.toLocaleString(locale)} <span className="text-muted-foreground">/ {app.uv.toLocaleString(locale)}</span>
                   </div>
-                  <div className="text-right tabular-nums lg:text-left">
-                    <div className="text-xs text-muted-foreground lg:hidden">{t("resource")}</div>
-                    {running && app.cpu_pct != null && app.mem_mb != null ? `${app.cpu_pct.toFixed(1)}% / ${app.mem_mb.toFixed(1)} MB` : "—"}
-                    <div className="mt-1 text-xs text-muted-foreground">
-                      {t("disk")} · {app.disk ? formatBytes(app.disk.image_bytes + app.disk.writable_bytes) : "—"}
-                    </div>
-                  </div>
+                  <dl className="grid grid-cols-[auto_auto] justify-self-end gap-x-3 gap-y-0.5 text-xs tabular-nums lg:justify-self-start [&>dt]:text-muted-foreground [&>dd]:text-right">
+                    <dt>CPU</dt><dd>{running && app.cpu_pct != null ? `${app.cpu_pct.toFixed(1)}%` : "—"}</dd>
+                    <dt>{t("memory")}</dt><dd>{running && app.mem_mb != null ? `${app.mem_mb.toFixed(1)} MB` : "—"}</dd>
+                    <dt>{t("disk")}</dt><dd>{app.disk ? formatBytes(app.disk.image_bytes + app.disk.writable_bytes) : "—"}</dd>
+                  </dl>
+                  {overview && <div role="group" aria-label={`${t("management")} · ${app.name}`}
+                    className="col-span-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:col-span-1 lg:grid-cols-2">
+                    {controls.map(([action, icon, color]) => (
+                      <button key={action} type="button" onClick={() => operate(app, action)}
+                        disabled={disabled || (action === "start" ? running : action !== "delete" && !running)}
+                        className={`btn-secondary gap-1 px-1 py-2 text-xs disabled:text-muted-foreground lg:py-1.5 ${color}`}>
+                        <Icon name={icon} className="h-3.5 w-3.5 shrink-0" />{t(action)}
+                      </button>
+                    ))}
+                  </div>}
                   {overview ? <div className="col-span-2 break-words lg:col-span-1 lg:text-right">
                     <div>{t("creator")} · {name(app.creator_id)}</div>
                     <div className="mt-1 text-xs text-muted-foreground">{t("publisher")} · {name(app.deployer_id)}</div>
-                    <button className="btn-secondary btn-sm mt-2" disabled={locked} onClick={() => setCleanup(app)}>
+                    <button className="mt-1.5 inline-flex items-center gap-1 text-xs text-primary enabled:hover:underline disabled:opacity-50" disabled={locked || deploying} onClick={() => setCleanup(app)}>
                       <Icon name="trash" className="h-4 w-4" />{t("cleanup")}
                     </button>
                   </div> : <div className="col-span-2 flex justify-end gap-1 lg:col-span-1">
@@ -159,7 +180,7 @@ export function ConsoleProjects({ apps, overview, timeZone, locked, operate, ref
                     </button>
                   </div>}
                 </div>
-                <details className="-mt-3 px-5 pb-4 text-xs text-muted-foreground">
+                <details className="-mt-3 px-5 pb-3 text-xs text-muted-foreground">
                   <summary className="w-fit cursor-pointer hover:text-primary">{t("details")}</summary>
                   <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 rounded-lg bg-muted p-3">
                     {app.disk && <>

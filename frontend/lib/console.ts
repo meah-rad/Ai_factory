@@ -10,6 +10,8 @@ export function formatBytes(bytes: number) {
   return (bytes / 1024 ** i).toFixed(i ? 1 : 0) + " " + ["B", "KiB", "MiB", "GiB", "TiB"][i];
 }
 
+export type AppAction = "start" | "stop" | "restart" | "delete";
+
 export interface AppRow {
   disk: { image_bytes: number; writable_bytes: number } | null;
   project_id: string;

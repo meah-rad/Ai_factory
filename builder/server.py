@@ -496,7 +496,8 @@ _OWNER = ' '.join('{{index .Config.Labels "aifactory.' + key + '"}}'
                   for key in ('team', 'project', 'build'))
 _IMAGE = '{{.Id}} {{.Size}} ' + _OWNER
 _CONTAINER = ('{{.Id}} {{.Name}} {{.Image}} {{.Config.Image}} {{.State.Status}} '
-              '{{.SizeRw}} {{index .Config.Labels "aifactory.managed"}} ' + _OWNER)
+              '{{.SizeRw}} {{index .Config.Labels "aifactory.managed"}} ' + _OWNER
+              + '{{with index .Config.Labels "aifactory.deployment"}} {{.}}{{end}}')
 
 
 def _lines(args: list[str], *, missing: str = '') -> list[str]:
@@ -522,10 +523,12 @@ def _inspect_resources(kind: str, refs: list[str], *, allow_missing: bool = Fals
             raise ValueError('Incomplete inventory')
         for row in rows:
             if kind == 'container':
-                cid, name, image, tag, state, size, managed, team, project, build = row.split(' ')
+                cid, name, image, tag, state, size, managed, team, project, build, *ids = row.split(' ')
+                if len(ids) > 1:
+                    raise ValueError('Invalid labels')
                 if not re.fullmatch('[a-f0-9]{64}', cid):
                     raise ValueError('Invalid ID')
-                extra = dict(cid=cid, name=name.removeprefix('/'), tag=tag, state=state, managed=managed)
+                extra = dict(cid=cid, deployment=ids[0] if ids else None, name=name.removeprefix('/'), tag=tag, state=state, managed=managed)
             else:
                 image, size, team, project, build = row.split(' ')
                 extra = {}
@@ -569,8 +572,7 @@ def _reserved_ports() -> list[int]:
     return sorted(ports)
 
 
-def _cleanup_resource(payload: dict) -> str:
-    kind = payload['kind']
+def _verified_resource(kind: str, payload: dict) -> dict | None:
     tag = payload['tag']
     if kind not in ('container', 'image') or not TAG_RE.fullmatch(tag):
         raise ValueError('Invalid resource')
@@ -580,24 +582,57 @@ def _cleanup_resource(payload: dict) -> str:
     owner = {key: str(UUID(payload[key])) for key in ('team', 'project', 'build')}
     rows = _inspect_resources(kind, [ref], allow_missing=True)
     if not rows:
-        return 'absent'
+        return None
     row = rows[0]
     if any(row[k] != v for k, v in owner.items()) or (
         payload.get('image') and row['image'] != payload['image']
     ):
+        return {}
+    if kind == 'container' and (row['managed'] != 'true' or row['name'] != ref or row['tag'] != tag):
+        return {}
+    return row
+
+
+def _manage_instance(payload: dict) -> None:
+    action = payload['action']
+    if action not in ('start', 'stop', 'restart', 'delete') or not payload['image']:
+        raise ValueError('Invalid instance operation')
+    deployment = str(UUID(payload['deployment']))
+    row = _verified_resource('container', payload)
+    # Older containers may lack a deployment label. Always require the exact build and digest.
+    if not row or row['deployment'] not in (None, deployment):
+        raise ValueError('Instance mismatch')
+    if action == 'start' and row['state'] not in ('created', 'exited'):
+        raise ValueError('Not stopped')
+    # Pin the inspected ID. Only explicit instance deletion may interrupt a live app.
+    args = ['rm', '-f'] if action == 'delete' else [action]
+    code, _ = _docker(['docker', *args, row['cid']], timeout=120)
+    if code:
+        raise ValueError('Instance operation failed')
+    if action == 'delete':
+        _traefik_remove(row['name'])
+    else:
+        _traefik_toggle(row['name'], action != 'stop')
+
+
+def _cleanup_resource(payload: dict) -> str:
+    kind = payload['kind']
+    row = _verified_resource(kind, payload)
+    if row is None:
+        return 'absent'
+    if not row:
         return 'protected'
     if kind == 'container':
-        if (row['managed'] != 'true' or row['name'] != ref or row['tag'] != tag
-                or row['state'] not in ('exited', 'created', 'dead')):
+        if row['state'] not in ('exited', 'created', 'dead'):
             return 'protected'
         # Never force removal. Pin the inspected container even if a name is reused.
         _lines(['container', 'rm', row['cid']])
-        _traefik_remove(ref)
+        _traefik_remove(row['name'])
     else:
         # Untagging can succeed even for an in-use image with multiple tags.
         if _lines(['ps', '-aq', '--filter', 'ancestor=' + row['image']]):
             return 'protected'
-        _lines(['image', 'rm', '--no-prune', tag])
+        _lines(['image', 'rm', '--no-prune', payload['tag']])
     return 'removed'
 
 
@@ -607,8 +642,13 @@ def _storage(path: str, payload: dict) -> tuple[int, dict]:
             return 200, {'ok': True, **_inventory()}
         if path == '/maintenance/ports':
             return 200, {'ok': True, 'ports': _reserved_ports()}
-        return 200, {'ok': True, 'result': _cleanup_resource(payload)}
-    except (ValueError, KeyError, TypeError, AttributeError):
+        if path == '/maintenance/instance':
+            _manage_instance(payload)
+            return 200, {'ok': True}
+        if path == '/maintenance/cleanup':
+            return 200, {'ok': True, 'result': _cleanup_resource(payload)}
+        return _error('Unknown operation', status=404)
+    except (ValueError, KeyError, TypeError, AttributeError, OSError):
         return _error('Docker 资源核验或操作失败', status=409)
 
 
@@ -876,7 +916,7 @@ class Handler(BaseHTTPRequestHandler):
             "/containers/restart",
             "/containers/remove",
             "/maintenance/orphans",
-            "/maintenance/storage", "/maintenance/ports", "/maintenance/cleanup",
+            "/maintenance/storage", "/maintenance/ports", "/maintenance/cleanup", "/maintenance/instance",
         }:
             self._send(404, {"ok": False, "error": "not found"})
             return
@@ -904,7 +944,7 @@ class Handler(BaseHTTPRequestHandler):
             status, body = _container_restart(payload)
         elif self.path == "/containers/remove":
             status, body = _container_remove(payload)
-        elif self.path in ("/maintenance/storage", "/maintenance/ports", "/maintenance/cleanup"):
+        elif self.path in ("/maintenance/storage", "/maintenance/ports", "/maintenance/cleanup", "/maintenance/instance"):
             status, body = _storage(self.path, payload)
         elif self.path == "/maintenance/orphans":
             status, body = _maintenance_orphans(payload)
