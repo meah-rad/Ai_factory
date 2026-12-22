@@ -79,7 +79,7 @@ export async function getHealth(): Promise<HealthResponse | null> {
 export async function apiRequest<T>(
   path: string,
   init: RequestInit = {},
-  options: { auth?: boolean } = {},
+  options: { auth?: boolean; teamId?: string | null } = {},
 ): Promise<T> {
   const auth = options.auth ?? false;
   let refreshed = false;
@@ -93,7 +93,7 @@ export async function apiRequest<T>(
 
     if (session) headers.Authorization = `Bearer ${session.accessToken}`;
     if (auth) {
-      const teamId = readTeamId();
+      const teamId = options.teamId === undefined ? readTeamId() : options.teamId;
       if (teamId) headers["X-Team-Id"] = teamId;
     }
 

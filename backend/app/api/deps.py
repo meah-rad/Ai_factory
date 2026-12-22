@@ -58,6 +58,7 @@ async def get_principal(
     active_team_id = _resolve_active_team(x_team_id, memberships)
     principal = Principal(
         user_id=user.id,
+        is_superadmin=user.is_superadmin,
         email=user.email,
         display_name=user.display_name,
         locale=user.locale,

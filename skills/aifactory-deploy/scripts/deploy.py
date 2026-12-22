@@ -14,7 +14,7 @@ from pathlib import Path
 
 MAX_FILE_BYTES = 3_800_000
 DEFAULT_IGNORES = {
-    ".git", ".next", "node_modules", "dist", "build", "coverage", "__pycache__",
+    ".git", ".secrets", ".next", "node_modules", "dist", "build", "coverage", "__pycache__",
     ".venv", "venv", ".idea", ".vscode", ".DS_Store", "Thumbs.db",
 }
 SECRET_NAMES = {".env", ".env.local", ".env.production", "id_rsa", "id_ed25519"}
@@ -26,7 +26,9 @@ class ApiError(RuntimeError):
 
 def request(base: str, token: str, team: str, method: str, path: str, body=None):
     data = None if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
-    headers = {"Authorization": f"Bearer {token}", "X-Team-Id": team, "Accept": "application/json"}
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    if team:
+        headers["X-Team-Id"] = team
     if data is not None:
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(base.rstrip("/") + "/api/v1" + path, data=data, headers=headers, method=method)
@@ -66,19 +68,46 @@ def main():
     parser.add_argument("--project-id", default=os.getenv("AIFACTORY_PROJECT_ID"), help="平台项目 UUID；也可设置 AIFACTORY_PROJECT_ID")
     parser.add_argument("--token", default=os.getenv("AIFACTORY_TOKEN"), help="访问令牌；也可设置 AIFACTORY_TOKEN")
     parser.add_argument("--host", default=None, help="可选应用域名，例如 mytool.apps.example.com")
+    parser.add_argument("--list", action="store_true", help="列出账号、团队和可见项目，不发布")
+    parser.add_argument("--new-team", help="首次发布：创建一个新团队，须与 --new-project 同用")
+    parser.add_argument("--new-project", help="首次发布：在指定团队创建新项目")
     args = parser.parse_args()
-    missing = [name for name, value in (("--base-url/AIFACTORY_URL", args.base_url), ("--team-id/AIFACTORY_TEAM_ID", args.team_id), ("--project-id/AIFACTORY_PROJECT_ID", args.project_id), ("--token/AIFACTORY_TOKEN", args.token)) if not value]
-    if missing:
-        parser.error("缺少配置：" + ", ".join(missing))
+    if not args.base_url or not args.token:
+        parser.error("请配置 AIFACTORY_URL 和 AIFACTORY_TOKEN")
+    if args.list:
+        if args.new_team or args.new_project:
+            parser.error("--list 不能与创建选项一起使用")
+        me = request(args.base_url, args.token, "", "GET", "/auth/me")
+        print(f"用户 {me['user']['id']}")
+        for team in me["teams"]:
+            print(f"团队 {team['name']} ({team['role']}): {team['id']}")
+            projects = request(args.base_url, args.token, team["id"], "GET", "/projects")
+            for project in projects["items"]:
+                print(f"  {project['name']}: {project['id']}")
+        return 0
+    if bool(args.new_team) == bool(args.team_id):
+        parser.error("请指定 AIFACTORY_TEAM_ID 或 --new-team，不能同时设置")
+    if bool(args.new_project) == bool(args.project_id) or (args.new_team and not args.new_project):
+        parser.error("请指定 AIFACTORY_PROJECT_ID 或 --new-project；新团队必须创建新项目")
     root = Path(args.path).expanduser().resolve()
     if not root.is_dir():
         parser.error(f"项目目录不存在：{root}")
-    project = urllib.parse.quote(args.project_id, safe="")
-    prefix = f"/projects/{project}"
     files = list(project_files(root))
     if not files:
         raise ApiError("项目中没有可上传的 UTF-8 文本文件")
 
+    # Validate local files before creating any remote resources. Print IDs immediately
+    # so retries after build failures can reuse the same team and project.
+    if args.new_team:
+        team = request(args.base_url, args.token, "", "POST", "/teams", {"name": args.new_team})
+        args.team_id = team["id"]
+        print(f"AIFACTORY_TEAM_ID={args.team_id}", flush=True)
+    if args.new_project:
+        project = request(args.base_url, args.token, args.team_id, "POST", "/projects",
+                          {"name": args.new_project})
+        args.project_id = project["id"]
+        print(f"AIFACTORY_PROJECT_ID={args.project_id}", flush=True)
+    prefix = "/projects/" + urllib.parse.quote(args.project_id, safe="")
     print(f"同步 {len(files)} 个文件到平台工作区…")
     request(args.base_url, args.token, args.team_id, "POST", prefix + "/workspace")
     for index, (relative, content) in enumerate(files, 1):
@@ -86,9 +115,12 @@ def main():
             "path": relative, "content": content,
         })
         print(f"  [{index}/{len(files)}] {relative}")
-    request(args.base_url, args.token, args.team_id, "POST", prefix + "/workspace/git/commit", {
-        "message": "Publish local project via AI Factory Skill",
-    })
+    # A deleted runtime can be redeployed without modifying the source first.
+    status = request(args.base_url, args.token, args.team_id, "GET", prefix + "/workspace/git/status")
+    if status["dirty"]:
+        request(args.base_url, args.token, args.team_id, "POST", prefix + "/workspace/git/commit", {
+            "message": "Publish local project via AI Factory Skill",
+        })
 
     print("开始构建镜像…")
     build = request(args.base_url, args.token, args.team_id, "POST", prefix + "/builds", {})

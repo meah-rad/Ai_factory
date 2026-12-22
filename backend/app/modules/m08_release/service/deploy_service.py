@@ -13,6 +13,7 @@ import asyncio
 import re
 import uuid
 from datetime import UTC, datetime
+from typing import Literal
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -238,7 +239,7 @@ async def deploy(
         raise ProjectArchived()
 
     target = await repo.get_target_for_project(
-        session, project_id=project.id, team_id=project.team_id
+        session, project_id=project.id, team_id=project.team_id, lock=True
     )
     if target is None:
         raise DeployTargetNotFound()
@@ -248,7 +249,7 @@ async def deploy(
         raise DeployActive()
 
     revision = await repo.latest_revision(session, target_id=target.id) + 1
-    container_name = _container_name(project.slug, revision)
+    container_name = _container_name(f"{project.slug[:14]}-{project.id.hex}", revision)
     item = await repo.create_deployment(
         session,
         target_id=target.id,
@@ -290,7 +291,7 @@ async def rollback(
         raise ProjectArchived()
 
     target = await repo.get_target_for_project(
-        session, project_id=project.id, team_id=project.team_id
+        session, project_id=project.id, team_id=project.team_id, lock=True
     )
     if target is None:
         target = await repo.get_target_any(session, target_id=source.target_id)
@@ -309,7 +310,7 @@ async def rollback(
         raise DeployActive()
 
     revision = await repo.latest_revision(session, target_id=target.id) + 1
-    container_name = _container_name(project.slug, revision)
+    container_name = _container_name(f"{project.slug[:14]}-{project.id.hex}", revision)
     item = await repo.create_deployment(
         session,
         target_id=target.id,
@@ -531,14 +532,12 @@ async def _run_deploy(deployment_id: uuid.UUID) -> None:
 
         url = f"http://{public_host}:{host_port}"
         log = str(body.get("log") or "")[:200_000]
-        await _update(
-            deployment_id,
-            status="deployed",
-            url=url,
-            log=log,
-            finished_at=datetime.now(UTC),
-        )
+        # Current pointer and deploy status become visible in the same transaction.
         async with factory() as session:
+            await repo.update_deployment(
+                session, deployment_id, status="deployed", url=url, log=log,
+                finished_at=datetime.now(UTC),
+            )
             await repo.update_target(
                 session,
                 target_id,
@@ -565,6 +564,9 @@ async def _fail_current(
     old_items: list[tuple[uuid.UUID, str]],
 ) -> None:
     """新版本启动失败：删除半成品容器，把旧版本恢复运行（Day 18，ADR-034）。"""
+    # Keep the active marker until the old version has been restored.
+    await _discard_container(container_name)
+    await _restore_old(old_items)
     await _update(
         deployment_id,
         status="failed",
@@ -572,9 +574,6 @@ async def _fail_current(
         log=log[:200_000],
         finished_at=datetime.now(UTC),
     )
-    # 新旧版本共用同一个域名路由，替换时先移除旧容器与路由。
-    await _discard_container(container_name)
-    await _restore_old(old_items)
 
 
 async def _discard_container(name: str) -> None:
@@ -661,6 +660,43 @@ async def _builder_post(
         return response.json() if response.content else {}
     except ValueError:
         return {"ok": False, "error": "builder 返回了非 JSON 响应"}
+
+
+async def manage_my_app(
+    principal: Principal, session: AsyncSession, deployment_id: uuid.UUID,
+    action: Literal["start", "stop", "remove"],
+) -> None:
+    """Only the publisher may operate their current release via the personal console."""
+    item = await _get_owned(session, principal, deployment_id)
+    if item.created_by != principal.user_id:
+        raise DeploymentNotFound()
+    await project_access.require_project_permission(
+        session, principal, item.project_id, "deploy:execute"
+    )
+    # Serialize with deployment/rollback enqueue and other console requests. Re-read
+    # state after taking the lock: the user may be looking at a previous revision.
+    target = await repo.get_target_for_project(
+        session, project_id=item.project_id, team_id=item.team_id, lock=True
+    )
+    if target is None or item.target_id != target.id or target.last_deployment_id != item.id:
+        raise DeploymentNotFound()
+    if await repo.active_deployment(session, project_id=item.project_id):
+        raise DeployActive()
+    await session.refresh(item)
+    if item.status not in ("deployed", "stopped"):
+        raise ValidationFailed("该版本不可操作")
+    if action == "start":
+        await start_deployment(principal, session, item.id)
+    elif action == "stop":
+        await stop_deployment(principal, session, item.id)
+    elif action == "remove":
+        body = await _builder_post("/containers/remove", {"name": item.container_name}, timeout=120)
+        if not body.get("ok"):
+            raise ValidationFailed("删除容器失败，请稍后重试")
+        # Preserve the source, routing configuration, port reservation and rollback history.
+        await repo.update_deployment(session, item.id, status="stopped", finished_at=datetime.now(UTC))
+        await repo.update_target(session, target.id, last_deployment_id=None, last_deployed_at=None)
+        await session.commit()
 
 
 async def stop_deployment(

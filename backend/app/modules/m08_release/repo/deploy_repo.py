@@ -11,11 +11,13 @@ from app.modules.m08_release.models.deploy import ACTIVE_DEPLOY_STATUSES, Deploy
 
 
 async def get_target_for_project(
-    session: AsyncSession, *, project_id: uuid.UUID, team_id: uuid.UUID
+    session: AsyncSession, *, project_id: uuid.UUID, team_id: uuid.UUID, lock: bool = False
 ) -> DeployTarget | None:
     stmt = select(DeployTarget).where(
         DeployTarget.project_id == project_id, DeployTarget.team_id == team_id
     )
+    if lock:
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
     return await session.scalar(stmt)
 
 

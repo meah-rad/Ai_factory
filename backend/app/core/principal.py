@@ -29,6 +29,7 @@ class Principal:
     memberships: tuple[Membership, ...]
     # 当前团队：来自 X-Team-Id，缺省取第一个团队（按加入时间）。没有团队时为 None。
     active_team_id: uuid.UUID | None
+    is_superadmin: bool = False
 
     @property
     def team_ids(self) -> tuple[uuid.UUID, ...]:

@@ -601,6 +601,19 @@ Authorization: Bearer <access_token>
 - 写入：变更请求（POST/PUT/PATCH/DELETE）由中间件在响应后自动记录；`POST /auth/login` 成功/失败由登录路由显式记录（失败无 `team_id`）。审计写入失败只告警，不影响业务响应。
 - `detail` 不记录请求体、密码、API Key；响应绝不返回明文密钥。
 
+### 9.0.16 应用托管控制台
+
+以下路径相对于 `/api/v1`，均须 Bearer 令牌。`GET /auth/me` 顶层 `is_superadmin` 是独立平台标志，按请求从数据库读取，不写入 JWT。团队 owner/admin 不自动拥有该标志。平台授权仅允许服务器 CLI 操作。
+
+| 方法 | 路径 | 范围 |
+| --- | --- | --- |
+| GET | `/console/apps?days=7` | 当前登录人发布的当前版本（运行中或已停止），仅限仍有 `deploy:execute` 权限的活跃团队。 |
+| GET | `/console/platform?days=7` | 仅超管，其他用户 403。返回团队、账号、团队成员关系、项目成员关系、项目及当前部署/最近发布状态，不含源码、日志、环境变量或凭据。 |
+| POST | `/console/apps/{deployment_id}/start`、`/console/apps/{deployment_id}/stop` | 本人当前实例，成功 204。 |
+| DELETE | `/console/apps/{deployment_id}` | 删除本人当前容器及路由、清空当前部署指针，保留历史和端口，成功 204。 |
+
+查询不需选择团队。`days` 取 1–30，默认 7，仅作用于项目的 Traefik PV、去重 IP 哈希数及 5xx；资源字段为当前部署最后一次采样，可为空。控制请求应携带实例对应的 `X-Team-Id`，同时校验团队、部署人、项目权限和当前版本。非本人或过期版本返回 404，存在排队/发布中版本时拒绝操作。平台角色不扩大这些写权限。原团队部署 API 仍按下方权限矩阵执行。
+
 ### 9.1 团队权限矩阵（落地于 `backend/app/core/rbac.py`）
 
 

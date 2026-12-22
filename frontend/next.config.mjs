@@ -19,8 +19,15 @@ const nextConfig = {
   experimental: {
     proxyTimeout: 180_000,
   },
+  // Old workspace bookmarks lead to the console; the Agent APIs remain available.
+  async redirects() {
+    const section = ":section(analytics|graphs|market|projects|settings|templates)";
+    return [
+      { source: `/${section}/:rest*`, destination: "/", permanent: false },
+      { source: `/:locale/${section}/:rest*`, destination: "/:locale", permanent: false },
+    ];
+  },
   // 同源代理：浏览器访问 /api/v1/* → 后端，避免 CORS 与 cookie 跨域问题
-  // （生产环境由 Traefik 在同一域名下分流，路径保持不变）
   async rewrites() {
     return [
       {

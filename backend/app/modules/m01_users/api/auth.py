@@ -128,6 +128,7 @@ async def me(
         for team, role in rows
     ]
     return MeOut(
+        is_superadmin=principal.is_superadmin,
         user=UserOut.model_validate(user),
         teams=teams,
         current_team_id=principal.active_team_id,

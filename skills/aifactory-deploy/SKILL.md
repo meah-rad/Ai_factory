@@ -1,51 +1,37 @@
 ---
 name: aifactory-deploy
-description: Publish the current local web project to an AI Software Factory hosted runtime.
+description: List the current user's teams and projects, or create, publish and update a local web app on an AI Software Factory hosted runtime.
 ---
 
 # Publish a local project to AI Software Factory
 
-Use this Skill when the user asks to deploy, publish, host, or update the current local web project on an AI Software Factory platform.
+Use this Skill for hosting an app on the user's own AI Factory platform. The web console is for statistics and instance management, not for creating teams or uploading source.
 
-## Requirements
+## Before publishing
 
-- Python 3.10 or newer on the developer machine.
-- A project already created in the platform, with its project UUID and team UUID.
-- A platform access token. Never ask the user to paste it into chat or print it in terminal output.
-- The platform must be reachable from this machine.
+- Use Python 3.10+ and the bundled `scripts/deploy.py`. Use an absolute script path when the working directory is the user's app, not the Skill directory.
+- Require `AIFACTORY_URL` (platform origin without `/api/v1`) and `AIFACTORY_TOKEN` (the `tokens.access_token` from `POST /api/v1/auth/login`). Have the user configure these locally. Never request credentials in chat, print tokens, or commit them. Use HTTPS outside local testing. The default access token lifetime is 15 minutes; if it expires, ask the user to refresh it locally and check the existing project before retrying.
+- Confirm the source root, destination and requested operation. Use `--list` for discovery. It prints the current user UUID, team IDs/roles and visible project IDs, not tokens. Deployment requires team owner/admin. Do not create new resources if the user asked to update an existing project.
+- Verify the app will listen on `0.0.0.0:8080` inside its container. Check that only shareable files are present: `.env*`, `.secrets`, common dependency/build directories and symlinks are excluded, but this is not a general secrets scanner. Non-UTF-8 files and files over 3,800,000 bytes stop the upload. Extract archives first.
 
-## Configuration
+## Commands
 
-Read these environment variables from the user's existing local configuration. If any are missing, ask the user to set them in their shell or secret manager, then continue:
+Run from the app root, replacing `SKILL_DIR` with the directory containing this file. Choose **one** publishing command after discovery:
 
-- `AIFACTORY_URL`: platform base URL, such as `https://factory.example.com`.
-- `AIFACTORY_TEAM_ID`: active team UUID.
-- `AIFACTORY_PROJECT_ID`: destination project UUID.
-- `AIFACTORY_TOKEN`: bearer access token.
-
-An optional custom host can be passed with `--host`. Do not expose tokens in command-line arguments if the user's environment supports environment variables.
-
-## Workflow
-
-1. Inspect the current project and confirm its startup/build files and the expected app port. The platform expects the built image to serve HTTP on container port `8080`. The platform assigns a stable host port in `14100-16100`; tell the user to access the deployed service at the returned URL. For LAN access, `DEPLOY_PUBLIC_HOST` must be set to the host machine’s LAN IP or DNS name and the host firewall must allow that port range.
-2. Do not upload credentials or local-only files. The publisher ignores all `.env*` files, `.git`, dependency folders, build outputs, and symlinks. Check that the project's runtime configuration is supplied through the platform's deployment target environment settings.
-3. Run this Skill's bundled `scripts/deploy.py` from the local project root. The script syncs UTF-8 source files, commits them to the platform workspace, builds an image, and deploys it.
-4. Report the final application URL and any build/deploy failure logs. Never claim success until the script reports the deployed URL.
-
-Example:
-
-```powershell
-python <path-to-this-skill>/scripts/deploy.py .
+```bash
+python SKILL_DIR/scripts/deploy.py --list
+# New team and project
+python SKILL_DIR/scripts/deploy.py . --new-team "Tools" --new-project "Converter"
+# New project in an existing team
+python SKILL_DIR/scripts/deploy.py . --team-id TEAM_UUID --new-project "Converter"
+# Update an existing project or restore its deleted runtime
+python SKILL_DIR/scripts/deploy.py . --team-id TEAM_UUID --project-id PROJECT_UUID
 ```
 
-Optional host:
+`AIFACTORY_TEAM_ID` and `AIFACTORY_PROJECT_ID` can replace the ID flags. Unset the corresponding variable when using `--new-team` or `--new-project`. A new team requires a new project. Use `--host tool.apps.example.com` only for a requested domain override.
 
-```powershell
-python <path-to-this-skill>/scripts/deploy.py . --host tool.apps.example.com
-```
+## Results
 
-## Current limits
+The script uploads UTF-8 files, commits changed files in the platform workspace, builds an image and deploys it. Matching paths are overwritten; remote-only files are **not** deleted. New IDs are printed before upload; reuse them on retry. Do not repeat creation if a later step fails.
 
-The current workspace file API accepts text files only, so this publisher stops safely if it encounters a non-UTF-8 file or a file above 3.8 MB. The platform's current deployment runtime also allocates a host port per project; capacity expansion and a first-class platform-wide operations console are tracked separately in this repository's hosting roadmap.
-
-
+Report the deployed URL only after the platform reports success. On error, report the failing stage and a redacted summary, not raw credentials or private logs. The current publisher can use the console to view statistics, stop, start or remove the instance. Removal preserves source, history and the assigned port; republish to restore it. Direct port traffic is not included in Traefik visit counts.

@@ -50,6 +50,9 @@ class User(Base, TimestampMixin):
         nullable=False,
         server_default=text("'zh-CN'"),
     )
+    is_superadmin: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("true")
     )

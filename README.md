@@ -1,31 +1,29 @@
-# AI Software Factory V1.0
+# AI Software Factory · Agent 应用托管
 
-把自然语言需求变成**可运行、可部署、可迭代**的软件：需求 → PRD → 任务 DAG → 多 Agent 开发 →
-自动测试与修复 → Docker 镜像 → 发布为独立应用 → 看日志、改需求、继续迭代。
+基于 `codex/61sol` 的 `codex/superadmin-console` 分支。用 Codex、Gemini 等本地 Agent 完成开发，使用 [aifactory-deploy](skills/aifactory-deploy/SKILL.md) 创建团队、创建项目和发布应用。网页只负责查看和管理部署，原有项目、工作区、构建、发布等 API 仍可调用。
 
-- 目标用户：小团队（≤ 20 人）
-- 部署形态：自建 Docker Compose，单机
-- 技术栈：Next.js 14 + TypeScript · FastAPI + Python 3.12 · PostgreSQL 16 · Redis 7 · Celery · Docker
-- 界面语言：简体中文 / English / Tiếng Việt（[ADR-015](docs/architecture/ADR-015-i18n-multilingual.md)）
-- 运营能力：每个已发布应用的访问人数、资源消耗与潜力评分（[ADR-016](docs/architecture/ADR-016-app-usage-analytics.md)）
+| 入口 | 功能与边界 |
+| --- | --- |
+| 我的部署 | 当前版本由本人发布，且本人仍有该团队的部署权限（owner/admin）。可查看运行状态、访问统计和资源采样，启动、停止或删除自己的实例。 |
+| 平台总览 | 仅显式授权的超管可跨团队只读查看团队、人员、项目和实例，包括未上线项目、未加入团队的账号。可按团队、人员、状态和关键词筛选，不含已软删除的项目。 |
 
----
+**停止**后可以再次启动。**删除**会移除当前容器及其运行路由，容器可写层数据会丢失；不会删除项目源码、部署历史或释放固定端口。要恢复服务，使用相同项目 ID 重新发布。其他成员成功发布新版本后，个人列表的归属随当前部署人变更。
 
-## codex/61sol 分支 / Branch snapshot
+访问量、独立访客（按 IP 哈希去重）和 5xx 按项目统计最近 24 小时、7 天或 30 天，**只包含经过 Traefik 的请求，不含固定端口直连**。CPU、内存和网络数据为当前版本最近一次容器采样，不是所选时间段的累计值。
 
-这是可直接拉取的托管运行版本：本地 Agent 完成项目后，通过 `skills/aifactory-deploy` 发布到 AI Factory；每个应用会获得一个固定的宿主机端口（默认 `14100–16100`），同时保留容器的 CPU、内存和 PID 限制。
+## 启动托管平台
 
-This branch is the runnable hosted runtime version. After a local Agent finishes a project, `skills/aifactory-deploy` publishes it to AI Factory. Each application receives a stable host port (`14100–16100` by default), while CPU, memory, and PID limits remain enforced.
+面向单机、小团队部署。已有平台请先备份数据库和工作区，保留原 `.env`；不要重新生成已有实例的密钥。新部署的配置、端口及运维说明见 [部署手册](docs/DEPLOYMENT.md)。
 
 ### 拉取分支 / Clone the branch
 
 ```bash
-git clone --branch codex/61sol --single-branch https://github.com/meah-rad/Ai_factory.git
+git clone --branch codex/superadmin-console --single-branch https://github.com/meah-rad/Ai_factory.git
 cd Ai_factory
 ```
 
 ```powershell
-git clone --branch codex/61sol --single-branch https://github.com/meah-rad/Ai_factory.git
+git clone --branch codex/superadmin-console --single-branch https://github.com/meah-rad/Ai_factory.git
 Set-Location .\Ai_factory
 ```
 
@@ -67,41 +65,66 @@ Database migrations run automatically from the Backend entrypoint. The platform 
 
 ```bash
 docker compose down
-git pull origin codex/61sol
+git pull origin codex/superadmin-console
 docker compose up -d --build
 ```
 
 ```powershell
 docker compose down
-git pull origin codex/61sol
+git pull origin codex/superadmin-console
 docker compose up -d --build
 ```
 
-### 发布本地项目 / Publish a local project
+### 用 Agent 发布
 
-先在 AI Factory 中创建团队和项目，再在运行 Harness、WorkBuddy 或其他 Agent 的终端设置 `AIFACTORY_URL`、`AIFACTORY_TEAM_ID`、`AIFACTORY_PROJECT_ID`、`AIFACTORY_TOKEN`。应用需要监听容器内 `8080` 端口。
-
-Create the team and project in AI Factory first. In the terminal used by Harness, WorkBuddy, or another Agent, set `AIFACTORY_URL`, `AIFACTORY_TEAM_ID`, `AIFACTORY_PROJECT_ID`, and `AIFACTORY_TOKEN`. The application must listen on container port `8080`; the platform publishes it on the allocated host port.
+1. 在网页注册账号。应用需在容器内监听 `0.0.0.0:8080`。将 `skills/aifactory-deploy` 提供给支持 Skill 的 Agent，也可以直接运行其中的 Python 脚本。
+2. 在可信终端设置 `AIFACTORY_URL`（不含 `/api/v1`）和 `AIFACTORY_TOKEN`（登录响应 `tokens.access_token`，默认 15 分钟有效）。不要把密码和令牌发送到对话、写进项目或提交到 Git。以下是本机 PowerShell 示例，远程访问请使用 HTTPS：
 
 ```powershell
-$env:AIFACTORY_URL = "http://<platform-host>:8000"
-$env:AIFACTORY_TEAM_ID = "<team-uuid>"
-$env:AIFACTORY_PROJECT_ID = "<project-uuid>"
-$env:AIFACTORY_TOKEN = "<access-token>"
-python .\skills\aifactory-deploy\scripts\deploy.py .
+$env:AIFACTORY_URL = "http://localhost:8000"
+$cred = Get-Credential -Message "输入平台注册邮箱和密码"
+$body = @{ email = $cred.UserName; password = $cred.GetNetworkCredential().Password } | ConvertTo-Json
+try {
+    $env:AIFACTORY_TOKEN = (Invoke-RestMethod -Method Post -Uri "$env:AIFACTORY_URL/api/v1/auth/login" -ContentType "application/json; charset=utf-8" -Body $body).tokens.access_token
+} finally {
+    Remove-Variable body, cred
+}
 ```
+
+3. 在仓库根目录运行以下命令，替换本地应用路径。发布命令按情况**三选一**。首次创建会打印 ID；中途失败请先 `--list` 确认已创建的资源，避免创建重复项目。
+
+```powershell
+$publish = ".\skills\aifactory-deploy\scripts\deploy.py"
+python $publish --list
+# 首次发布，创建团队和项目
+python $publish C:\work\my-app --new-team "研发组" --new-project "文档转换"
+# 已有团队，创建项目
+python $publish C:\work\my-app --team-id <团队UUID> --new-project "文档转换"
+# 更新或恢复已有应用，沿用已分配的端口
+python $publish C:\work\my-app --team-id <团队UUID> --project-id <项目UUID>
+```
+
+也可设置 `AIFACTORY_TEAM_ID` 和 `AIFACTORY_PROJECT_ID` 代替命令行 ID，使用 `--new-*` 前请清除相应变量。脚本会跳过 `.env*`、`.secrets`、常见依赖及构建目录；其余文件须为 UTF-8 文本，每个不超过 3,800,000 字节。只上传确定可以共享的源码目录。上传会覆盖同路径文件，不自动删除平台上多余的文件。使用完成后清除 `AIFACTORY_TOKEN`。
+
+### 启用平台超管
+
+首次注册、创建团队和升级都**不会**自动获得超管角色。迁移 `0027` 为已有账号默认关闭超管权限。由服务器运维核对目标账号邮箱和用户 UUID（本人可通过 `--list` 或 `GET /api/v1/auth/me` 获取 ID）后，在 Compose 项目目录执行：
 
 ```bash
-export AIFACTORY_URL=http://<platform-host>:8000
-export AIFACTORY_TEAM_ID=<team-uuid>
-export AIFACTORY_PROJECT_ID=<project-uuid>
-export AIFACTORY_TOKEN=<access-token>
-python skills/aifactory-deploy/scripts/deploy.py .
+# 将 USER_UUID 换成已核实的用户 UUID
+docker compose exec backend python -m app.platform.superadmin grant USER_UUID
+# 需要撤销时执行
+docker compose exec backend python -m app.platform.superadmin revoke USER_UUID
 ```
 
-当前发布脚本接收本地项目目录，并上传 UTF-8 文本源码；`.env`、依赖目录、构建产物和二进制文件会被跳过。`.zip/.7z` 项目需要先解压到目录，再运行发布命令；压缩包直传仍是后续能力。
+授权和撤销在下次请求生效，刷新网页即可更新入口。授权、撤销及读取平台总览均记录审计。超管不自动加入任何团队，也不获得跨团队写权限。接口详见 [API 约定 §9.0.16](API_CONVENTIONS.md)。
 
-The publisher accepts a local project directory and uploads UTF-8 text sources. `.env`, dependency directories, build outputs, and binary files are skipped. Extract `.zip/.7z` projects before publishing; direct archive upload is a future enhancement.
+---
+
+<details>
+<summary>原版工作台与后端 API 参考（历史说明，点击展开）</summary>
+
+以下保留原版研发流程与 API 示例。旧页面源文件归档在 `frontend/legacy/`，不再作为网页入口；以下菜单路径不适用于本分支。
 
 ## 1. 当前状态
 
@@ -113,7 +136,7 @@ The publisher accepts a local project directory and uploads UTF-8 text sources. 
 | Phase 4 | Day 20–25 | 团队化与产品化（权限/成本/模板/市场/可视化/迭代） | ✅ 已完成（Day 25 ✅） |
 | Phase 5 | Day 26–30 | 稳定性、安全与正式验收 | ✅ 已完成（v1.0.0 🎉） |
 
-当前分支：**`codex/61sol`**（基于 v1.0.0，端口发布改造完成）。发布说明见 [docs/RELEASE_NOTES-v1.0.0.md](docs/RELEASE_NOTES-v1.0.0.md)。
+当前分支：**`codex/superadmin-console`**（基于 v1.0.0，端口发布改造完成）。发布说明见 [docs/RELEASE_NOTES-v1.0.0.md](docs/RELEASE_NOTES-v1.0.0.md)。
 
 详细日程与验收标准见 [ROADMAP.md](ROADMAP.md)，变更历史见 [CHANGELOG.md](CHANGELOG.md)。
 
@@ -129,7 +152,7 @@ The publisher accepts a local project directory and uploads UTF-8 text sources. 
 ### 启动
 
 ```bash
-git clone --branch codex/61sol --single-branch https://github.com/meah-rad/Ai_factory.git ai-software-factory && cd ai-software-factory
+git clone --branch codex/superadmin-console --single-branch https://github.com/meah-rad/Ai_factory.git ai-software-factory && cd ai-software-factory
 
 # 1. 准备环境变量
 cp .env.example .env
@@ -146,7 +169,7 @@ docker compose ps
 For PowerShell:
 
 ```powershell
-git clone --branch codex/61sol --single-branch https://github.com/meah-rad/Ai_factory.git ai-software-factory
+git clone --branch codex/superadmin-console --single-branch https://github.com/meah-rad/Ai_factory.git ai-software-factory
 Set-Location .\ai-software-factory
 Copy-Item .env.example .env
 docker compose up -d --build
@@ -550,6 +573,8 @@ IP 只存盐化哈希，UV 为区间内 distinct。前端页面：`/projects/<id
   开发运行可 `POST /dev-runs/{id}/retry`。已部署容器异常退出由采样器自动重启（300s 冷却）。
 - 数据库备份：`scripts/backup-db.ps1`（custom-format + 校验 + 保留 7 份）；
   `scripts/backup.ps1` 仍做数据库 + 工作区卷的全量备份。详见 [ADR-042](docs/architecture/ADR-042-recovery-and-backup.md)。
+
+</details>
 
 ## 3. 仓库结构
 

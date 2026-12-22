@@ -1,11 +1,11 @@
-# 部署手册（codex/61sol） / Deployment guide (codex/61sol)
+# 部署手册（codex/superadmin-console） / Deployment guide (codex/superadmin-console)
 
 本文覆盖从干净 Docker 主机启动当前分支、发布第一个应用、局域网访问、运维、备份、升级与排障。
 
 This guide covers starting the current branch on a clean Docker host, publishing an application, LAN access, operations, backups, upgrades, and troubleshooting.
 
-- 适用分支：`codex/61sol`
-- Branch: `codex/61sol`
+- 适用分支：`codex/superadmin-console`
+- Branch: `codex/superadmin-console`
 - 默认拓扑：单机 Docker Compose，7 个常驻服务
 - 默认平台入口：`http://localhost:3000`；Traefik 入口：`http://localhost`（80 端口）
 - Default platform UI: `http://localhost:3000`; Traefik entrypoint: `http://localhost` (port 80)
@@ -38,10 +38,10 @@ This guide covers starting the current branch on a clean Docker host, publishing
 ### 2.1 取得代码
 
 ```bash
-git clone --branch codex/61sol --single-branch https://github.com/meah-rad/Ai_factory.git aifactory
+git clone --branch codex/superadmin-console --single-branch https://github.com/meah-rad/Ai_factory.git aifactory
 cd aifactory
 
-# Clone the codex/61sol branch
+# Clone the codex/superadmin-console branch
 ```
 
 ### 2.2 生成配置
@@ -103,18 +103,28 @@ curl -fsS http://localhost:8000/health
 
 ### 2.4 首次登录
 
-浏览器打开 `http://localhost`，注册第一个账号，并创建团队。第一个注册用户即平台管理员（owner）。
+在 `http://localhost:3000` 注册。注册用户默认为普通账号，创建团队后是该团队 owner，不是平台超管。服务启动时自动应用迁移 `0027`。授权前由运维核对账号和用户 UUID；`--list` 显示当前用户 ID。在宿主机上执行：
+
+```bash
+docker compose exec backend python -m app.platform.superadmin grant USER_UUID
+# 撤销时：
+docker compose exec backend python -m app.platform.superadmin revoke USER_UUID
+```
+
+超管刷新后可切换到只读「平台总览」，查看所有团队、账号及未软删除项目。超管身份不绕过原团队写权限。授权、撤销与读取总览均写审计。
 
 ---
 
-## 3. 让平台具备生产能力
+## 3. 发布第一个应用
 
-按顺序完成四件事：
+本分支由本地 Agent 通过 [发布 Skill](../skills/aifactory-deploy/SKILL.md) 调用后端，不需要先配置平台模型或网页工作台。参照 [README](../README.md) 用登录令牌设置 `AIFACTORY_URL`、`AIFACTORY_TOKEN`，再执行：
 
-1. **模型供应商**：`研发资源 → 模型服务`，新增 OpenAI 兼容供应商（base URL、API Key、模型 ID）。密钥加密入库，列表只显示末四位。
-2. **Agent**：`研发资源 → Agent 配置`，至少创建四个角色：`planner`、`architect`、`coder`、`tester`。`coder` 需要工具 `read_file`、`write_file`、`list_dir`、`run_command`。
-3. **项目**：`项目 → 新建`，填写需求。也可以从 `流程模板` 创建（CRUD 后台 / 数据洞察 / 内部工具）。
-4. **生产**：项目页点"一键生产"，或调用 `POST /api/v1/projects/{id}/production-runs`。八段跑完后会得到 `app_url`。
+```bash
+python skills/aifactory-deploy/scripts/deploy.py --list
+python skills/aifactory-deploy/scripts/deploy.py /path/to/app --new-team '研发组' --new-project '文档转换'
+```
+
+在「我的部署」查看本人发布且仍有部署权限的当前应用。停止可以再启动；删除会移除容器及路由，保留源码、历史和端口，需要使用原项目 ID 重新发布。访问统计不含固定端口直连，资源数据来自最近的容器采样。
 
 部署后以 API 返回的 `url` 访问：`http://<DEPLOY_PUBLIC_HOST>:<host_port>`。应用的 `app_host` / Traefik 域名仍保留用于内部与兼容路由。
 

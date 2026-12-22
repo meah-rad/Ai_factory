@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.api import health
+from app.api import console, health
 from app.modules.m01_users.api import auth as m01_auth
 from app.modules.m01_users.api import audit as m01_audit
 from app.modules.m01_users.api import i18n as m01_i18n
@@ -35,6 +35,7 @@ api_router = APIRouter(prefix="/api/v1")
 
 # ---- 系统 ----
 api_router.include_router(health.router)
+api_router.include_router(console.router)
 # 语言注册表：Day 2 交付，前端路由/切换器/词典校验都依赖它
 api_router.include_router(m01_i18n.router)
 # Day 3：M01 认证与团队

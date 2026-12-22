@@ -4,7 +4,6 @@ import { getMessages, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
 import "@/app/globals.css";
-import { AppShell } from "@/components/AppShell";
 import { getDirection, isSupportedLocale } from "@/lib/locales";
 
 export async function generateMetadata({
@@ -33,13 +32,14 @@ export default async function LocaleLayout({
 }: Readonly<{ children: React.ReactNode; params: { locale: string } }>) {
   if (!isSupportedLocale(params.locale)) notFound();
 
-  const messages = await getMessages();
+  // Keep the archived workspace dictionaries out of the browser payload.
+  const { common, account, auth, login, errors, console: consoleMessages } = await getMessages();
 
   return (
     <html lang={params.locale} dir={getDirection(params.locale)}>
       <body className="min-h-screen antialiased">
-        <NextIntlClientProvider messages={messages}>
-          <AppShell>{children}</AppShell>
+        <NextIntlClientProvider messages={{ common, account, auth, login, errors, console: consoleMessages }}>
+          {children}
         </NextIntlClientProvider>
       </body>
     </html>

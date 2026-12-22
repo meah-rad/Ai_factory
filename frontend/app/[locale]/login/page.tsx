@@ -40,9 +40,6 @@ export default async function LoginPage() {
                 {t("createAccount")}
               </Link>
             </p>
-            <Link href="/" className="hover:text-foreground">
-              {t("backHome")}
-            </Link>
           </div>
         </div>
       </main>

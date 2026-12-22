@@ -23,6 +23,7 @@ _ACTIONS = {
 }
 
 _RESOURCES = (
+    ("/console/apps", "deploy"),
     ("/auth", "auth"),
     ("/teams", "team"),
     ("/projects", "project"),

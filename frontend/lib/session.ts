@@ -23,7 +23,7 @@ export interface TokenPairLike {
   refresh_expires_in: number;
 }
 
-const SESSION_KEY = "aif.session";
+export const SESSION_KEY = "aif.session";
 const TEAM_KEY = "aif.team_id";
 
 function storage(): Storage | null {

@@ -5,7 +5,7 @@
       2) 七个服务容器全部 running（且 healthy）
       3) 文档一致性（ADR 文件存在、MODULES 含 M11/M12、无陈旧 M01–M10 引用）
       4) 后端 /health 返回 200，database / redis 均 ok
-      5) 前端 / 307 到默认语言；注册表里每种语言的首页、登录页、注册页、项目页都 200 且渲染本国词典
+      5) 前端 / 307 到默认语言；各语言控制台、登录页和注册页返回 200，控制台渲染对应词典，旧书签 307 跳转
       6) 语言资源一致性（注册表 ↔ 词典 ↔ 静态桥接文件 ↔ key 集合）
       7) 后端分层契约（import-linter：core 不依赖业务模块、api 不碰 repo）
       8) 认证与权限（注册/登录/刷新轮换与复用检测/团队隔离/RBAC/限流）
@@ -150,28 +150,16 @@ try {
             $resp = Invoke-WebRequest -Uri "http://localhost:3000/$code" -UseBasicParsing -TimeoutSec 20
             if ($resp.StatusCode -ne 200) { throw "/$code HTTP $($resp.StatusCode)" }
             if ($resp.Content -notmatch "lang=`"$([regex]::Escape($code))`"") { throw "/$code 的 <html lang> 不正确" }
-            if (-not $resp.Content.Contains([string]$messages.home.badge)) { throw "/$code 未渲染该语言词典内容" }
+            if (-not $resp.Content.Contains([string]$messages.console.mine)) { throw "/$code 未渲染该语言词典内容" }
             $login = Invoke-WebRequest -Uri "http://localhost:3000/$code/login" -UseBasicParsing -TimeoutSec 20
             if ($login.StatusCode -ne 200) { throw "/$code/login HTTP $($login.StatusCode)" }
             $register = Invoke-WebRequest -Uri "http://localhost:3000/$code/register" -UseBasicParsing -TimeoutSec 20
             if ($register.StatusCode -ne 200) { throw "/$code/register HTTP $($register.StatusCode)" }
-            $projects = Invoke-WebRequest -Uri "http://localhost:3000/$code/projects" -UseBasicParsing -TimeoutSec 20
-            if ($projects.StatusCode -ne 200) { throw "/$code/projects HTTP $($projects.StatusCode)" }
-            if (-not $projects.Content.Contains([string]$messages.projects.subtitle)) { throw "/$code/projects 未渲染该语言词典内容" }
-            $newProject = Invoke-WebRequest -Uri "http://localhost:3000/$code/projects/new" -UseBasicParsing -TimeoutSec 20
-            if ($newProject.StatusCode -ne 200) { throw "/$code/projects/new HTTP $($newProject.StatusCode)" }
-            $providers = Invoke-WebRequest -Uri "http://localhost:3000/$code/settings/providers" -UseBasicParsing -TimeoutSec 20
-            if ($providers.StatusCode -ne 200) { throw "/$code/settings/providers HTTP $($providers.StatusCode)" }
-            if (-not $providers.Content.Contains([string]$messages.models.subtitle)) { throw "/$code/settings/providers 未渲染该语言词典内容" }
-            $agentsPage = Invoke-WebRequest -Uri "http://localhost:3000/$code/settings/agents" -UseBasicParsing -TimeoutSec 20
-            if ($agentsPage.StatusCode -ne 200) { throw "/$code/settings/agents HTTP $($agentsPage.StatusCode)" }
-            $graphsPage = Invoke-WebRequest -Uri "http://localhost:3000/$code/graphs" -UseBasicParsing -TimeoutSec 20
-            if ($graphsPage.StatusCode -ne 200) { throw "/$code/graphs HTTP $($graphsPage.StatusCode)" }
-            if (-not $graphsPage.Content.Contains([string]$messages.graphs.title)) { throw "/$code/graphs 未渲染该语言词典内容" }
-            $skillsPage = Invoke-WebRequest -Uri "http://localhost:3000/$code/settings/skills" -UseBasicParsing -TimeoutSec 20
-            if ($skillsPage.StatusCode -ne 200) { throw "/$code/settings/skills HTTP $($skillsPage.StatusCode)" }
-            if (-not $skillsPage.Content.Contains([string]$messages.skills.title)) { throw "/$code/settings/skills 未渲染该语言词典内容" }
-            Write-Host "    /$code、/$code/login、/$code/register、/$code/projects、/$code/settings/providers、/$code/settings/agents、/$code/settings/skills、/$code/graphs OK（$($item.english_name)）"
+            foreach ($old in @('projects', 'projects/new', 'settings/providers', 'settings/agents', 'settings/skills', 'graphs', 'analytics', 'market', 'templates')) {
+                $redirect = curl.exe -s -o NUL -w '%{http_code} %{redirect_url}' "http://localhost:3000/$code/$old"
+                if ($redirect -ne "307 http://localhost:3000/$code") { throw "/$code/$old 应跳至控制台，实际 $redirect" }
+            }
+            Write-Host "    /$code、登录、注册与旧书签跳转 OK（$($item.english_name)）"
         }
         if (-not $defaultCode) { throw '快照缺少 default_locale' }
     }

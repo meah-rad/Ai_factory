@@ -71,6 +71,7 @@ class TeamBrief(BaseModel):
 
 
 class MeOut(BaseModel):
+    is_superadmin: bool
     user: UserOut
     teams: list[TeamBrief]
     current_team_id: uuid.UUID | None = None

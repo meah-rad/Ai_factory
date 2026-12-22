@@ -1,253 +1,155 @@
-import { getTranslations } from "next-intl/server";
+"use client";
 
-import { AccountMenu } from "@/components/AccountMenu";
+import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
+
+import { ConsoleProjects } from "@/components/ConsoleProjects";
+import { Icon } from "@/components/Icon";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
-import { getHealth } from "@/lib/api";
-import { Link } from "@/lib/navigation";
+import { ApiError, apiRequest } from "@/lib/api";
+import { accountScope, type AppRow, type Me, type Overview } from "@/lib/console";
+import { useRouter } from "@/lib/navigation";
+import { clearSession, readSession, SESSION_KEY } from "@/lib/session";
 
-// 健康状态实时读取，不在构建期固化
-export const dynamic = "force-dynamic";
+export default function ConsolePage() {
+  const t = useTranslations("console");
+  const common = useTranslations("common");
+  const account = useTranslations("account");
+  const router = useRouter();
+  const [me, setMe] = useState<Me>();
+  const [platform, setPlatform] = useState(false);
+  const [days, setDays] = useState(7);
+  const [refresh, setRefresh] = useState(0);
+  const [data, setData] = useState<{ apps: AppRow[]; overview?: Overview }>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
 
-type CheckState = "ok" | "failed" | "unknown";
+  useEffect(() => {
+    if (!readSession()) {
+      router.replace("/login");
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
+    setError("");
+    setLoading(true);
+    async function load() {
+      try {
+        const profile = await apiRequest<Me>("/auth/me", { signal }, accountScope);
+        if (signal.aborted) return;
+        setMe(profile);
+        if (platform && !profile.is_superadmin) {
+          setData(undefined);
+          setPlatform(false);
+          return;
+        }
+        if (platform) {
+          const overview = await apiRequest<Overview>(`/console/platform?days=${days}`, { signal }, accountScope);
+          if (!signal.aborted) setData({ apps: overview.projects, overview });
+        } else {
+          const apps = await apiRequest<AppRow[]>(`/console/apps?days=${days}`, { signal }, accountScope);
+          if (!signal.aborted) setData({ apps });
+        }
+      } catch (e) {
+        if (signal.aborted) return;
+        setData(undefined);
+        if (e instanceof ApiError && e.status === 401) router.replace("/login");
+        else setError(t("loadError"));
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [platform, days, refresh, router, t]);
 
-const DOT: Record<CheckState, string> = {
-  ok: "bg-emerald-500",
-  failed: "bg-rose-500",
-  unknown: "bg-amber-500",
-};
+  useEffect(() => {
+    function onSessionChange(e: StorageEvent) {
+      if (!e.key || e.key === SESSION_KEY) window.location.reload();
+    }
+    window.addEventListener("storage", onSessionChange);
+    return () => window.removeEventListener("storage", onSessionChange);
+  }, []);
 
-const TONE: Record<CheckState, string> = {
-  ok: "text-emerald-700",
-  failed: "text-rose-700",
-  unknown: "text-amber-700",
-};
+  async function logout() {
+    setBusy(true);
+    const session = readSession();
+    try {
+      if (session) await apiRequest("/auth/logout", {
+        method: "POST", body: JSON.stringify({ refresh_token: session.refreshToken }),
+      }, accountScope);
+    } catch { /* Clear the local session even when offline. */ }
+    clearSession();
+    setData(undefined);
+    router.replace("/login");
+  }
 
-function StatusRow({
-  label,
-  detail,
-  state,
-}: {
-  label: string;
-  detail: string;
-  state: CheckState;
-}) {
+  async function operate(app: AppRow, action: "start" | "stop" | "delete") {
+    if (busy || loading || !app.deployment_id || platform) return;
+    if (action === "delete" && !window.confirm(t("confirm", { name: app.name }))) return;
+    setBusy(true);
+    setError("");
+    try {
+      const suffix = action === "delete" ? "" : `/${action}`;
+      await apiRequest(`/console/apps/${app.deployment_id}${suffix}`,
+        { method: action === "delete" ? "DELETE" : "POST" }, { auth: true, teamId: app.team_id });
+      setRefresh((i) => i + 1);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) router.replace("/login");
+      else setError(t("actionError", { name: app.name }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const locked = loading || busy;
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-border py-2.5 last:border-0">
-      <span className="flex items-center gap-2.5 text-sm text-foreground">
-        <span className={`h-2 w-2 rounded-full ${DOT[state]}`} />
-        {label}
-      </span>
-      <span className={`font-mono text-xs ${TONE[state]}`}>{detail}</span>
-    </div>
-  );
-}
-
-function Eyebrow({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="mb-3 text-sm font-semibold uppercase tracking-wider text-primary">
-      {children}
-    </p>
-  );
-}
-
-export default async function HomePage() {
-  const t = await getTranslations("home");
-  const tCommon = await getTranslations("common");
-  const health = await getHealth();
-
-  const pipeline = t.raw("pipeline") as string[];
-  const cards = t.raw("capabilities.cards") as { title: string; body: string }[];
-  const steps = t.raw("next.items") as string[];
-
-  const dbState: CheckState = !health
-    ? "unknown"
-    : health.checks.database === "ok"
-      ? "ok"
-      : "failed";
-  const redisState: CheckState = !health
-    ? "unknown"
-    : health.checks.redis === "ok"
-      ? "ok"
-      : "failed";
-  const apiState: CheckState = !health
-    ? "failed"
-    : health.status === "ok"
-      ? "ok"
-      : "unknown";
-
-  return (
-    <div className="flex min-h-screen flex-col">
-      <header className="border-b border-border bg-card/80 backdrop-blur">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-[13px] font-bold text-primary-foreground">
-              AI
-            </span>
-            <span className="flex flex-col leading-tight">
-              <span className="text-sm font-semibold">{tCommon("brand")}</span>
-              <span className="hidden text-xs text-muted-foreground sm:block">
-                {tCommon("tagline")}
-              </span>
-            </span>
-          </Link>
-          <div className="flex items-center gap-3">
-            <span className="hidden rounded-md border border-border px-2 py-1 font-mono text-xs text-muted-foreground md:inline">
-              v{health?.version ?? "1.0.0"}
-            </span>
-            <AccountMenu />
+    <>
+      <header className="border-b border-border bg-card">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 px-4 sm:px-8">
+          <div className="flex h-16 items-center gap-2.5 font-semibold">
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-sm font-bold text-white">AI</span>
+            <span className="hidden sm:inline">{common("brand")}</span>
+          </div>
+          {me?.is_superadmin && (
+            <nav className="order-last flex w-full gap-6 text-sm font-medium lg:order-none lg:ml-4 lg:w-auto">
+              {[false, true].map((admin) => (
+                <button key={String(admin)} disabled={busy} aria-pressed={admin === platform}
+                  className={`h-12 border-b-2 lg:h-16 ${admin === platform ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}
+                  onClick={() => { if (admin !== platform) { setData(undefined); setPlatform(admin); } }}>
+                  {t(admin ? "platform" : "mine")}
+                </button>
+              ))}
+            </nav>
+          )}
+          <div className="ml-auto flex items-center gap-3 text-sm">
             <LocaleSwitcher />
+            {me && <>
+              <span className="max-w-24 truncate sm:max-w-36" title={me.user.email}>{me.user.display_name}</span>
+              <button className="btn-ghost px-1.5" onClick={logout} disabled={busy} aria-label={account("signOut")} title={account("signOut")}>
+                <Icon name="logout" className="h-5 w-5" />
+              </button>
+            </>}
           </div>
         </div>
       </header>
-
-      <main className="mx-auto w-full max-w-6xl flex-1 px-6">
-        <section className="grid gap-10 py-14 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:gap-16 lg:py-20">
-          <div>
-            <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-sm font-medium text-muted-foreground">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-              {t("badge")}
-            </p>
-            <h1 className="text-4xl font-semibold leading-[1.15] tracking-tight sm:text-5xl">
-              {t("heroLine1")}
-              <br />
-              <span className="text-primary">{t("heroLine2")}</span>
-            </h1>
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground">
-              {t("heroSubtitle")}
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link href="/projects" className="btn btn-primary">
-                {t("heroPrimary")}
-              </Link>
-              <Link href="/login" className="btn btn-secondary">
-                {t("heroSecondary")}
-              </Link>
-            </div>
+      <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8 sm:py-10" aria-busy={locked}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl tracking-tight sm:text-3xl">{t(platform ? "platform" : "mine")}</h1>
+          <div className="flex gap-2">
+            <select className="input w-auto" aria-label={t("period")} disabled={locked} value={days} onChange={(e) => setDays(Number(e.target.value))}>
+              {[1, 7, 30].map((n) => <option key={n} value={n}>{t(`period${n}`)}</option>)}
+            </select>
+            <button type="button" className="btn-secondary" onClick={() => setRefresh((i) => i + 1)} disabled={locked}>
+              <Icon name="refresh" className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />{t("refresh")}
+            </button>
           </div>
-
-          <div className="card">
-            <div className="mb-1 flex items-center justify-between">
-              <h2 className="text-base font-semibold">{t("status.title")}</h2>
-              <span className="text-xs text-muted-foreground">
-                {health ? t("status.live") : t("status.unreachable")}
-              </span>
-            </div>
-            <StatusRow
-              label={t("status.backend")}
-              detail={
-                health
-                  ? health.status === "ok"
-                    ? t("status.healthy")
-                    : t("status.degraded")
-                  : t("status.unreachable")
-              }
-              state={apiState}
-            />
-            <StatusRow
-              label={t("status.postgres")}
-              detail={
-                health?.latency_ms.database != null
-                  ? `${health.latency_ms.database.toFixed(1)} ms`
-                  : "—"
-              }
-              state={dbState}
-            />
-            <StatusRow
-              label={t("status.redis")}
-              detail={
-                health?.latency_ms.redis != null
-                  ? `${health.latency_ms.redis.toFixed(1)} ms`
-                  : "—"
-              }
-              state={redisState}
-            />
-
-            {!health && (
-              <p className="mt-3 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">
-                {t("status.unreachableDetail")}
-              </p>
-            )}
-
-            <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 border-t border-border pt-3 text-xs text-muted-foreground">
-              <a className="hover:text-primary" href="/api/v1/docs">
-                {tCommon("apiDocs")} · /api/v1/docs
-              </a>
-              <a className="hover:text-primary" href="/health">
-                {tCommon("health")} · /health
-              </a>
-            </div>
-          </div>
-        </section>
-        <section className="border-t border-border py-10">
-          <Eyebrow>{t("pipelineTitle")}</Eyebrow>
-          <ol className="flex flex-wrap items-center gap-x-2 gap-y-3">
-            {pipeline.map((step, index) => (
-              <li key={step} className="flex items-center gap-2">
-                <span className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 font-mono text-xs font-semibold text-primary">
-                    {index + 1}
-                  </span>
-                  {step}
-                </span>
-                {index < pipeline.length - 1 && (
-                  <span aria-hidden className="text-sm text-muted-foreground">
-                    →
-                  </span>
-                )}
-              </li>
-            ))}
-          </ol>
-        </section>
-        <section className="border-t border-border py-10">
-          <Eyebrow>{t("capabilities.eyebrow")}</Eyebrow>
-          <h2 className="text-2xl font-semibold tracking-tight">
-            {t("capabilities.title")}
-          </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            {t("capabilities.subtitle")}
-          </p>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {cards.map((card) => (
-              <div key={card.title} className="card">
-                <h3 className="text-base font-semibold">{card.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  {card.body}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-        <section className="border-t border-border py-10">
-          <Eyebrow>{t("next.badge")}</Eyebrow>
-          <h2 className="text-2xl font-semibold tracking-tight">{t("next.title")}</h2>
-          <ol className="mt-6 grid gap-4 sm:grid-cols-3">
-            {steps.map((step, index) => (
-              <li key={step} className="card">
-                <span className="font-mono text-sm font-semibold text-primary">
-                  0{index + 1}
-                </span>
-                <p className="mt-2 text-sm leading-relaxed">{step}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-      </main>
-
-      <footer className="border-t border-border">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-6 py-5 text-xs text-muted-foreground">
-          <span>
-            {tCommon("brand")} · {t("footer.phase")}
-          </span>
-          <span className="flex items-center gap-4 font-mono">
-            <a className="hover:text-primary" href="/api/v1/docs">
-              /api/v1/docs
-            </a>
-            <a className="hover:text-primary" href="/health">
-              /health
-            </a>
-          </span>
         </div>
-      </footer>
-    </div>
+        {error && <p className="rounded-lg bg-rose-50 p-4 text-sm text-danger" role="alert">{error}</p>}
+        {!data && loading && <p role="status" className="py-16 text-center text-muted-foreground">{t("loading")}</p>}
+        {data && <ConsoleProjects {...data} locked={locked} operate={operate} />}
+      </main>
+    </>
   );
 }
