@@ -1,45 +1,35 @@
 "use client";
 
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
-import { Link, usePathname } from "@/lib/navigation";
+import { usePathname, useRouter } from "@/lib/navigation";
 import { localeEntries } from "@/lib/locales";
 
-/**
- * 语言切换器：**完全由注册表快照渲染**，没有写死的三种语言。
- * 注册表里加一种语言并重建前端后，这里自动多一个按钮。
- */
+/** 语言下拉选择器，默认语言由平台语言注册表（zh-CN）决定。 */
 export function LocaleSwitcher() {
   const activeLocale = useLocale();
   const pathname = usePathname();
+  const router = useRouter();
+  const t = useTranslations("common");
 
   return (
-    <nav
-      aria-label="Language"
-      className="flex shrink-0 items-center gap-0.5 rounded-lg border border-border bg-muted p-0.5"
-    >
-      {localeEntries.map((item) => {
-        const active = item.code === activeLocale;
-        return (
-          <Link
-            key={item.code}
-            href={pathname}
-            locale={item.code}
-            hrefLang={item.code}
-            aria-current={active ? "true" : undefined}
-            title={item.english_name}
-            className={[
-              "whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-colors",
-              active
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            ].join(" ")}
-          >
-            <span className="sm:hidden">{item.code.split("-")[0].toUpperCase()}</span>
-            <span className="hidden sm:inline">{item.native_name}</span>
-          </Link>
-        );
-      })}
-    </nav>
+    <label className="relative inline-flex shrink-0 items-center">
+      <span className="sr-only">{t("switchLanguage")}</span>
+      <select
+        aria-label={t("switchLanguage")}
+        value={activeLocale}
+        onChange={(event) => {
+          router.replace(pathname, { locale: event.target.value });
+        }}
+        className="h-9 appearance-none rounded-lg border border-border bg-card px-3 pr-8 text-sm text-foreground outline-none transition-colors hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15"
+      >
+        {localeEntries.map((item) => (
+          <option key={item.code} value={item.code}>
+            {item.native_name}
+          </option>
+        ))}
+      </select>
+      <span className="pointer-events-none absolute right-2 text-xs text-muted-foreground">⌄</span>
+    </label>
   );
 }

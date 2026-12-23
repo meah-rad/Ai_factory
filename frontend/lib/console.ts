@@ -2,6 +2,8 @@ export interface Me {
   timezone: string;
   user: { id: string; display_name: string; email: string };
   is_superadmin: boolean;
+  teams: { id: string; name: string; slug: string; role: string }[];
+  current_team_id: string | null;
 }
 
 export function formatBytes(bytes: number) {

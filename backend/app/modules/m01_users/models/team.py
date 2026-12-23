@@ -1,9 +1,9 @@
 """团队与成员关系（M01）。
 
 团队是 V1.0 的租户边界：所有业务表都通过 `team_id` 落到某个团队，
-仓储层无条件带上 team_id 条件，跨团队一律当作「不存在」（404）。
+仓储层无条件带上 team_id 条件，跨团队一律当作「不存在」（404）。新用户最多加入一个团队。
 
-成员关系单独成表而不是在 user 上存 `team_id`，是因为 V1.0 就要求一人可加入多团队。
+成员关系单独成表而不是在 user 上存 `team_id`，用于表达用户与团队的一次性成员关系。
 """
 
 from __future__ import annotations
@@ -59,6 +59,7 @@ class TeamMember(Base, TimestampMixin):
     __tablename__ = "m01_team_members"
     __table_args__ = (
         UniqueConstraint("team_id", "user_id"),
+        UniqueConstraint("user_id", name="uq_m01_team_members_user_id"),
         CheckConstraint(
             "role IN ('owner', 'admin', 'member', 'viewer')", name="role_valid"
         ),

@@ -78,7 +78,12 @@
     "noResults": "No matching records",
     "note": "Request and visitor counts are per project and only include Traefik traffic, not direct port access. CPU, memory and network usage come from the last container sample.",
     "admin": "Superadmin",
-    "inactive": "Disabled"
+    "inactive": "Disabled",
+    "pageSize": "Per page",
+    "previous": "Previous",
+    "next": "Next",
+    "paginationPage": "Page {page} of {totalPages}",
+    "paginationSummary": "Showing {from}–{to} of {total}"
   },
   "common": {
     "brand": "AI Software Factory",
@@ -89,6 +94,10 @@
     "signUp": "Sign up",
     "language": "Language",
     "switchLanguage": "Switch language",
+    "skillDownload": "Download Skill",
+    "downloading": "Downloading…",
+    "skillDownloadError": "Could not download the Skill. Please try again.",
+    "githubProject": "GitHub project",
     "projects": "Projects",
     "models": "Models",
     "agents": "Agents",
@@ -97,7 +106,12 @@
     "graphs": "Orchestration",
     "analytics": "Analytics",
     "templates": "Templates",
-    "market": "Market"
+    "market": "Market",
+    "accountDetails": "Account details",
+    "userUuid": "User UUID",
+    "teamUuid": "Current team UUID",
+    "myTeams": "My teams",
+    "noTeam": "No team selected"
   },
   "home": {
     "badge": "v1.0.0 · 30-day plan complete",
@@ -205,10 +219,27 @@
     "signIn": "Sign in",
     "signUp": "Sign up",
     "team": "Current team",
+    "noTeam": "No team",
     "teamNamePlaceholder": "Team name",
     "createTeam": "Create team",
     "signedInAs": "Signed in as",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "teamImmutable": "You cannot switch or leave after joining a team",
+    "joinTeam": "Join a team",
+    "noAvailableTeams": "No teams are available to join",
+    "teamManagement": "Team management",
+    "teamMembers": "Team members",
+    "members": "members",
+    "active": "Active",
+    "inactive": "Disabled",
+    "renameTeam": "Rename",
+    "disableTeam": "Disable",
+    "transferAdmin": "Transfer admin",
+    "emptyMembers": "No members yet; the platform superadmin is the caretaker",
+    "platformCaretaker": "Empty teams are managed by the platform superadmin until an admin is transferred.",
+    "teamRenamePrompt": "Enter a new team name",
+    "teamDisableConfirm": "Disable team “{name}”?",
+    "transferAdminConfirm": "Transfer team admin to this member?"
   },
   "errors": {
     "NOT_FOUND": "The endpoint or resource does not exist",
@@ -995,6 +1026,7 @@
     "loading": "Loading templates…",
     "builtin": "Built-in",
     "team": "Team",
+    "noTeam": "No team",
     "files": "files",
     "noSkills": "No linked skill",
     "copy": "Copy as team template",
@@ -1075,7 +1107,8 @@
       "projects": "Projects",
       "ai": "AI resources",
       "insight": "Insights & orchestration",
-      "team": "Team & security"
+      "team": "Team & security",
+    "noTeam": "No team"
     },
     "items": {
       "projects": "Projects",
@@ -1087,6 +1120,7 @@
       "graphs": "Orchestration",
       "analytics": "Usage analytics",
       "team": "Members",
+    "noTeam": "No team",
       "audit": "Audit log"
     },
     "breadcrumb": {

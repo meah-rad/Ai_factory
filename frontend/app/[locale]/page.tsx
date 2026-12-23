@@ -3,18 +3,19 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
+import { AccountMenu } from "@/components/AccountMenu";
 import { ConsoleProjects } from "@/components/ConsoleProjects";
 import { Icon } from "@/components/Icon";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { ApiError, apiRequest } from "@/lib/api";
 import { accountScope, type AppAction, type AppRow, type Me, type Overview } from "@/lib/console";
+import { downloadAifactoryDeploySkill } from "@/lib/skills";
 import { useRouter } from "@/lib/navigation";
-import { clearSession, readSession, SESSION_KEY } from "@/lib/session";
+import { readSession, SESSION_KEY } from "@/lib/session";
 
 export default function ConsolePage() {
   const t = useTranslations("console");
   const common = useTranslations("common");
-  const account = useTranslations("account");
   const router = useRouter();
   const [me, setMe] = useState<Me>();
   const [platform, setPlatform] = useState(false);
@@ -25,6 +26,7 @@ export default function ConsolePage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
+  const [skillDownloadBusy, setSkillDownloadBusy] = useState(false);
 
   useEffect(() => {
     if (!notice) return;
@@ -79,17 +81,25 @@ export default function ConsolePage() {
     return () => window.removeEventListener("storage", onSessionChange);
   }, []);
 
-  async function logout() {
-    setBusy(true);
-    const session = readSession();
+  async function downloadSkill() {
+    if (skillDownloadBusy) return;
+    setSkillDownloadBusy(true);
+    setError("");
     try {
-      if (session) await apiRequest("/auth/logout", {
-        method: "POST", body: JSON.stringify({ refresh_token: session.refreshToken }),
-      }, accountScope);
-    } catch { /* Clear the local session even when offline. */ }
-    clearSession();
-    setData(undefined);
-    router.replace("/login");
+      const blob = await downloadAifactoryDeploySkill();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "aifactory-deploy.zip";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError(common("skillDownloadError"));
+    } finally {
+      setSkillDownloadBusy(false);
+    }
   }
 
   async function operate(app: AppRow, action: AppAction) {
@@ -138,17 +148,32 @@ export default function ConsolePage() {
               ))}
             </nav>
           )}
-          <div className="ml-auto flex items-center gap-3 text-sm">
+          <div className="ml-auto flex items-center gap-2 text-sm">
+            <button
+              type="button"
+              className="btn-ghost inline-flex items-center gap-1.5 whitespace-nowrap px-2.5"
+              onClick={() => void downloadSkill()}
+              disabled={skillDownloadBusy || busy}
+              title={common("skillDownload")}
+            >
+              <Icon name="download" className="h-4 w-4" />
+              <span className="hidden sm:inline">{skillDownloadBusy ? common("downloading") : common("skillDownload")}</span>
+            </button>
+            <a
+              href="https://github.com/meah-rad/Ai_factory/tree/codex/superadmin-console"
+              target="_blank"
+              rel="noreferrer"
+              className="btn-ghost inline-flex items-center gap-1.5 whitespace-nowrap px-2.5"
+              title={common("githubProject")}
+            >
+              <span className="font-semibold">GitHub</span>
+              <Icon name="external" className="h-3.5 w-3.5" />
+            </a>
             <LocaleSwitcher />
-            {me && <>
-              <span className="max-w-24 truncate sm:max-w-36" title={me.user.email}>{me.user.display_name}</span>
-              <button className="btn-ghost px-1.5" onClick={logout} disabled={busy} aria-label={account("signOut")} title={account("signOut")}>
-                <Icon name="logout" className="h-5 w-5" />
-              </button>
-            </>}
+            <AccountMenu />
           </div>
         </div>
-      </header>
+            </header>
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8 sm:py-10" aria-busy={locked}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl tracking-tight sm:text-3xl">{t(platform ? "platform" : "mine")}</h1>

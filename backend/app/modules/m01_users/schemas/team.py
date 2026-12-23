@@ -14,12 +14,6 @@ _ROLE_PATTERN = r"^(owner|admin|member|viewer)$"
 
 @dataclass(frozen=True, slots=True)
 class MemberRow:
-    """成员行的扁平结果。
-
-    放在 schemas 而不是 repo，是因为 HTTP 层也要引用它做响应装配；
-    若定义在 repo，`api → repo` 会被 backend/.importlinter 的分层契约判为违规。
-    """
-
     user_id: uuid.UUID
     email: str
     display_name: str
@@ -36,6 +30,15 @@ class TeamCreateIn(BaseModel):
 class TeamPatchIn(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=64)
     default_locale: str | None = Field(default=None, max_length=16)
+    is_active: bool | None = None
+
+
+class TeamJoinIn(BaseModel):
+    team_id: uuid.UUID
+
+
+class TransferAdminIn(BaseModel):
+    user_id: uuid.UUID
 
 
 class TeamOut(BaseModel):
@@ -57,6 +60,11 @@ class TeamListOut(BaseModel):
 
 class TeamWithRoleOut(TeamOut):
     role: str
+
+
+class TeamAdminOut(TeamOut):
+    admin_user_id: uuid.UUID | None = None
+    member_count: int = 0
 
 
 class MemberOut(BaseModel):

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { CleanupDialog } from "@/components/CleanupDialog";
@@ -44,6 +44,8 @@ export function ConsoleProjects({ apps, overview, timeZone, locked, operate, ref
   const [user, setUser] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
+  const [pageSize, setPageSize] = useState(10);
+  const [projectPage, setProjectPage] = useState(1);
   const running = apps.filter((app) => app.status === "deployed").length;
   const metrics = overview ? [
     ["projects", apps.length, "projects"], ["deployed", running, "models"],
@@ -58,6 +60,12 @@ export function ConsoleProjects({ apps, overview, timeZone, locked, operate, ref
   const rows = apps.filter((app) => (!team || team === app.team_id) &&
     (!user || (overview && related(app, user, overview))) && (!status || status === app.status) &&
     matches(`${app.name} ${app.team} ${app.url ?? ""} ${app.host_port ?? ""} ${name(app.creator_id)} ${name(app.deployer_id)}`));
+  const projectPageCount = Math.max(1, Math.ceil(rows.length / pageSize));
+  const safeProjectPage = Math.min(projectPage, projectPageCount);
+  const pagedRows = rows.slice((safeProjectPage - 1) * pageSize, safeProjectPage * pageSize);
+  useEffect(() => {
+    setProjectPage(1);
+  }, [tab, query, team, user, status, pageSize]);
   function switchTab(next: Tab, teamId = "", userId = "") {
     setQuery(""); setStatus(""); setTeam(teamId); setUser(userId); setTab(next);
   }
@@ -113,7 +121,7 @@ export function ConsoleProjects({ apps, overview, timeZone, locked, operate, ref
           </div>
         </div>
         {tab !== "projects" && overview ? (
-          <Directory tab={tab} data={overview} matches={matches} drill={(teamId, userId) => switchTab("projects", teamId, userId)} />
+          <Directory tab={tab} data={overview} query={query} pageSize={pageSize} onPageSizeChange={(size) => setPageSize(size)} drill={(teamId, userId) => switchTab("projects", teamId, userId)} />
         ) : <>
           <div className={`${grid} hidden bg-surface !py-3 text-xs font-medium text-muted-foreground lg:grid`}>
             <span>{t("project")}</span><span>{t("status")}</span><span>{t("traffic")}</span>
@@ -122,7 +130,7 @@ export function ConsoleProjects({ apps, overview, timeZone, locked, operate, ref
             <span className="text-right">{t(overview ? "people" : "actions")}</span>
           </div>
           <div className="divide-y divide-border">
-            {rows.map((app) => {
+            {pagedRows.map((app) => {
               const running = app.status === "deployed";
               const https = app.url?.startsWith("https://");
               const deploying = app.latest_status === "pending" || app.latest_status === "deploying";
@@ -204,6 +212,15 @@ export function ConsoleProjects({ apps, overview, timeZone, locked, operate, ref
             })}
           </div>
           {!rows.length && <p className="px-6 py-16 text-center text-sm text-muted-foreground">{t(!overview && !apps.length ? "empty" : "noResults")}</p>}
+          {rows.length > 0 && (
+            <Pagination
+              total={rows.length}
+              page={safeProjectPage}
+              pageSize={pageSize}
+              onPageChange={setProjectPage}
+              onPageSizeChange={(size) => { setPageSize(size); setProjectPage(1); }}
+            />
+          )}
         </>}
       </section>
       {tab === "projects" && <p className="text-xs leading-relaxed text-muted-foreground">{t("note")} {t("diskHint")}</p>}
@@ -212,35 +229,81 @@ export function ConsoleProjects({ apps, overview, timeZone, locked, operate, ref
   );
 }
 
-function Directory({ tab, data, matches, drill }: {
+function Directory({ tab, data, query, pageSize, onPageSizeChange, drill }: {
   tab: "teams" | "users";
   data: Overview;
-  matches: (text: string) => boolean;
+  query: string;
+  pageSize: number;
+  onPageSizeChange: (size: number) => void;
   drill: (team: string, user: string) => void;
 }) {
   const t = useTranslations("console");
+  const [page, setPage] = useState(1);
   const teams = new Map(data.teams.map((item) => [item.id, item.name]));
   const users = new Map(data.users.map((item) => [item.id, item.display_name]));
+  const needle = query.trim().toLowerCase();
   const items = (tab === "teams" ? data.teams : data.users).filter((item) =>
-    matches("email" in item ? `${item.display_name} ${item.email}` : `${item.name} ${item.slug}`));
+    !needle || ("email" in item ? `${item.display_name} ${item.email}` : `${item.name} ${item.slug}`).toLowerCase().includes(needle));
+  const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
+  const safePage = Math.min(page, pageCount);
+  const visibleItems = items.slice((safePage - 1) * pageSize, safePage * pageSize);
+  useEffect(() => {
+    setPage(1);
+  }, [tab, query, pageSize]);
   if (!items.length) return <p className="py-16 text-center text-sm text-muted-foreground">{t("noResults")}</p>;
-  return <div className="divide-y divide-border">
-    {items.map((item) => {
-      const person = "email" in item;
-      const roles = data.memberships.filter((m) => item.id === (person ? m.user_id : m.team_id));
-      const count = data.projects.filter((app) => person ? related(app, item.id, data) : item.id === app.team_id).length;
-      return <div key={item.id} className="grid items-center gap-3 p-5 text-sm sm:grid-cols-[1fr_1.5fr_auto]">
-        <div className="break-all">
-          <h3>{person ? item.display_name : item.name} {person && item.is_superadmin && <span className="badge badge-info">{t("admin")}</span>}
-            {!item.is_active && <span className="badge badge-neutral">{t("inactive")}</span>}
-          </h3>
-          <p className="mt-1 text-xs text-muted-foreground">{person ? item.email : item.slug}</p>
-        </div>
-        <div className="break-words text-muted-foreground">{roles.map((m) => `${person ? teams.get(m.team_id) : users.get(m.user_id)} (${m.role})`).join(", ") || "—"}</div>
-        <button className="btn-secondary btn-sm" onClick={() => drill(person ? "" : item.id, person ? item.id : "")}>
-          {t("projects")} · {count}<Icon name="chevron" className="h-4 w-4" />
-        </button>
-      </div>;
-    })}
+  return <>
+    <div className="divide-y divide-border">
+      {visibleItems.map((item) => {
+        const person = "email" in item;
+        const roles = data.memberships.filter((m) => item.id === (person ? m.user_id : m.team_id));
+        const count = data.projects.filter((app) => person ? related(app, item.id, data) : item.id === app.team_id).length;
+        return <div key={item.id} className="grid items-center gap-3 p-5 text-sm sm:grid-cols-[1fr_1.5fr_auto]">
+          <div className="break-all">
+            <h3>{person ? item.display_name : item.name} {person && item.is_superadmin && <span className="badge badge-info">{t("admin")}</span>}
+              {!item.is_active && <span className="badge badge-neutral">{t("inactive")}</span>}
+            </h3>
+            <p className="mt-1 text-xs text-muted-foreground">{person ? item.email : item.slug}</p>
+          </div>
+          <div className="break-words text-muted-foreground">{roles.map((m) => `${person ? teams.get(m.team_id) : users.get(m.user_id)} (${m.role})`).join(", ") || "—"}</div>
+          <button className="btn-secondary btn-sm" onClick={() => drill(person ? "" : item.id, person ? item.id : "")}>
+            {t("projects")} · {count}<Icon name="chevron" className="h-4 w-4" />
+          </button>
+        </div>;
+      })}
+    </div>
+    <Pagination
+      total={items.length}
+      page={safePage}
+      pageSize={pageSize}
+      onPageChange={setPage}
+      onPageSizeChange={onPageSizeChange}
+    />
+  </>;
+}
+
+function Pagination({ total, page, pageSize, onPageChange, onPageSizeChange }: {
+  total: number;
+  page: number;
+  pageSize: number;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (size: number) => void;
+}) {
+  const t = useTranslations("console");
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const from = (page - 1) * pageSize + 1;
+  const to = Math.min(page * pageSize, total);
+  return <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3 text-sm text-muted-foreground">
+    <span>{t("paginationSummary", { from, to, total })}</span>
+    <div className="flex flex-wrap items-center gap-2">
+      <label className="flex items-center gap-2">
+        <span className="whitespace-nowrap">{t("pageSize")}</span>
+        <select className="input w-auto py-1.5" value={pageSize} onChange={(event) => onPageSizeChange(Number(event.target.value))}>
+          {[10, 20, 50].map((size) => <option key={size} value={size}>{size}</option>)}
+        </select>
+      </label>
+      <button className="btn-secondary btn-sm" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>{t("previous")}</button>
+      <span className="min-w-20 text-center tabular-nums">{t("paginationPage", { page, totalPages })}</span>
+      <button className="btn-secondary btn-sm" disabled={page >= totalPages} onClick={() => onPageChange(page + 1)}>{t("next")}</button>
+    </div>
   </div>;
 }

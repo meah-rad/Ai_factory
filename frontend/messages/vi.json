@@ -78,7 +78,12 @@
     "noResults": "Không có kết quả",
     "note": "Lượt truy cập và khách tính theo dự án, chỉ gồm yêu cầu qua Traefik, không gồm truy cập cổng trực tiếp. CPU, bộ nhớ và mạng lấy từ lần đo container cuối.",
     "admin": "Quản trị nền tảng",
-    "inactive": "Đã vô hiệu hóa"
+    "inactive": "Đã vô hiệu hóa",
+    "pageSize": "Số mục mỗi trang",
+    "previous": "Trước",
+    "next": "Sau",
+    "paginationPage": "Trang {page} / {totalPages}",
+    "paginationSummary": "Hiển thị {from}–{to} trên tổng số {total}"
   },
   "common": {
     "brand": "AI Software Factory",
@@ -89,6 +94,10 @@
     "signUp": "Đăng ký",
     "language": "Ngôn ngữ",
     "switchLanguage": "Đổi ngôn ngữ",
+    "skillDownload": "Tải Skill",
+    "downloading": "Đang tải…",
+    "skillDownloadError": "Không thể tải Skill. Vui lòng thử lại.",
+    "githubProject": "Dự án GitHub",
     "projects": "Dự án",
     "models": "Mô hình",
     "agents": "Tác nhân",
@@ -97,7 +106,12 @@
     "graphs": "Điều phối",
     "analytics": "Phân tích",
     "templates": "Mẫu",
-    "market": "Chợ ứng dụng"
+    "market": "Chợ ứng dụng",
+    "accountDetails": "Thông tin tài khoản",
+    "userUuid": "UUID người dùng",
+    "teamUuid": "UUID nhóm hiện tại",
+    "myTeams": "Nhóm của tôi",
+    "noTeam": "Chưa chọn nhóm"
   },
   "home": {
     "badge": "v1.0.0 · Kế hoạch 30 ngày đã hoàn tất",
@@ -205,10 +219,27 @@
     "signIn": "Đăng nhập",
     "signUp": "Đăng ký",
     "team": "Đội nhóm hiện tại",
+    "noTeam": "Chưa tham gia nhóm",
     "teamNamePlaceholder": "Tên đội nhóm",
     "createTeam": "Tạo đội",
     "signedInAs": "Đang đăng nhập",
-    "signOut": "Đăng xuất"
+    "signOut": "Đăng xuất",
+    "teamImmutable": "Sau khi tham gia, bạn không thể đổi hoặc rời nhóm",
+    "joinTeam": "Tham gia nhóm",
+    "noAvailableTeams": "Không có nhóm nào để tham gia",
+    "teamManagement": "Quản lý nhóm",
+    "teamMembers": "Thành viên nhóm",
+    "members": "thành viên",
+    "active": "Đang bật",
+    "inactive": "Đã tắt",
+    "renameTeam": "Đổi tên",
+    "disableTeam": "Tắt nhóm",
+    "transferAdmin": "Chuyển quản trị viên",
+    "emptyMembers": "Chưa có thành viên; quản trị viên nền tảng đang tạm quản lý",
+    "platformCaretaker": "Nhóm trống do quản trị viên nền tảng quản lý cho đến khi chuyển quyền.",
+    "teamRenamePrompt": "Nhập tên nhóm mới",
+    "teamDisableConfirm": "Tắt nhóm “{name}”?",
+    "transferAdminConfirm": "Chuyển quyền quản trị nhóm cho thành viên này?"
   },
   "errors": {
     "NOT_FOUND": "Không tìm thấy endpoint hoặc tài nguyên",
@@ -995,6 +1026,7 @@
     "loading": "Đang tải mẫu…",
     "builtin": "Có sẵn",
     "team": "Nhóm",
+    "noTeam": "Chưa tham gia nhóm",
     "files": "tệp",
     "noSkills": "Chưa liên kết Skill",
     "copy": "Sao chép thành mẫu nhóm",
@@ -1075,7 +1107,8 @@
       "projects": "Dự án",
       "ai": "Tài nguyên AI",
       "insight": "Phân tích & điều phối",
-      "team": "Nhóm & bảo mật"
+      "team": "Nhóm & bảo mật",
+    "noTeam": "Chưa tham gia nhóm"
     },
     "items": {
       "projects": "Danh sách dự án",
@@ -1087,6 +1120,7 @@
       "graphs": "Sơ đồ điều phối",
       "analytics": "Phân tích sử dụng",
       "team": "Thành viên nhóm",
+    "noTeam": "Chưa tham gia nhóm",
       "audit": "Nhật ký kiểm toán"
     },
     "breadcrumb": {

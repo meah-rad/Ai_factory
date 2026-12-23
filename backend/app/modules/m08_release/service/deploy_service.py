@@ -716,9 +716,12 @@ async def manage_my_app(
     principal: Principal, session: AsyncSession, deployment_id: uuid.UUID,
     action: Literal["start", "stop", "remove"],
 ) -> None:
-    """Only the publisher may operate their current release via the personal console."""
+    """Operate a release owned by the caller or managed by their team role."""
     item = await _get_owned(session, principal, deployment_id)
-    if item.created_by != principal.user_id:
+    membership = principal.membership(item.team_id)
+    if item.created_by != principal.user_id and membership is None:
+        raise DeploymentNotFound()
+    if item.created_by != principal.user_id and membership.role not in {"owner", "admin"}:
         raise DeploymentNotFound()
     await project_access.require_project_permission(
         session, principal, item.project_id, "deploy:execute"

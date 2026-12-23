@@ -55,7 +55,7 @@ async def get_principal(
         for team, role in rows
     )
 
-    active_team_id = _resolve_active_team(x_team_id, memberships)
+    active_team_id = _resolve_active_team(x_team_id, memberships, is_superadmin=user.is_superadmin)
     principal = Principal(
         user_id=user.id,
         is_superadmin=user.is_superadmin,
@@ -71,7 +71,10 @@ async def get_principal(
 
 
 def _resolve_active_team(
-    header_value: str | None, memberships: tuple[Membership, ...]
+    header_value: str | None,
+    memberships: tuple[Membership, ...],
+    *,
+    is_superadmin: bool = False,
 ) -> uuid.UUID | None:
     if header_value:
         try:
@@ -81,11 +84,13 @@ def _resolve_active_team(
                 "X-Team-Id 必须是 UUID", details={"header": "X-Team-Id"}
             ) from exc
         if not any(m.team_id == requested for m in memberships):
+            # 超管可以跨团队操作平台级资源，不把浏览器残留的 X-Team-Id 当成阻断条件。
+            if is_superadmin:
+                return None
             # 不属于该团队 → 404，不确认团队是否存在
             raise NotFound("团队不存在")
         return requested
     return memberships[0].team_id if memberships else None
-
 
 def role_of(principal: Principal, team_id: uuid.UUID) -> Role | None:
     membership = principal.membership(team_id)

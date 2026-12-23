@@ -125,9 +125,12 @@ def _projects(days: int, *, personal: Principal | None):
         .order_by(DeployTarget.last_deployed_at.desc().nulls_last(), Project.created_at.desc())
     )
     if personal is not None:
-        # deploy:execute is exclusive to team owners/admins, who bypass project ACLs.
-        teams = [m.team_id for m in personal.memberships if can(m.role, "deploy:execute")]
-        return query.where(Team.id.in_(teams), Deployment.created_by == personal.user_id,
+        # 团队 owner/admin 可以查看和管理团队内全部项目；普通成员保留原有的个人部署视图。
+        managed_teams = [m.team_id for m in personal.memberships if can(m.role, "deploy:execute")]
+        if managed_teams:
+            return query.where(Team.id.in_(managed_teams))
+        return query.where(Team.id.in_([m.team_id for m in personal.memberships]),
+                           Deployment.created_by == personal.user_id,
                            Deployment.status.in_(("deployed", "stopped")))
 
     # A failed update must not hide a still-running previous release.

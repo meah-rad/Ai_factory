@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import io
 import uuid
+import zipfile
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
@@ -26,10 +29,35 @@ from app.modules.m05_skills.schemas.skill import (
 )
 from app.modules.m05_skills.service import skill_service
 
+
+_SKILL_ASSET_ROOT = Path(__file__).resolve().parents[1] / "assets" / "aifactory-deploy"
+
 router = APIRouter(prefix="/skills", tags=["skills"])
 
 
 # 静态路径必须放在 `/{skill_id}` 之前，否则 "validate" 会被当成 UUID 解析。
+@router.get("/platform/aifactory-deploy/download")
+async def download_aifactory_deploy_skill(
+    principal: Principal = Depends(get_principal),
+) -> Response:
+    """Download the platform's canonical deployment Skill as a zip bundle."""
+    del principal  # Authentication is required; the bundle itself is platform-wide.
+    if not _SKILL_ASSET_ROOT.is_dir():
+        return Response(status_code=404)
+
+    payload = io.BytesIO()
+    with zipfile.ZipFile(payload, mode="w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for file_path in sorted(path for path in _SKILL_ASSET_ROOT.rglob("*") if path.is_file()):
+            relative = file_path.relative_to(_SKILL_ASSET_ROOT).as_posix()
+            archive.write(file_path, f"aifactory-deploy/{relative}")
+
+    return Response(
+        content=payload.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="aifactory-deploy.zip"'},
+    )
+
+
 @router.post("/validate", response_model=SkillValidateOut)
 async def validate_skill(
     payload: SkillContentIn, principal: Principal = Depends(get_principal)

@@ -3,7 +3,7 @@ import type { SVGProps } from "react";
 import type { NavIconName } from "@/lib/appNav";
 
 type IconProps = SVGProps<SVGSVGElement> & {
-  name: NavIconName | "menu" | "close" | "chevron" | "external" | "plus" | "refresh" | "search" | "play" | "stop" | "trash" | "logout";
+  name: NavIconName | "menu" | "close" | "chevron" | "external" | "plus" | "refresh" | "search" | "play" | "stop" | "trash" | "logout" | "download";
 };
 
 /**
@@ -83,6 +83,7 @@ export function Icon({ name, ...props }: IconProps) {
     stop: <rect x="5" y="5" width="14" height="14" rx="2" />,
     trash: <path d="M3.5 6h17M9 6V3.5h6V6M6 6l1 14h10l1-14M10 10v6m4-6v6" />,
     logout: <path d="M11 4H5v16h6M10 12h11m-4-4 4 4-4 4" />,
+    download: <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 20h16" />,
     menu: <path d="M4 7h16M4 12h16M4 17h16" />,
     plus: <path d="M12 5.5v13M5.5 12h13" />,
     close: <path d="m6 6 12 12M18 6 6 18" />,

@@ -75,3 +75,33 @@ export interface SkillPreview {
   limit: number;
   over_limit: boolean;
 }
+
+/** Download the platform-provided aifactory-deploy skill as a zip bundle. */
+export async function downloadAifactoryDeploySkill(): Promise<Blob> {
+  const { API_BASE_PATH, refreshSession } = await import("@/lib/api");
+  const { readSession } = await import("@/lib/session");
+
+  let retried = false;
+  while (true) {
+    const session = readSession();
+    if (!session) throw new Error("UNAUTHENTICATED");
+
+    const response = await fetch(
+      `${API_BASE_PATH}/skills/platform/aifactory-deploy/download`,
+      {
+        headers: {
+          Accept: "application/zip",
+          Authorization: `Bearer ${session.accessToken}`,
+        },
+        cache: "no-store",
+      },
+    );
+
+    if (response.status === 401 && !retried && (await refreshSession())) {
+      retried = true;
+      continue;
+    }
+    if (!response.ok) throw new Error(`DOWNLOAD_FAILED_${response.status}`);
+    return response.blob();
+  }
+}
